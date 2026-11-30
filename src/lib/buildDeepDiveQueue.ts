@@ -9,6 +9,7 @@ import {
   QUESTION_BY_ID,
   type CalibratedQuestion,
   type DomainId,
+  type DiagnosticMode,
 } from "./questions";
 
 export interface DeepDiveResumeContext {
@@ -28,8 +29,9 @@ export interface DeepDiveResumeContext {
  */
 export function buildDeepDiveQueue(
   priorResponses: SubmittedResponseInput[],
+  mode: DiagnosticMode = "deep_48",
 ): DeepDiveResumeContext {
-  let state = createInitialAdaptiveState("deep_48");
+  let state = createInitialAdaptiveState(mode);
   const priorDomainHistory: Record<
     DomainId,
     Array<{ irtDifficulty: number; irtDiscrimination: number; isCorrect: boolean }>

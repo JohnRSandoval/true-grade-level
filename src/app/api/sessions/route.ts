@@ -1,104 +1,68 @@
-import { NextResponse } from "next/server";
-import {
-  evaluateDiagnosticSession,
-  type LearnerStage,
-  type SubmittedResponseInput,
-} from "@/lib/irt";
-import type { DiagnosticMode } from "@/lib/questions";
-import {
-  generateSessionSlug,
-  saveDiagnosticSession,
-} from "@/lib/storage";
+import { awaitingReveal, diagnosticProgress, getPublicSkillMap, resultDestination } from "@/lib/pilot-diagnostic";
+import { pilotJson, readPilotBody } from "@/lib/pilot-http";
+import { generateOwnerToken, getPilotOwnerToken, hashOwner, setPilotOwner } from "@/lib/pilot-owner";
+import { ATTEMPT_ID, createPilotAttempt, readOwnedAttempt } from "@/lib/pilot-storage";
+import type { PilotAttempt } from "@/lib/pilot-types";
 
 export const runtime = "nodejs";
 
-const VALID_STAGES = new Set<LearnerStage>([
-  "middle_school",
-  "high_school",
-  "college",
-  "self_taught",
-]);
-
-interface CreateSessionBody {
-  displayName?: string;
-  mode?: DiagnosticMode;
-  learnerStage?: string | null;
-  challengedBySlug?: string | null;
-  durationSeconds?: number;
-  responses?: SubmittedResponseInput[];
-}
-
 export async function POST(request: Request) {
+  const body = await readPilotBody(request);
+  if (!body || typeof body.id !== "string" || !ATTEMPT_ID.test(body.id)) {
+    return pilotJson({ error: "A valid attempt ID is required." }, 400);
+  }
+
   try {
-    const body = (await request.json()) as CreateSessionBody;
-
-    if (!Array.isArray(body.responses) || body.responses.length === 0) {
-      return NextResponse.json(
-        { error: "At least one response is required to score a session." },
-        { status: 400 },
-      );
+    const existingToken = await getPilotOwnerToken();
+    const token = existingToken || generateOwnerToken();
+    const owner = hashOwner(token);
+    const existing = await readOwnedAttempt(body.id, owner);
+    if (existing) {
+      return pilotJson({
+        ...diagnosticProgress(existing, new Date()),
+        resultPath: existing.completed_at ? resultDestination(existing) : null,
+      });
     }
 
-    const mode: DiagnosticMode =
-      body.mode === "deep_48" ? "deep_48" : "sprint_12";
-
-    const sanitizedResponses: SubmittedResponseInput[] = body.responses
-      .filter(
-        (r) =>
-          r &&
-          typeof r.questionId === "string" &&
-          typeof r.selectedIndex === "number" &&
-          Number.isInteger(r.selectedIndex) &&
-          r.selectedIndex >= 0 &&
-          r.selectedIndex <= 3,
-      )
-      .map((r) => ({
-        questionId: r.questionId,
-        selectedIndex: r.selectedIndex,
-        responseMs:
-          typeof r.responseMs === "number" && Number.isFinite(r.responseMs)
-            ? r.responseMs
-            : 15000,
-      }));
-
-    if (sanitizedResponses.length === 0) {
-      return NextResponse.json(
-        { error: "No valid question responses were provided." },
-        { status: 400 },
-      );
+    const mode = body.mode === "deep_48" ? "deep_48" : "sprint_12";
+    const prior = mode === "deep_48" && typeof body.resume === "string"
+      ? await readOwnedAttempt(body.resume, owner) : null;
+    if (body.resume && (!prior?.completed_at || prior.state.mode !== "sprint_12")) {
+      return pilotJson({ error: "This sprint can only be continued in its original browser." }, 404);
+    }
+    if (prior && awaitingReveal(prior)) {
+      return pilotJson({ error: "Open your sprint results before starting the deep dive." }, 409);
     }
 
-    const learnerStage: LearnerStage | null =
-      body.learnerStage && VALID_STAGES.has(body.learnerStage as LearnerStage)
-        ? (body.learnerStage as LearnerStage)
-        : null;
-
-    const slug = generateSessionSlug(body.displayName);
-    const result = evaluateDiagnosticSession({
-      slug,
-      displayName: body.displayName,
-      mode,
-      learnerStage,
-      challengedBySlug: body.challengedBySlug || null,
-      responses: sanitizedResponses,
-      durationSeconds: body.durationSeconds,
-    });
-
-    const { backend } = await saveDiagnosticSession(result);
-
-    return NextResponse.json(
-      {
-        slug: result.slug,
-        backend,
-        result,
+    const requestedChallenge = typeof body.challenge === "string" ? body.challenge : null;
+    const challenge = requestedChallenge ? await getPublicSkillMap(requestedChallenge) : null;
+    const now = new Date();
+    const responses = prior?.state.responses || [];
+    const attempt: PilotAttempt = {
+      id: body.id,
+      owner_hash: owner,
+      created_at: now.toISOString(),
+      completed_at: null,
+      version: 0,
+      state: {
+        mode,
+        responses,
+        carried: responses.length,
+        openedAt: now.toISOString(),
+        challengeToken: challenge?.token || prior?.state.challengeToken || null,
+        revealStatus: prior?.state.revealStatus,
       },
-      { status: 201 },
-    );
+      share_token: null,
+      public_snapshot: null,
+    };
+    const created = await createPilotAttempt(attempt);
+    if (!created) return pilotJson({ error: "This attempt is unavailable." }, 409);
+
+    const response = pilotJson(diagnosticProgress(created, now), 201);
+    if (!existingToken) setPilotOwner(response, token, request);
+    return response;
   } catch (error) {
-    console.error("[api/sessions] Error creating session:", error);
-    return NextResponse.json(
-      { error: "Failed to score and save diagnostic session." },
-      { status: 500 },
-    );
+    console.error("[pilot] Could not start diagnostic", error);
+    return pilotJson({ error: "The check could not start. Please try again." }, 500);
   }
 }

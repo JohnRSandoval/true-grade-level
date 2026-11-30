@@ -1,45 +1,46 @@
-# Spiky Diagnostic — Week 1 & Week 2 Build
+# True Grade Level
 
-Adaptive 3-minute IRT diagnostic, dynamic Open Graph share cards, Friend-vs-Friend chart overlay mode, and email-gated waitlist for the unbundled mastery engine.
+True Grade Level runs a 12-question adaptive check across Math, Systems & CS, Verbal & Rhetoric, and Scientific Reasoning. The map shows an early signal from the sampled questions and leaves untested skills visible. A deeper check can carry the sprint’s 12 responses into the remaining 36 questions.
 
-## What's Included
+The first pilot lesson uses fixed-size records and array offsets to teach linear relationships. A starting check, worked example, and independent practice take about four minutes. A fresh problem opens 24 hours after practice. The learner can return from the homepage in the same browser. Beta email signup is optional.
 
-### Week 1: Calibrated Bank + 3-Minute Adaptive Scoring (Next.js + Supabase)
-- **48 IRT-Calibrated Items** (`src/data/questions.json`): 12 items across each of 4 axes (`Quantitative Math`, `Systems & CS`, `Verbal & Rhetoric`, `Scientific & Pattern Reasoning`), spanning Middle School (Grade 6–7) through College Year 3, each tagged with `irtDifficulty (b)`, `irtDiscrimination (a)`, `explanation`, and cross-domain `transferHook`.
-- **2PL Adaptive IRT Engine** (`src/lib/irt.ts`):
-  - **3-Minute Sprint (`sprint_12`)**: 12 items (3 per domain), round-robin across axes, starting at `b = 0.0` and stepping `±0.85` on correct/incorrect.
-  - **Deep Baseline (`deep_48`)**: full 48-item adaptive traversal.
-  - **Bayesian EAP Scoring**: 121-point quadrature 2PL posterior mean (`theta`) and standard error (`SE`), normalized `0–100` score, grade equivalent, **Spikiness Index (`0–10`)**, archetype classification, and personalized **Strength-to-Gap Transfer Bridges**.
-- **Supabase Schema & RLS** (`supabase/migrations/001_initial_schema.sql`): `calibrated_questions`, `diagnostic_sessions`, `diagnostic_responses`, and `waitlist_signups` tables with Row Level Security policies.
-- **Zero-Friction Local Fallback** (`src/lib/storage.ts`): automatically persists to Supabase when env vars are set, or falls back seamlessly to `.data/store.json` locally so every flow works immediately out of the box.
+After a fresh diagnostic, learners can sign up for marketing emails with their name and email, or open their map directly. The signup also records interest in early access to a pathway to mastering every subject. Contact records are private and independent of answers and grade estimates.
 
-### Week 2: Viral Share Mechanics + Email-Gated Waitlist
-- **Dynamic OG Share Cards** (`src/app/api/og/route.tsx` + `generateMetadata` in `src/app/r/[slug]/page.tsx`): generates live `1200×630` PNG cards rendering the user's exact spiky 4-axis radar polygon, Spikiness Index, and grade equivalents for iMessage, Discord, Slack, and X — including **Friend-vs-Friend Overlay OG Cards** when `?vs=<slug>` is present.
-- **Friend-vs-Friend Overlay Mode** (`/r/[slug]?vs=[otherSlug]` + `/?challenge=[slug]`): superimposes two spiky polygons (Cobalt vs. Emerald), calculates Skill Complementarity %, Combined Team Ceiling, per-axis deltas, and Mutual Teaching Edges.
-- **Email-Gated Waitlist** (`src/components/WaitlistGate.tsx` + `POST /api/waitlist`): reveals 2 teaser strength-to-gap transfer bridges immediately, gates the full 4-bridge blueprint + 14-day study plan behind an email & learner-role waitlist form, and persists signups to Supabase `waitlist_signups` (or local fallback).
-
-## Local Development
+## Local development
 
 ```bash
-npm install
-npm test        # Run IRT & 48-item bank unit tests
-npm run dev     # Start at http://localhost:3000
+npm ci
+npm test
+npm run typecheck
+npm run dev
 ```
 
-Built-in demo URLs:
-- Landing page: `http://localhost:3000/`
-- Adaptive 3-min sprint: `http://localhost:3000/diagnostic`
-- Live spiky result: `http://localhost:3000/r/demo-maya`
-- Friend-vs-Friend overlay: `http://localhost:3000/r/demo-maya?vs=demo-dev`
-- Dynamic OG PNG (single): `http://localhost:3000/api/og?slug=demo-maya`
-- Dynamic OG PNG (overlay): `http://localhost:3000/api/og?slug=demo-maya&vs=demo-dev`
+The app runs at http://localhost:3000. Plan to test the private result, lesson, and next-day check in the same browser. Open a shared link in a separate browser session to preview what a friend sees. The built-in demo comparison is available at `/r/demo-maya?vs=demo-dev`.
 
-## Connect Supabase & Deploy to Vercel
+Without Supabase credentials, the app stores pilot attempts in `.data/pilot.json` for single-process local development. The service stores a hash of the browser’s ownership token with each attempt. Private result, lesson, resume, and image requests require that browser’s cookie. A learner can create and revoke a separate anonymous share link. Shared maps include the radar, sample size, and strongest signal when there is enough separation between estimates.
 
-1. Create a Supabase project and run [`supabase/migrations/001_initial_schema.sql`](supabase/migrations/001_initial_schema.sql) in the SQL Editor.
-2. Copy `.env.example` to `.env.local` and set:
-   - `NEXT_PUBLIC_SITE_URL` (your production domain, e.g. `https://spiky.yourdomain.com`, required so OG image URLs resolve in iMessage/Discord)
-   - `NEXT_PUBLIC_SUPABASE_URL`
-   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-   - `SUPABASE_SERVICE_ROLE_KEY` (optional, recommended for server routes)
-3. Deploy with Vercel (`vercel --prod`) with the same environment variables configured.
+## Deploy to a Supabase pilot project
+
+Apply the SQL migrations in numeric order to the dedicated project. For an existing project already at migration 002, apply `003_private_pilot.sql` when switching to this version of the application. The migration restricts the legacy policies to the server role and revokes direct client grants. The earlier records remain in their original tables. Pilot results are created in `pilot_attempts` and older result links do not carry an owner cookie.
+
+Apply `004_private_marketing_contacts.sql` before deploying the result signup flow. Authorized project operators can filter `pilot_marketing_contacts` by `early_access_interest` to find contacts who asked for early access. Local development saves opt-ins separately in `.data/marketing-contacts.json`.
+
+Set these environment variables on the application host before deploying:
+
+- `NEXT_PUBLIC_SITE_URL` can override the public HTTPS origin used by share previews. Vercel supplies the production domain automatically.
+- `NEXT_PUBLIC_SUPABASE_URL` is the dedicated project URL.
+- `SUPABASE_SECRET_KEY` is the server-only credential for the dedicated project. Existing environments can use the legacy `SUPABASE_SERVICE_ROLE_KEY` variable.
+
+Confirm a new run saves a row in `pilot_attempts` on the intended project, then test a private result and an opt-in link in separate browser sessions. The app surfaces persistence errors when Supabase is configured.
+
+## Pilot measurements
+
+Count completed attempts against started attempts using `created_at` and `completed_at`. Use `state.mode = sprint_12` for the sprint cohort and filter to the pilot date range.
+
+- Use `state.recognized` among learners who answered the map feedback question and report the response rate.
+- Use `state.revealStatus` to track how many completed fresh attempts subscribed, skipped the offer, or left before opening their map.
+- Use `state.linkCopiedAt` and `state.cardRequestedAt` among completed attempts for copy or download intent. Use `state.challengeToken` and `completed_at` to measure referred completions from tokens beginning with `share_`.
+- Use `state.lessonOpenedAt`, `state.lesson.practice`, and `state.lesson.followUp` for activity start, practice completion, and next-day check completion.
+- Use `state.returnedAt` for the first map or lesson return after 24 hours. Count returns before 48 hours among attempts old enough to have had a full 48-hour window.
+
+Pilot progress and feedback are private. Optional waitlist records are saved separately from diagnostic responses.

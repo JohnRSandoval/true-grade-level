@@ -1,24 +1,22 @@
 "use client";
 
 import { useState } from "react";
-import type { DomainScore } from "@/lib/irt";
-import { DOMAIN_ORDER, type DomainId } from "@/lib/questions";
+import { DOMAIN_META, DOMAIN_ORDER, type DomainId } from "@/lib/domains";
 
 export interface RadarDomainValues {
   score: number;
-  gradeEquivalent: string;
-  shortLabel: string;
-  label: string;
+  caption?: string;
 }
 
 interface SpikyRadarChartProps {
   primaryName: string;
-  primaryScores: Record<DomainId, RadarDomainValues | DomainScore>;
+  primaryScores: Record<DomainId, RadarDomainValues>;
   secondaryName?: string;
-  secondaryScores?: Record<DomainId, RadarDomainValues | DomainScore> | null;
+  secondaryScores?: Record<DomainId, RadarDomainValues> | null;
   selectedDomain?: DomainId | null;
   onSelectDomain?: (domain: DomainId) => void;
   animateReveal?: boolean;
+  morphing?: boolean;
   winningDomain?: DomainId | null;
   showLegend?: boolean;
 }
@@ -58,6 +56,7 @@ export function SpikyRadarChart({
   selectedDomain = null,
   onSelectDomain,
   animateReveal = false,
+  morphing = false,
   winningDomain = null,
   showLegend = true,
 }: SpikyRadarChartProps) {
@@ -68,9 +67,9 @@ export function SpikyRadarChart({
   const maxR = 110;
 
   const rings = [
-    { frac: 0.42, label: "MS", delay: "0ms" },
-    { frac: 0.7, label: "HS", delay: "110ms" },
-    { frac: 1.0, label: "COL", delay: "220ms" },
+    { frac: 0.42, delay: "0ms" },
+    { frac: 0.7, delay: "110ms" },
+    { frac: 1.0, delay: "220ms" },
   ];
 
   const primaryPoints = DOMAIN_ORDER.map((domain) => {
@@ -99,6 +98,8 @@ export function SpikyRadarChart({
     : null;
 
   const activeDomain = hoveredDomain || selectedDomain;
+  const primaryMotion = animateReveal ? "radar-poly-reveal" : morphing ? undefined : "radar-smooth";
+  const secondaryMotion = animateReveal ? "radar-poly-reveal" : morphing ? "radar-overlay-in" : "radar-smooth";
 
   return (
     <div className="relative flex flex-col items-center">
@@ -117,7 +118,7 @@ export function SpikyRadarChart({
             ) : null}
           </div>
           {onSelectDomain ? (
-            <span className="text-slate-400">Tap any vertex</span>
+            <span className="text-right text-slate-400">Select a subject</span>
           ) : null}
         </div>
       ) : null}
@@ -125,7 +126,7 @@ export function SpikyRadarChart({
       <svg
         viewBox="0 0 440 360"
         className="mx-auto block w-full max-w-[430px] select-none"
-        role="img"
+        role={onSelectDomain ? "group" : "img"}
         aria-label={`True Grade Level radar chart for ${primaryName}${secondaryName ? ` compared with ${secondaryName}` : ""}`}
       >
         <defs>
@@ -146,33 +147,23 @@ export function SpikyRadarChart({
           </filter>
         </defs>
 
-        {/* Concentric grade-tier diamonds (0.0s draw outward) */}
+        {/* Radar grid */}
         {rings.map((ring) => {
           const pts = DOMAIN_ORDER.map((d) => {
             const p = polarToCartesian(cx, cy, maxR * ring.frac, d);
             return `${p.x},${p.y}`;
           }).join(" ");
           return (
-            <g key={ring.label}>
+            <g key={ring.frac}>
               <polygon
                 points={pts}
                 fill="none"
                 stroke="rgba(148,163,184,0.18)"
                 strokeWidth={1}
-                strokeDasharray={ring.label === "HS" ? "4 3" : undefined}
+                strokeDasharray={ring.frac === 0.7 ? "4 3" : undefined}
                 className={animateReveal ? "ring-reveal" : undefined}
                 style={animateReveal ? { animationDelay: ring.delay } : undefined}
               />
-              <text
-                x={cx + 5}
-                y={cy - maxR * ring.frac + 12}
-                fill="#64748B"
-                fontSize="9.5"
-                fontWeight="600"
-                className="font-display"
-              >
-                {ring.label}
-              </text>
             </g>
           );
         })}
@@ -201,7 +192,7 @@ export function SpikyRadarChart({
             stroke="#10B981"
             strokeWidth={2.2}
             strokeDasharray="5 3"
-            className={animateReveal ? "radar-poly-reveal" : "radar-smooth"}
+            className={secondaryMotion}
             style={animateReveal ? { animationDelay: "980ms" } : undefined}
           />
         ) : null}
@@ -216,7 +207,7 @@ export function SpikyRadarChart({
             fill="#10B981"
             stroke="#080E1A"
             strokeWidth={1.8}
-            className={animateReveal ? "radar-poly-reveal" : "radar-smooth"}
+            className={secondaryMotion}
             style={animateReveal ? { animationDelay: "1020ms" } : undefined}
           />
         ))}
@@ -228,7 +219,7 @@ export function SpikyRadarChart({
           stroke="#60A5FA"
           strokeWidth={2.6}
           filter="url(#glowBlueRadar)"
-          className={animateReveal ? "radar-poly-reveal" : "radar-smooth"}
+          className={primaryMotion}
           style={animateReveal ? { animationDelay: "380ms" } : undefined}
         />
 
@@ -246,10 +237,21 @@ export function SpikyRadarChart({
           return (
             <g
               key={`pri-${p.domain}`}
-              className={onSelectDomain ? "cursor-pointer transition-opacity" : undefined}
+              className={onSelectDomain ? "cursor-pointer focus-visible:outline-2 focus-visible:outline-sky-300" : undefined}
+              role={onSelectDomain ? "button" : undefined}
+              tabIndex={onSelectDomain ? 0 : undefined}
+              aria-label={onSelectDomain ? `View ${DOMAIN_META[p.domain].label} skills${p.data.caption ? `, estimated ${p.data.caption}` : ""}` : undefined}
+              aria-pressed={onSelectDomain ? selectedDomain === p.domain : undefined}
+              aria-controls={onSelectDomain ? "subject-skill-detail" : undefined}
               onMouseEnter={() => setHoveredDomain(p.domain)}
               onMouseLeave={() => setHoveredDomain(null)}
               onClick={() => onSelectDomain?.(p.domain)}
+              onKeyDown={onSelectDomain ? (event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  onSelectDomain(p.domain);
+                }
+              } : undefined}
             >
               {/* Winning axis spark burst on friend overlay reveal */}
               {animateReveal && isWinner ? (
@@ -279,9 +281,13 @@ export function SpikyRadarChart({
               ) : null}
 
               {/* Hit target for thumb-friendly tapping */}
-              {onSelectDomain ? (
-                <circle cx={p.x} cy={p.y} r={18} fill="transparent" />
-              ) : null}
+              {onSelectDomain && (
+                <>
+                  <circle cx={p.x} cy={p.y} r={18} fill="transparent" />
+                  <rect x={anchor === "start" ? lx - 5 : anchor === "end" ? lx - 86 : lx - 45}
+                    y={ly - 14} width="90" height="36" rx="4" fill="transparent" />
+                </>
+              )}
 
               <circle
                 cx={p.x}
@@ -290,7 +296,7 @@ export function SpikyRadarChart({
                 fill="#3B82F6"
                 stroke="#080E1A"
                 strokeWidth={2}
-                className={animateReveal ? "radar-poly-reveal" : "radar-smooth"}
+                className={primaryMotion}
                 style={animateReveal ? { animationDelay: "460ms" } : undefined}
               />
 
@@ -299,7 +305,7 @@ export function SpikyRadarChart({
                 y={ly}
                 textAnchor={anchor}
                 fill={isSelected ? "#93C5FD" : "#E2E8F0"}
-                fontSize="11"
+                fontSize="12"
                 fontWeight="700"
                 className="font-display"
               >
@@ -309,11 +315,11 @@ export function SpikyRadarChart({
                 x={lx}
                 y={ly + 14}
                 textAnchor={anchor}
-                fill="#60A5FA"
-                fontSize="10.5"
+                fill="#93C5FD"
+                fontSize="12"
                 fontWeight="600"
               >
-                {p.data.gradeEquivalent}
+                {p.data.caption}
               </text>
             </g>
           );

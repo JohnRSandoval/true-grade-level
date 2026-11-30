@@ -1,0 +1,97 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { ArrowRight, CheckCircle2 } from "lucide-react";
+import { postPilot } from "@/lib/pilot-client";
+
+export function PilotReveal({ id }: { id: string }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState<"subscribe" | "skip" | null>(null);
+  const [error, setError] = useState("");
+
+  async function reveal(choice: "subscribe" | "skip", form?: FormData) {
+    if (busy) return;
+    setBusy(choice);
+    setError("");
+    try {
+      const response = await postPilot(`/api/sessions/${id}`, {
+        action: "reveal",
+        choice,
+        ...(form ? {
+          name: form.get("name"),
+          email: form.get("email"),
+          consent: form.get("consent") === "on",
+          earlyAccessInterest: form.get("earlyAccessInterest") === "on",
+        } : {}),
+      });
+      const data = await response.json() as { resultPath?: string; error?: string };
+      if (!response.ok || !data.resultPath) {
+        throw new Error(data.error || "We couldn’t open your map. Try again.");
+      }
+      router.replace(data.resultPath);
+    } catch (failure: unknown) {
+      setError(failure instanceof Error ? failure.message : "We couldn’t open your map. Try again.");
+      setBusy(null);
+    }
+  }
+
+  function subscribe(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void reveal("subscribe", new FormData(event.currentTarget));
+  }
+
+  return (
+    <section className="grid items-start gap-7 lg:grid-cols-[0.85fr_1.15fr] lg:gap-14">
+      <div>
+        <p className="inline-flex items-center gap-2 text-sm font-semibold text-emerald-300">
+          <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Check complete
+        </p>
+        <h1 className="mt-3 max-w-md font-serif-display text-5xl leading-none tracking-tight text-white sm:text-6xl">
+          Your skill map is ready.
+        </h1>
+        <p className="mt-4 max-w-sm text-sm leading-relaxed text-slate-300 sm:text-base">
+          Get product news and new lessons by email, or go straight to your map.
+        </p>
+      </div>
+
+      <div className="rounded-2xl border border-slate-700 bg-[#111c2e] p-5 sm:p-7">
+        <form onSubmit={subscribe} aria-busy={busy === "subscribe"}>
+          <h2 className="font-display text-xl font-semibold text-white">Get True Grade Level updates</h2>
+          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            <label className="grid min-w-0 gap-1.5 text-sm font-medium text-slate-200">
+              Name
+              <input name="name" autoComplete="name" required maxLength={80}
+                className="min-h-11 min-w-0 rounded-lg border border-slate-600 bg-[#0a1423] px-3 text-base text-white focus:border-sky-300 focus:outline-none" />
+            </label>
+            <label className="grid min-w-0 gap-1.5 text-sm font-medium text-slate-200">
+              Email
+              <input name="email" type="email" autoComplete="email" required maxLength={254}
+                className="min-h-11 min-w-0 rounded-lg border border-slate-600 bg-[#0a1423] px-3 text-base text-white focus:border-sky-300 focus:outline-none" />
+            </label>
+          </div>
+          <div className="mt-5 space-y-3 text-sm leading-relaxed text-slate-300">
+            <label className="flex items-start gap-2.5">
+              <input type="checkbox" name="consent" required className="mt-1 h-4 w-4 shrink-0 accent-blue-400" />
+              <span>I agree to receive marketing emails from True Grade Level, including product updates and offers.</span>
+            </label>
+            <label className="flex items-start gap-2.5">
+              <input type="checkbox" name="earlyAccessInterest" className="mt-1 h-4 w-4 shrink-0 accent-blue-400" />
+              <span>I’m interested in early access to a pathway to mastering every subject.</span>
+            </label>
+          </div>
+          <button type="submit" disabled={Boolean(busy)}
+            className="mt-6 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-300 disabled:opacity-65">
+            {busy === "subscribe" ? "Saving…" : "Sign up and view my map"}
+            {!busy && <ArrowRight className="h-4 w-4" aria-hidden="true" />}
+          </button>
+        </form>
+        <button type="button" disabled={Boolean(busy)} onClick={() => void reveal("skip")}
+          className="mt-2 inline-flex min-h-11 w-full items-center justify-center rounded-lg px-3 py-2 text-sm font-semibold text-slate-200 transition-colors hover:bg-slate-800 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 disabled:opacity-65">
+          {busy === "skip" ? "Opening your map…" : "View my map without signing up"}
+        </button>
+        {error && <p className="mt-3 text-sm text-rose-300" role="alert">{error}</p>}
+      </div>
+    </section>
+  );
+}

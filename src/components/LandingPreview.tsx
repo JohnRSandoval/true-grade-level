@@ -1,171 +1,108 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { DOMAIN_ORDER, type DomainId } from "@/lib/questions";
+import { useEffect, useId, useRef, useState } from "react";
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import { DOMAIN_META, DOMAIN_ORDER, type DomainId } from "@/lib/domains";
 import { SpikyRadarChart, type RadarDomainValues } from "./SpikyRadarChart";
 
-interface ShowcaseArchetype {
-  title: string;
-  subtitle: string;
-  scores: Record<DomainId, number>;
-  grades: Record<DomainId, string>;
+type RadarScores = Record<DomainId, RadarDomainValues>;
+
+export interface PreviewProfile {
+  name: string;
+  scores: RadarScores;
 }
 
-const PREVIEW_ARCHETYPES: ShowcaseArchetype[] = [
-  {
-    title: "The Systems Hacker",
-    subtitle: "10th Grader · +4 Yrs Ahead in Systems",
-    scores: {
-      quantitative_math: 82,
-      systems_and_cs: 94,
-      verbal_and_rhetoric: 48,
-      scientific_reasoning: 74,
-    },
-    grades: {
-      quantitative_math: "College Yr 1",
-      systems_and_cs: "College Yr 2",
-      verbal_and_rhetoric: "Grade 8",
-      scientific_reasoning: "Grade 11–12",
-    },
-  },
-  {
-    title: "The Quant Sprinter",
-    subtitle: "9th Grader · +5 Yrs Ahead in Math",
-    scores: {
-      quantitative_math: 95,
-      systems_and_cs: 68,
-      verbal_and_rhetoric: 54,
-      scientific_reasoning: 84,
-    },
-    grades: {
-      quantitative_math: "College Yr 2–3",
-      systems_and_cs: "Grade 11–12",
-      verbal_and_rhetoric: "Grade 9–10",
-      scientific_reasoning: "College Yr 1",
-    },
-  },
-  {
-    title: "The Sharp Rhetorician",
-    subtitle: "11th Grader · +3 Yrs Ahead in Verbal",
-    scores: {
-      quantitative_math: 58,
-      systems_and_cs: 46,
-      verbal_and_rhetoric: 93,
-      scientific_reasoning: 82,
-    },
-    grades: {
-      quantitative_math: "Grade 9–10",
-      systems_and_cs: "Grade 8",
-      verbal_and_rhetoric: "College Yr 2",
-      scientific_reasoning: "College Yr 1",
-    },
-  },
-];
+type Mode = "first" | "second" | "compare";
 
-const LABELS: Record<DomainId, { label: string; shortLabel: string }> = {
-  quantitative_math: { label: "Quantitative Math", shortLabel: "Quant Math" },
-  systems_and_cs: { label: "Systems & CS", shortLabel: "Systems & CS" },
-  verbal_and_rhetoric: { label: "Verbal & Rhetoric", shortLabel: "Verbal" },
-  scientific_reasoning: {
-    label: "Scientific & Pattern Reasoning",
-    shortLabel: "Scientific",
-  },
-};
+function interpolate(from: RadarScores, to: RadarScores, amount: number): RadarScores {
+  return Object.fromEntries(DOMAIN_ORDER.map((domain) => [domain, {
+    ...to[domain],
+    score: from[domain].score + (to[domain].score - from[domain].score) * amount,
+  }])) as RadarScores;
+}
 
-export function LandingPreview() {
-  const [activeIdx, setActiveIdx] = useState(0);
-  const [displayScores, setDisplayScores] = useState<Record<DomainId, number>>(
-    PREVIEW_ARCHETYPES[0].scores,
-  );
-  const currentRef = useRef<Record<DomainId, number>>(
-    PREVIEW_ARCHETYPES[0].scores,
-  );
+export function LandingPreview({ profiles }: { profiles: [PreviewProfile, PreviewProfile] }) {
+  const [first, second] = profiles;
+  const [mode, setMode] = useState<Mode>("first");
+  const primary = mode === "second" ? second : first;
+  const comparison = mode === "compare";
+  const chartId = useId();
+  const current = useRef(primary.scores);
+  const [scores, setScores] = useState(primary.scores);
 
-  // Auto-cycle every 3 seconds
   useEffect(() => {
-    const timer = setInterval(() => {
-      setActiveIdx((prev) => (prev + 1) % PREVIEW_ARCHETYPES.length);
-    }, 3000);
-    return () => clearInterval(timer);
-  }, []);
+    const from = current.current;
+    const to = primary.scores;
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (from === to) return;
 
-  // Smooth 60fps spring-eased morph between shapes
-  useEffect(() => {
-    const from = { ...currentRef.current };
-    const to = PREVIEW_ARCHETYPES[activeIdx].scores;
-    const startTime = performance.now();
-    const duration = 620;
-    let rafId = 0;
-
-    function tick(now: number) {
-      const t = Math.min(1, (now - startTime) / duration);
-      // Cubic ease-out
-      const eased = 1 - Math.pow(1 - t, 3);
-      const next = {} as Record<DomainId, number>;
-      for (const d of DOMAIN_ORDER) {
-        next[d] = from[d] + (to[d] - from[d]) * eased;
-      }
-      currentRef.current = next;
-      setDisplayScores(next);
-      if (t < 1) {
-        rafId = requestAnimationFrame(tick);
-      }
+    let frame = 0;
+    const start = performance.now();
+    function update(now: number) {
+      const progress = motion.matches ? 1 : Math.min(1, Math.max(0, (now - start) / 460));
+      const shape = progress === 1 ? to : interpolate(from, to, 1 - Math.pow(1 - progress, 3));
+      current.current = shape;
+      setScores(shape);
+      if (progress < 1) frame = requestAnimationFrame(update);
     }
+    if (motion.matches) update(start);
+    else frame = requestAnimationFrame(update);
 
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
-  }, [activeIdx]);
+    return () => cancelAnimationFrame(frame);
+  }, [primary.scores]);
 
-  const arch = PREVIEW_ARCHETYPES[activeIdx];
-  const chartScores = {} as Record<DomainId, RadarDomainValues>;
-  for (const d of DOMAIN_ORDER) {
-    chartScores[d] = {
-      score: displayScores[d],
-      gradeEquivalent: arch.grades[d],
-      label: LABELS[d].label,
-      shortLabel: LABELS[d].shortLabel,
-    };
-  }
+  const options: { mode: Mode; label: string }[] = [
+    { mode: "first", label: first.name },
+    { mode: "second", label: second.name },
+    { mode: "compare", label: "Compare" },
+  ];
 
   return (
-    <div className="glass-panel relative overflow-hidden rounded-3xl p-5 shadow-2xl shadow-black/45 sm:p-7">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <div className="font-display text-base font-bold text-white transition-all">
-            {arch.title}
-          </div>
-          <div className="text-xs font-medium text-emerald-400">
-            {arch.subtitle}
-          </div>
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          {PREVIEW_ARCHETYPES.map((item, idx) => (
-            <button
-              key={item.title}
-              type="button"
-              onClick={() => setActiveIdx(idx)}
-              aria-label={`Preview ${item.title}`}
-              className={`h-2.5 rounded-full transition-all ${
-                idx === activeIdx
-                  ? "w-7 bg-blue-500"
-                  : "w-2.5 bg-slate-700 hover:bg-slate-500"
-              }`}
-            />
+    <figure id="example-map" className="landing-enter landing-enter-preview relative min-w-0 scroll-mt-24 overflow-hidden rounded-[1.25rem] border border-[#2a3a50] bg-[#121f31] text-slate-100 shadow-[0_18px_44px_-30px_rgba(18,31,49,0.85)] [color-scheme:dark]">
+      <figcaption className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3 border-b border-[#2a394e] px-4 py-4 sm:px-6 sm:py-5">
+        <h2 className="font-display text-lg font-semibold text-white">Example skill map</h2>
+        <div role="group" aria-label="Example profiles" className="inline-flex max-w-full rounded-[0.55rem] bg-[#0d1726] p-0.5">
+          {options.map((option) => (
+            <button type="button" key={option.mode} aria-pressed={mode === option.mode} aria-controls={chartId}
+              onClick={() => setMode(option.mode)}
+              className="min-h-9 rounded-md px-2.5 text-xs font-semibold text-slate-300 transition-colors hover:text-white focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 aria-pressed:bg-[#304765] aria-pressed:text-white sm:px-3.5 sm:text-sm">
+              {option.label}
+            </button>
           ))}
         </div>
+      </figcaption>
+
+      <div id={chartId} className="px-2 pt-2 sm:px-5 sm:pt-2.5">
+        <SpikyRadarChart
+          primaryName={primary.name}
+          primaryScores={scores}
+          secondaryName={comparison ? second.name : undefined}
+          secondaryScores={comparison ? second.scores : undefined}
+          showLegend={false}
+          morphing
+        />
+        <p className="sr-only" aria-live="polite">
+          {comparison ? "Comparing two example profiles. " : ""}
+          {(comparison ? profiles : [primary]).map((profile) =>
+            `${profile.name}’s estimated grade levels. ${DOMAIN_ORDER.map((domain) =>
+              `${DOMAIN_META[domain].label}, ${profile.scores[domain].caption}`).join(". ")}.`,
+          ).join(" ")}
+        </p>
       </div>
 
-      <SpikyRadarChart
-        primaryName={arch.title}
-        primaryScores={chartScores}
-        showLegend={false}
-      />
-
-      <div className="mt-2 flex items-center justify-between border-t border-slate-800/90 pt-3 text-xs text-slate-400">
-        <span>Live Skill DNA preview</span>
-        <span className="font-medium text-blue-400">MS → HS → College</span>
+      <div className="flex min-h-[4rem] flex-wrap items-center justify-between gap-x-5 gap-y-2 border-t border-[#2a394e] px-4 py-3 text-xs text-slate-300 sm:px-6 sm:text-sm">
+        {comparison ? (
+          <div className="flex items-center gap-4" aria-hidden="true">
+            <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-blue-400" />{first.name}</span>
+            <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-emerald-400" />{second.name}</span>
+          </div>
+        ) : <span>Illustrative grade estimates</span>}
+        <Link href="/r/demo-maya?vs=demo-dev" className="group inline-flex items-center gap-1.5 rounded font-semibold text-blue-200 transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-300">
+          Open full comparison
+          <ArrowRight className="h-3.5 w-3.5 motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5" aria-hidden="true" />
+        </Link>
       </div>
-    </div>
+    </figure>
   );
 }

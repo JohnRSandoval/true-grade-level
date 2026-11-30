@@ -1,0 +1,125 @@
+import { createHash, randomBytes } from "node:crypto";
+import { buildDeepDiveQueue } from "./buildDeepDiveQueue";
+import { DOMAIN_ORDER, type DomainId } from "./domains";
+import { evaluateDiagnosticSession, selectNextQuestion, type DiagnosticResult } from "./irt";
+import { ALL_QUESTIONS, type CalibratedQuestion } from "./questions";
+import { readPublicSnapshot } from "./pilot-storage";
+import type { DiagnosticProgress, PilotAttempt, PublicSkillMap } from "./pilot-types";
+import { getDemoProfiles } from "./storage";
+
+export function getNextQuestion(attempt: PilotAttempt): CalibratedQuestion | null {
+  return selectNextQuestion(buildDeepDiveQueue(attempt.state.responses, attempt.state.mode).initialState);
+}
+
+export function optionOrder(attempt: PilotAttempt, question: CalibratedQuestion): number[] {
+  return question.options.map((_, index) => ({
+    index,
+    key: createHash("sha256")
+      .update(`${attempt.id}:${attempt.owner_hash}:${question.id}:${index}`).digest(),
+  })).sort((a, b) => Buffer.compare(a.key, b.key)).map(({ index }) => index);
+}
+
+export function diagnosticProgress(attempt: PilotAttempt, now: Date): DiagnosticProgress {
+  const question = getNextQuestion(attempt);
+  return {
+    id: attempt.id,
+    mode: attempt.state.mode,
+    sampled: attempt.state.responses.length,
+    carried: attempt.state.carried,
+    total: attempt.state.mode === "sprint_12" ? 12 : ALL_QUESTIONS.length,
+    question: question ? {
+      id: question.id,
+      domain: question.domain,
+      skill: question.subSkill,
+      prompt: question.prompt,
+      options: optionOrder(attempt, question).map((index) => question.options[index]),
+    } : null,
+    completed: Boolean(attempt.completed_at),
+    elapsedSeconds: Math.max(0, Math.floor((now.getTime() - Date.parse(attempt.created_at)) / 1000)),
+  };
+}
+
+export function scoreAttempt(attempt: PilotAttempt): DiagnosticResult {
+  return evaluateDiagnosticSession({
+    slug: attempt.id,
+    mode: attempt.state.mode,
+    responses: attempt.state.responses,
+    durationSeconds: attempt.state.finishedSeconds,
+    createdAt: attempt.created_at,
+  });
+}
+
+function findSignal(result: DiagnosticResult): DomainId | null {
+  const ranked = Object.values(result.domainScores).sort((a, b) => b.theta - a.theta);
+  const [first, second] = ranked;
+  const uncertainty = Math.hypot(first.standardError, second.standardError);
+  return first.answeredCount && second.answeredCount && first.theta - second.theta > uncertainty
+    ? first.domain : null;
+}
+
+export function toSkillMap(result: DiagnosticResult, token = "", demoName?: string): PublicSkillMap {
+  return {
+    token,
+    scores: Object.fromEntries(DOMAIN_ORDER.map((domain) => [
+      domain, result.domainScores[domain].score,
+    ])) as Record<DomainId, number>,
+    sampled: result.totalQuestions,
+    signal: findSignal(result),
+    ...(demoName ? { demoName } : {}),
+  };
+}
+
+export function makeShareSnapshot(attempt: PilotAttempt): PublicSkillMap {
+  return toSkillMap(scoreAttempt(attempt), `share_${randomBytes(24).toString("base64url")}`);
+}
+
+export async function getPublicSkillMap(token: string): Promise<PublicSkillMap | null> {
+  if (token === "demo-maya" || token === "demo-dev") {
+    const demos = getDemoProfiles();
+    const profile = token === "demo-maya" ? demos.maya : demos.dev;
+    return toSkillMap(profile, token, profile.displayName.split(" ")[0]);
+  }
+  return readPublicSnapshot(token);
+}
+
+export function resultEvidence(result: DiagnosticResult) {
+  const responses = new Map(result.responses.map((response) => [response.questionId, response]));
+  return DOMAIN_ORDER.map((domain) => ({
+    domain,
+    answered: result.domainScores[domain].answeredCount,
+    correct: result.domainScores[domain].correctCount,
+    estimatedGrade: result.domainScores[domain].answeredCount
+      ? result.domainScores[domain].gradeEquivalent
+      : null,
+    skills: ALL_QUESTIONS.filter((question) => question.domain === domain).map((question) => {
+      const response = responses.get(question.id);
+      return {
+        id: question.id,
+        label: question.subSkill,
+        tier: question.tier,
+        status: response ? (response.isCorrect ? "correct" : "incorrect") : "untested",
+        review: response && {
+          prompt: response.prompt,
+          selected: response.options[response.selectedIndex],
+          answer: response.options[response.correctIndex],
+          explanation: response.explanation,
+        },
+      } as const;
+    }),
+  }));
+}
+
+export function resultPath(attempt: PilotAttempt): string {
+  const path = `/r/${attempt.id}`;
+  return attempt.state.challengeToken
+    ? `${path}?vs=${encodeURIComponent(attempt.state.challengeToken)}`
+    : path;
+}
+
+export function awaitingReveal(attempt: PilotAttempt): boolean {
+  return attempt.state.revealStatus === "pending";
+}
+
+export function resultDestination(attempt: PilotAttempt): string {
+  return awaitingReveal(attempt) ? `/r/${attempt.id}/reveal` : resultPath(attempt);
+}

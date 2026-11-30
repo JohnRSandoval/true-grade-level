@@ -14,7 +14,6 @@ import {
   validateQuestionBankIntegrity,
 } from "./irt";
 import { DOMAIN_ORDER, QUESTIONS_BY_DOMAIN } from "./questions";
-import { buildChallengeSharePayload } from "./shareResult";
 
 describe("48-Item Calibrated Question Bank", () => {
   it("passes full structural integrity checks across all 4 axes", () => {
@@ -236,32 +235,7 @@ describe("Deep Dive Resume Queue & Viral Share Helpers", () => {
     expect(new Set([...priorIds, ...remainingIds]).size).toBe(48);
   });
 
-  it("formats punchy single and friend-vs-friend viral share copy", () => {
-    const profileA = evaluateDiagnosticSession({
-      slug: "maya-123",
-      displayName: "Maya Lin",
-      mode: "sprint_12",
-      responses: [
-        ...QUESTIONS_BY_DOMAIN.systems_and_cs.slice(7, 10).map((q) => ({
-          questionId: q.id,
-          selectedIndex: q.correctIndex,
-          responseMs: 12000,
-        })),
-        ...QUESTIONS_BY_DOMAIN.verbal_and_rhetoric.slice(0, 3).map((q) => ({
-          questionId: q.id,
-          selectedIndex: (q.correctIndex + 1) % 4,
-          responseMs: 18000,
-        })),
-      ],
-    });
-
-    const single = buildChallengeSharePayload({
-      origin: "https://spiky.app",
-      primary: profileA,
-    });
-    expect(single.text).toContain("Bet you can't beat my shape:");
-    expect(single.url).toBe("https://spiky.app/?challenge=maya-123");
-
+  it("preserves legacy scoring inputs for stored profiles", () => {
     const middleSchoolProdigy = evaluateDiagnosticSession({
       slug: "kid-123",
       displayName: "Leo",

@@ -23,7 +23,8 @@ const spaceGrotesk = Space_Grotesk({
 });
 
 function getBaseUrl(): URL {
-  const raw = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+  const vercelHost = process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL;
+  const raw = process.env.NEXT_PUBLIC_SITE_URL || (vercelHost ? `https://${vercelHost}` : "http://localhost:3000");
   try {
     return new URL(raw);
   } catch {
@@ -34,15 +35,15 @@ function getBaseUrl(): URL {
 export const metadata: Metadata = {
   metadataBase: getBaseUrl(),
   title: {
-    default: "True Grade Level — Find Your Real Level in 3 Minutes",
+    default: "True Grade Level | Three-Minute Skill Check",
     template: "%s | True Grade Level",
   },
   description:
-    "You are not a flat grade level. Map your True Grade Level across Math, Systems & CS, Verbal, and Science in 3 minutes and challenge friends to overlay their shape.",
+    "Sample your skills across Math, Systems & CS, Verbal, and Science. See an early map of your answers in three minutes.",
   openGraph: {
-    title: "True Grade Level — Find Your Real Level in 3 Minutes",
+    title: "True Grade Level | Three-Minute Skill Check",
     description:
-      "Most people are college-level in one skill and middle-school in another. Take the 3-minute check to find your True Grade Level and challenge friends.",
+      "Take the three-minute check and explore your early skill map.",
     type: "website",
     images: [
       {
@@ -55,9 +56,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "True Grade Level — Find Your Real Level in 3 Minutes",
+    title: "True Grade Level | Three-Minute Skill Check",
     description:
-      "Find your True Grade Level across 4 domains in 3 minutes and overlay your shape with friends.",
+      "Try a three-minute adaptive check across four domains and compare skill maps with friends.",
     images: ["/api/og"],
   },
 };

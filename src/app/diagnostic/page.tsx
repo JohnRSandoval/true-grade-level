@@ -1,70 +1,34 @@
+import { notFound, redirect } from "next/navigation";
 import { DiagnosticRunner } from "@/components/DiagnosticRunner";
 import { Navbar } from "@/components/Navbar";
-import type { LearnerStage, SubmittedResponseInput } from "@/lib/irt";
-import type { DiagnosticMode } from "@/lib/questions";
-import { getDiagnosticSessionBySlug } from "@/lib/storage";
+import { awaitingReveal, getPublicSkillMap, resultDestination } from "@/lib/pilot-diagnostic";
+import { getPilotOwner } from "@/lib/pilot-owner";
+import { readOwnedAttempt } from "@/lib/pilot-storage";
 
-export const dynamic = "force-dynamic";
+interface Props {
+  searchParams: Promise<{ mode?: string; challenge?: string; resume?: string }>;
+}
 
-export default async function DiagnosticPage({
-  searchParams,
-}: {
-  searchParams: Promise<{
-    mode?: string;
-    name?: string;
-    challenge?: string;
-    resume?: string;
-  }>;
-}) {
+export default async function DiagnosticPage({ searchParams }: Props) {
   const params = await searchParams;
-  const isDeep = params.mode === "deep" || params.mode === "deep_48";
-  const mode: DiagnosticMode = isDeep ? "deep_48" : "sprint_12";
-
-  let initialName = params.name?.slice(0, 40) || "";
-  let initialStage: LearnerStage | null = null;
-  let challengedBySlug = params.challenge?.trim() || null;
-  let priorResponses: SubmittedResponseInput[] = [];
-  let resumedFromSlug: string | null = null;
-
-  if (isDeep && params.resume) {
-    const prior = await getDiagnosticSessionBySlug(params.resume);
-    if (prior && prior.responses.length > 0 && prior.responses.length < 48) {
-      resumedFromSlug = prior.slug;
-      initialStage = prior.learnerStage || null;
-      priorResponses = prior.responses.map((r) => ({
-        questionId: r.questionId,
-        selectedIndex: r.selectedIndex,
-        responseMs: r.responseMs,
-      }));
-      if (!initialName && prior.displayName !== "Anonymous Learner") {
-        initialName = prior.displayName;
-      }
-      if (!challengedBySlug && prior.challengedBySlug) {
-        challengedBySlug = prior.challengedBySlug;
-      }
-    }
+  const mode = params.mode === "deep" || params.mode === "deep_48" ? "deep_48" : "sprint_12";
+  const resume = mode === "deep_48" && typeof params.resume === "string" ? params.resume : null;
+  if (resume) {
+    const prior = await readOwnedAttempt(resume, await getPilotOwner());
+    if (!prior?.completed_at || prior.state.mode !== "sprint_12") notFound();
+    if (awaitingReveal(prior)) redirect(resultDestination(prior));
   }
 
-  let challengerName: string | null = null;
-  if (challengedBySlug) {
-    const found = await getDiagnosticSessionBySlug(challengedBySlug);
-    if (found) {
-      challengerName = found.displayName;
-    }
-  }
-
+  const challenge = typeof params.challenge === "string" ? await getPublicSkillMap(params.challenge) : null;
   return (
     <div className="min-h-screen">
-      <Navbar active="diagnostic" />
+      <Navbar />
       <main className="mx-auto max-w-5xl px-4 pb-24 pt-8 sm:px-6 sm:pt-12">
         <DiagnosticRunner
+          key={`${mode}:${resume || ""}:${challenge?.token || ""}`}
           mode={mode}
-          initialName={initialName}
-          initialStage={initialStage}
-          challengedBySlug={challengedBySlug}
-          challengerName={challengerName}
-          priorResponses={priorResponses}
-          resumedFromSlug={resumedFromSlug}
+          resume={resume}
+          challenge={challenge?.token || null}
         />
       </main>
     </div>

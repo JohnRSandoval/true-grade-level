@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, BookOpen, ChartNoAxesCombined, ListChecks } from "lucide-react";
+import { ArrowRight, BookOpen, ListChecks, Share2 } from "lucide-react";
 import { LandingPreview, type PreviewProfile } from "@/components/LandingPreview";
 import { Navbar } from "@/components/Navbar";
 import { StartForm } from "@/components/StartForm";
@@ -14,18 +14,18 @@ export const dynamic = "force-dynamic";
 const STEPS = [
   {
     icon: ListChecks,
-    title: "Answer 12 adaptive questions",
-    description: "Difficulty adjusts within each subject as you go. The sprint is designed to take about three minutes.",
+    title: "Questions adapt as you go",
+    description: "Each answer helps choose the difficulty of the next question in that subject.",
   },
   {
-    icon: ChartNoAxesCombined,
-    title: "See your grade-level estimates",
-    description: "Your map shows one estimate per subject. Open any subject to see which skills you sampled and review your answers.",
+    icon: Share2,
+    title: "Share your shape if you choose",
+    description: "Make an anonymous link so a friend can take the check and see both shapes side by side.",
   },
   {
     icon: BookOpen,
-    title: "Try one next step",
-    description: "Use array offsets to learn a math concept, then come back for a fresh question the next day.",
+    title: "Try a Systems-to-Math lesson",
+    description: "Use memory offsets to solve a linear equation, then see if the idea sticks on a fresh problem the next day.",
   },
 ] as const;
 
@@ -62,12 +62,13 @@ export default async function HomePage({
       <main id="landing-main" tabIndex={-1} className="mx-auto max-w-[76rem] px-5 pb-10 outline-none sm:px-9">
         <section aria-labelledby="landing-headline" className="grid items-center gap-10 pb-12 pt-12 sm:pb-16 sm:pt-16 lg:grid-cols-[0.91fr_1.09fr] lg:gap-14 lg:pb-20 lg:pt-[4.5rem]">
           <div className="landing-enter">
+            <p className="mb-4 text-sm font-semibold text-blue-300">Three-minute adaptive skill check</p>
             <h1 id="landing-headline" className="max-w-[9em] font-serif-display text-[clamp(3.2rem,7vw,6.2rem)] leading-[0.94] tracking-[-0.035em] text-slate-50">
-              <span className="block">Find your level</span>
-              <span className="block">in each subject.</span>
+              <span className="block">You are not a</span>{" "}
+              <span className="block">flat grade level.</span>
             </h1>
             <p className="mt-5 max-w-[29rem] text-base leading-relaxed text-slate-300 sm:mt-6 sm:text-lg">
-              See how your skills compare across math, systems, verbal reasoning, and science. Get a personal skill map you can use to choose what to learn next.
+              Sample your skills across math, systems, verbal reasoning, and science. See where you showed strength and which topics deserve another look.
             </p>
             <div className="mt-7 sm:mt-8">
               <StartForm challengeToken={challenger?.token} />
@@ -89,9 +90,6 @@ export default async function HomePage({
             <h2 id="process-title" className="font-serif-display text-4xl leading-[1.02] tracking-tight text-slate-50 sm:text-5xl">
               How it works
             </h2>
-            <p className="mt-3 max-w-xs text-sm leading-relaxed text-slate-300 sm:text-base">
-              Start with a quick assessment. Leave with a map and a next step you can try.
-            </p>
           </div>
           <ol className="divide-y divide-slate-800">
             {STEPS.map(({ icon: Icon, title, description }) => (

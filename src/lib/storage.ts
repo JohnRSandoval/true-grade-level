@@ -106,8 +106,9 @@ async function writeLocalStore(data: LocalStoreFile): Promise<void> {
 
 let waitlistWrites = Promise.resolve();
 
-export async function saveWaitlistSignup(email: string): Promise<void> {
-  const source = "pilot_lesson";
+export async function saveWaitlistSignup(
+  email: string, source: "pilot_lesson" | "demo_result" = "pilot_lesson",
+): Promise<void> {
   const db = getSupabaseServerClient();
   if (db) {
     const { error } = await db.from("waitlist_signups").upsert(

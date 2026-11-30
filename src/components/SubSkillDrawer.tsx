@@ -155,11 +155,12 @@ function SubjectCard({ subject, selection, strongest, onSelect }: {
 }
 
 export function SubSkillDrawer({
-  evidence, lesson, strongest, selection, onSelect,
+  evidence, lesson, strongest, profileName, selection, onSelect,
 }: {
   evidence: Evidence;
   lesson?: LessonProgress;
   strongest: DomainId | null;
+  profileName?: string;
   selection: SkillSelection | null;
   onSelect: (selection: SkillSelection | null) => void;
 }) {
@@ -183,7 +184,8 @@ export function SubSkillDrawer({
     <section className="mt-8 sm:mt-10" aria-labelledby="skill-evidence">
       <h2 id="skill-evidence" className="font-serif-display text-3xl text-white sm:text-4xl">Estimated levels by subject</h2>
       <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-400">
-        Each level is an early estimate. The bars show how many skills were sampled in each subject.
+        {profileName ? `These sample results show which skills ${profileName} answered in each subject.`
+          : "Each level is an early estimate. The bars show how many skills were sampled in each subject."}
       </p>
 
       <div className="mt-5 grid gap-3 sm:grid-cols-2 sm:gap-4">
@@ -199,7 +201,9 @@ export function SubSkillDrawer({
               <div>
                 <h3 ref={detailHeading} id="subject-detail-title" tabIndex={-1}
                   className="font-serif-display text-2xl text-white outline-none sm:text-3xl">{DOMAIN_META[subject.domain].label} skills</h3>
-                <p className="mt-1 text-xs text-slate-400">Select an answered skill to review it.</p>
+                <p className="mt-1 text-xs text-slate-400">
+                  {profileName ? `Select one of ${profileName}’s answered skills to review it.` : "Select an answered skill to review it."}
+                </p>
               </div>
               <button type="button" className="rounded-lg border border-slate-700 px-3 py-2 text-xs font-semibold text-slate-300 hover:border-slate-500 hover:text-white"
                 onClick={() => {
@@ -228,7 +232,7 @@ export function SubSkillDrawer({
               <div ref={review} className="mt-5 border-t border-slate-700 pt-4" aria-live="polite" aria-atomic="true">
                 <p className="text-sm font-semibold text-white">{activeSkill.review.prompt}</p>
                 <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-                  <span className={activeSkill.status === "correct" ? "text-emerald-200" : "text-amber-200"}>You answered {activeSkill.review.selected}</span>
+                  <span className={activeSkill.status === "correct" ? "text-emerald-200" : "text-amber-200"}>{profileName || "You"} answered {activeSkill.review.selected}</span>
                   {activeSkill.status === "incorrect" && (
                     <>
                       <ArrowRight className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />

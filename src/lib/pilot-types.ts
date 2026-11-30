@@ -19,6 +19,7 @@ export interface DiagnosticQuestion {
 
 export interface DiagnosticProgress {
   id: string;
+  revision: number;
   mode: DiagnosticMode;
   sampled: number;
   carried: number;

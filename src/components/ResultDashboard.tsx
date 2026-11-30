@@ -5,11 +5,15 @@ import { useState } from "react";
 import { DOMAIN_META, DOMAIN_ORDER, type DomainId } from "@/lib/domains";
 import type { resultEvidence } from "@/lib/pilot-diagnostic";
 import type { LessonProgress, PublicSkillMap } from "@/lib/pilot-types";
+import { DemoMapControls } from "./DemoMapControls";
 import { PilotMapControls } from "./PilotMapControls";
-import { SpikyRadarChart, type RadarDomainValues } from "./SpikyRadarChart";
+import { SpikyRadarChart, type RadarDomainValues, type RadarSeries } from "./SpikyRadarChart";
 import { SubSkillDrawer, type SkillSelection } from "./SubSkillDrawer";
+import { WaitlistSignup } from "./WaitlistSignup";
 
-function radarValues(map: PublicSkillMap, evidence?: ReturnType<typeof resultEvidence>) {
+type Evidence = ReturnType<typeof resultEvidence>;
+
+function radarValues(map: PublicSkillMap, evidence?: Evidence) {
   return Object.fromEntries(DOMAIN_ORDER.map((domain) => {
     const row = evidence?.find((entry) => entry.domain === domain);
     return [domain, {
@@ -22,25 +26,40 @@ function radarValues(map: PublicSkillMap, evidence?: ReturnType<typeof resultEvi
 interface Props {
   map: PublicSkillMap;
   secondary?: PublicSkillMap | null;
+  exampleEvidence?: Evidence;
+  secondaryExampleEvidence?: Evidence;
   owned?: {
     id: string;
     shareToken: string | null;
     recognized?: boolean;
-    evidence: ReturnType<typeof resultEvidence>;
+    evidence: Evidence;
     lesson?: LessonProgress;
     canDeepDive: boolean;
   };
 }
 
-export function ResultDashboard({ map, secondary, owned }: Props) {
+export function ResultDashboard({ map, secondary, exampleEvidence, secondaryExampleEvidence, owned }: Props) {
   const [selection, setSelection] = useState<SkillSelection | null>(null);
+  const [selectedSeries, setSelectedSeries] = useState<RadarSeries>("primary");
   const name = owned ? "Your map" : map.demoName || "Shared map";
   const secondaryName = secondary?.demoName || "Friend’s map";
   const title = secondary && !owned ? "Compare skill maps" : owned ? "Your skill map" : "Shared skill map";
   const totalSkills = owned?.evidence.reduce((total, subject) => total + subject.skills.length, 0);
+  const primaryEvidence = owned?.evidence ?? exampleEvidence;
+  const comparingExamples = Boolean(exampleEvidence && secondaryExampleEvidence);
+  const viewingSecondary = comparingExamples && selectedSeries === "secondary";
+  const evidence = viewingSecondary ? secondaryExampleEvidence : primaryEvidence;
 
-  function selectFromChart(domain: DomainId) {
-    setSelection((current) => current?.domain === domain ? null : { domain });
+  function selectFromChart(domain: DomainId, series: RadarSeries) {
+    const nextSeries = comparingExamples ? series : "primary";
+    setSelection((current) => current?.domain === domain && selectedSeries === nextSeries ? null : { domain });
+    setSelectedSeries(nextSeries);
+  }
+
+  function selectProfile(series: RadarSeries) {
+    if (series === selectedSeries) return;
+    setSelectedSeries(series);
+    setSelection((current) => current ? { domain: current.domain } : null);
   }
 
   return (
@@ -73,19 +92,40 @@ export function ResultDashboard({ map, secondary, owned }: Props) {
                 Take the check and compare
               </Link>
             )}
+            {exampleEvidence && <DemoMapControls token={map.token} versus={secondary?.token} />}
           </div>
-          <SpikyRadarChart primaryName={name} primaryScores={radarValues(map, owned?.evidence)}
+          <SpikyRadarChart primaryName={name} primaryScores={radarValues(map, primaryEvidence)}
             secondaryName={secondary ? secondaryName : undefined}
-            secondaryScores={secondary ? radarValues(secondary) : null} animateReveal={Boolean(owned)}
-            selectedDomain={selection?.domain} onSelectDomain={owned ? selectFromChart : undefined}
-            showLegend={Boolean(secondary || owned)} />
+            secondaryScores={secondary ? radarValues(secondary, secondaryExampleEvidence) : null} animateReveal={Boolean(owned)}
+            selectedDomain={selection?.domain} selectedSeries={selectedSeries}
+            onSelectDomain={primaryEvidence ? selectFromChart : undefined}
+            showLegend={Boolean(secondary || primaryEvidence)} />
         </div>
       </section>
 
+      {exampleEvidence && <WaitlistSignup demo={map.token} />}
+
+      {comparingExamples && (
+        <div role="group" aria-label="Example learner skill breakdown" className="mt-6 flex flex-wrap gap-2 text-sm">
+          {(["primary", "secondary"] as const).map((series) => (
+            <button key={series} type="button" aria-pressed={selectedSeries === series}
+              onClick={() => selectProfile(series)}
+              className={`rounded-lg border border-slate-700 px-3 py-2 font-semibold text-slate-300 hover:border-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 ${series === "primary"
+                ? "aria-pressed:border-blue-400/60 aria-pressed:text-blue-200"
+                : "aria-pressed:border-emerald-400/60 aria-pressed:text-emerald-200"}`}>
+              {series === "primary" ? name : secondaryName}’s skills
+            </button>
+          ))}
+        </div>
+      )}
+      {evidence && (
+        <SubSkillDrawer evidence={evidence} lesson={owned?.lesson} strongest={viewingSecondary ? secondary?.signal ?? null : map.signal}
+          profileName={exampleEvidence ? viewingSecondary ? secondaryName : name : undefined}
+          selection={selection} onSelect={setSelection} />
+      )}
+
       {owned && (
         <>
-          <SubSkillDrawer evidence={owned.evidence} lesson={owned.lesson} strongest={map.signal} selection={selection} onSelect={setSelection} />
-
           <section className="mt-8 rounded-2xl border border-emerald-500/30 bg-emerald-950/30 p-5 sm:p-7" aria-labelledby="array-lesson">
             <p className="text-sm font-medium text-emerald-300">Systems → Math · about 4 minutes</p>
             <h2 id="array-lesson" className="mt-2 font-serif-display text-3xl text-white">Turn array offsets into linear equations</h2>

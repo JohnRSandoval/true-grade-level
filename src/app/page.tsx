@@ -24,8 +24,8 @@ const STEPS = [
   },
   {
     icon: BookOpen,
-    title: "Try a Systems-to-Math lesson",
-    description: "Use memory offsets to solve a linear equation, then see if the idea sticks on a fresh problem the next day.",
+    title: "Try a lesson",
+    description: "Use a simple coding example to spot a pattern and solve a math problem. Try a fresh question the next day.",
   },
 ] as const;
 

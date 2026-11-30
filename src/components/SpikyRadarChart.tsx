@@ -8,13 +8,16 @@ export interface RadarDomainValues {
   caption?: string;
 }
 
+export type RadarSeries = "primary" | "secondary";
+
 interface SpikyRadarChartProps {
   primaryName: string;
   primaryScores: Record<DomainId, RadarDomainValues>;
   secondaryName?: string;
   secondaryScores?: Record<DomainId, RadarDomainValues> | null;
   selectedDomain?: DomainId | null;
-  onSelectDomain?: (domain: DomainId) => void;
+  selectedSeries?: RadarSeries;
+  onSelectDomain?: (domain: DomainId, series: RadarSeries) => void;
   animateReveal?: boolean;
   morphing?: boolean;
   winningDomain?: DomainId | null;
@@ -54,6 +57,7 @@ export function SpikyRadarChart({
   secondaryName,
   secondaryScores = null,
   selectedDomain = null,
+  selectedSeries = "primary",
   onSelectDomain,
   animateReveal = false,
   morphing = false,
@@ -227,12 +231,20 @@ export function SpikyRadarChart({
         {primaryPoints.map((p, idx) => {
           const labelPt = polarToCartesian(cx, cy, maxR + 25, p.domain);
           const isSelected = activeDomain === p.domain;
+          const secondaryPoint = secondaryPoints?.[idx];
+          const secondaryCaption = secondaryPoint?.data.caption;
+          const highlightSecondary = selectedDomain === p.domain && selectedSeries === "secondary" && secondaryPoint;
+          const highlight = highlightSecondary || p;
+          const grades = [
+            p.data.caption && `${primaryName}, estimated ${p.data.caption}`,
+            secondaryCaption && secondaryName && `${secondaryName}, estimated ${secondaryCaption}`,
+          ].filter(Boolean).join(". ");
           const isWinner = Boolean(secondaryScores && winningDomain === p.domain);
           const anchor =
             idx === 1 ? "start" : idx === 3 ? "end" : "middle";
           const lx = idx === 1 ? labelPt.x - 4 : idx === 3 ? labelPt.x + 4 : labelPt.x;
           const ly =
-            idx === 0 ? labelPt.y - 6 : idx === 2 ? labelPt.y + 10 : labelPt.y - 2;
+            idx === 0 ? labelPt.y - 6 : idx === 2 ? labelPt.y + (secondaryCaption ? 6 : 10) : labelPt.y - 2;
 
           return (
             <g
@@ -240,16 +252,16 @@ export function SpikyRadarChart({
               className={onSelectDomain ? "cursor-pointer focus-visible:outline-2 focus-visible:outline-sky-300" : undefined}
               role={onSelectDomain ? "button" : undefined}
               tabIndex={onSelectDomain ? 0 : undefined}
-              aria-label={onSelectDomain ? `View ${DOMAIN_META[p.domain].label} skills${p.data.caption ? `, estimated ${p.data.caption}` : ""}` : undefined}
+              aria-label={onSelectDomain ? `View ${DOMAIN_META[p.domain].label} skills${grades ? `. ${grades}` : ""}` : undefined}
               aria-pressed={onSelectDomain ? selectedDomain === p.domain : undefined}
               aria-controls={onSelectDomain ? "subject-skill-detail" : undefined}
-              onMouseEnter={() => setHoveredDomain(p.domain)}
-              onMouseLeave={() => setHoveredDomain(null)}
-              onClick={() => onSelectDomain?.(p.domain)}
+              onMouseEnter={onSelectDomain ? () => setHoveredDomain(p.domain) : undefined}
+              onMouseLeave={onSelectDomain ? () => setHoveredDomain(null) : undefined}
+              onClick={onSelectDomain ? () => onSelectDomain(p.domain, "primary") : undefined}
               onKeyDown={onSelectDomain ? (event) => {
                 if (event.key === "Enter" || event.key === " ") {
                   event.preventDefault();
-                  onSelectDomain(p.domain);
+                  onSelectDomain(p.domain, selectedSeries);
                 }
               } : undefined}
             >
@@ -270,11 +282,11 @@ export function SpikyRadarChart({
               {/* Active vertex glow ring */}
               {isSelected ? (
                 <circle
-                  cx={p.x}
-                  cy={p.y}
+                  cx={highlight.x}
+                  cy={highlight.y}
                   r={13}
                   fill="none"
-                  stroke="#60A5FA"
+                  stroke={highlightSecondary ? "#6EE7B7" : "#60A5FA"}
                   strokeWidth={1.6}
                   opacity={0.75}
                 />
@@ -284,8 +296,17 @@ export function SpikyRadarChart({
               {onSelectDomain && (
                 <>
                   <circle cx={p.x} cy={p.y} r={18} fill="transparent" />
+                  {secondaryPoint && (
+                    <circle cx={secondaryPoint.x} cy={secondaryPoint.y}
+                      r={Math.min(15, Math.hypot(p.x - secondaryPoint.x, p.y - secondaryPoint.y) / 2)}
+                      fill="transparent"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        onSelectDomain(p.domain, "secondary");
+                      }} />
+                  )}
                   <rect x={anchor === "start" ? lx - 5 : anchor === "end" ? lx - 86 : lx - 45}
-                    y={ly - 14} width="90" height="36" rx="4" fill="transparent" />
+                    y={ly - 14} width="90" height={secondaryCaption ? 47 : 36} rx="4" fill="transparent" />
                 </>
               )}
 
@@ -311,16 +332,16 @@ export function SpikyRadarChart({
               >
                 {SHORT_AXIS_NAMES[p.domain]}
               </text>
-              <text
-                x={lx}
-                y={ly + 14}
-                textAnchor={anchor}
-                fill="#93C5FD"
-                fontSize="12"
-                fontWeight="600"
-              >
-                {p.data.caption}
-              </text>
+              {p.data.caption && (
+                <text x={lx} y={ly + 14} textAnchor={anchor} fill="#93C5FD" fontSize="12" fontWeight="600">
+                  {p.data.caption}
+                </text>
+              )}
+              {secondaryCaption && (
+                <text x={lx} y={ly + (p.data.caption ? 28 : 14)} textAnchor={anchor} fill="#86EFAC" fontSize="12" fontWeight="600">
+                  {secondaryCaption}
+                </text>
+              )}
             </g>
           );
         })}

@@ -31,8 +31,8 @@ function formatTime(seconds: number) {
 }
 
 export function DiagnosticRunner({
-  mode, resume, challenge,
-}: { mode: DiagnosticMode; resume: string | null; challenge: string | null }) {
+  mode, resume, challenge, attemptId,
+}: { mode: DiagnosticMode; resume: string | null; challenge: string | null; attemptId?: string }) {
   const router = useRouter();
   const key = `tgl:attempt:${mode}:${resume || ""}:${challenge || ""}`;
   const [progress, setProgress] = useState<DiagnosticProgress>();
@@ -41,7 +41,7 @@ export function DiagnosticRunner({
   const [elapsed, setElapsed] = useState(0);
   const [retry, setRetry] = useState(0);
   const startRequest = useRef<Promise<ProgressReply> | null>(null);
-  const answering = useRef(false);
+  const submitting = useRef(false);
   const clockStart = useRef<number | null>(null);
   const questionHeading = useRef<HTMLHeadingElement>(null);
 
@@ -61,10 +61,10 @@ export function DiagnosticRunner({
     let active = true;
     async function start() {
       const saved = savedAttempt(key);
-      const id = saved || crypto.randomUUID();
+      const id = attemptId || saved || crypto.randomUUID();
       rememberAttempt(key, id);
       let response = await postPilot("/api/sessions", { id, mode, resume, challenge });
-      if (response.status === 409) {
+      if (response.status === 409 && !attemptId) {
         const fresh = crypto.randomUUID();
         rememberAttempt(key, fresh);
         response = await postPilot("/api/sessions", { id: fresh, mode, resume, challenge });
@@ -82,7 +82,7 @@ export function DiagnosticRunner({
       setError(failure instanceof Error ? failure.message : "The check could not start.");
     });
     return () => { active = false; };
-  }, [applyProgress, challenge, key, mode, resume, retry]);
+  }, [applyProgress, attemptId, challenge, key, mode, resume, retry]);
 
   useEffect(() => {
     const interval = window.setInterval(() => {
@@ -91,28 +91,35 @@ export function DiagnosticRunner({
     return () => window.clearInterval(interval);
   }, []);
 
+  const questionId = progress?.question?.id;
   useEffect(() => {
-    if (progress && progress.sampled > progress.carried) questionHeading.current?.focus();
-  }, [progress]);
+    if (questionId) questionHeading.current?.focus({ preventScroll: true });
+  }, [questionId]);
 
-  const answer = useCallback(async (choice: number) => {
-    if (!progress?.question || answering.current) return;
-    answering.current = true;
+  const update = useCallback(async (action: { action: "answer"; choice: number } | { action: "back" }) => {
+    if (!progress?.question || submitting.current) return;
+    submitting.current = true;
     setBusy(true);
     setError("");
+    const failureMessage = action.action === "back"
+      ? "Couldn’t go back a question. Try again."
+      : "Your answer could not be saved. Try again.";
     try {
       const response = await postPilot(`/api/sessions/${progress.id}`, {
-        action: "answer", questionId: progress.question.id, sampled: progress.sampled, choice,
+        ...action, questionId: progress.question.id, sampled: progress.sampled, revision: progress.revision,
       });
       const data = await response.json() as ProgressReply;
       if ((!response.ok && response.status !== 409) || !data.id) {
-        throw new Error(data.error || "Your answer could not be saved. Try again.");
+        throw new Error(data.error || failureMessage);
       }
       applyProgress(data);
+      if (response.status === 409 && !data.completed) {
+        setError("Your progress changed in another tab. Try again here.");
+      }
     } catch (failure: unknown) {
-      setError(failure instanceof Error ? failure.message : "Your answer could not be saved. Try again.");
+      setError(failure instanceof Error ? failure.message : failureMessage);
     } finally {
-      answering.current = false;
+      submitting.current = false;
       setBusy(false);
     }
   }, [applyProgress, progress]);
@@ -120,11 +127,11 @@ export function DiagnosticRunner({
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.repeat || event.altKey || event.ctrlKey || event.metaKey || !/^[1-4]$/.test(event.key)) return;
-      void answer(Number(event.key) - 1);
+      void update({ action: "answer", choice: Number(event.key) - 1 });
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [answer]);
+  }, [update]);
 
   if (!progress?.question) {
     return (
@@ -168,9 +175,12 @@ export function DiagnosticRunner({
         </h1>
         <div className="mt-6 space-y-3">
           {question.options.map((option, index) => (
-            <button key={`${question.id}:${index}`} type="button" disabled={busy}
-              onClick={() => void answer(index)}
-              className="flex w-full items-start gap-3 rounded-xl border border-slate-700 bg-slate-900/60 px-4 py-3 text-left text-sm leading-relaxed text-slate-100 transition-colors hover:border-blue-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400 disabled:opacity-70">
+            <button key={`${question.id}-${index}`} type="button" disabled={busy}
+              onClick={(event) => {
+                event.currentTarget.blur();
+                void update({ action: "answer", choice: index });
+              }}
+              className="flex w-full items-start gap-3 rounded-xl border border-slate-700 bg-slate-900/60 px-4 py-3 text-left text-sm leading-relaxed text-slate-100 transition-colors hover:bg-slate-800/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400 disabled:opacity-70">
               <span className="font-mono text-blue-300">{index + 1}</span>
               <span>{option}</span>
             </button>
@@ -179,6 +189,12 @@ export function DiagnosticRunner({
         <p className="mt-5 text-xs text-slate-400">Select an answer or press 1–4.</p>
         {error && <p className="mt-3 text-sm text-rose-300" role="alert">{error}</p>}
       </article>
+      {sampled > carried && (
+        <button type="button" disabled={busy} onClick={() => void update({ action: "back" })}
+          className="mt-3 inline-flex min-h-10 items-center rounded-lg px-2 text-sm font-semibold text-slate-300 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 disabled:opacity-50">
+          ← Back
+        </button>
+      )}
     </div>
   );
 }

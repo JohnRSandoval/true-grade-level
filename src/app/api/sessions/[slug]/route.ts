@@ -1,6 +1,6 @@
 import {
   awaitingReveal, diagnosticProgress, getNextQuestion, makeShareSnapshot, optionOrder, resultEvidence,
-  resultDestination, resultPath, scoreAttempt, toSkillMap,
+  resultDestination, resultPath, rewindDiagnosticAttempt, scoreAttempt, toSkillMap,
 } from "@/lib/pilot-diagnostic";
 import { pilotJson, readPilotBody } from "@/lib/pilot-http";
 import { lessonView, recordLessonAnswer } from "@/lib/pilot-lesson";
@@ -41,7 +41,7 @@ export async function GET(_request: Request, { params }: Context) {
 }
 
 function answerQuestion(attempt: PilotAttempt, body: Record<string, unknown>, now: Date) {
-  if (attempt.completed_at) return null;
+  if (attempt.completed_at || (body.revision !== undefined && body.revision !== attempt.version)) return null;
   const question = getNextQuestion(attempt);
   if (!question || body.questionId !== question.id ||
       body.sampled !== attempt.state.responses.length ||
@@ -81,6 +81,14 @@ export async function POST(request: Request, { params }: Context) {
 
       if (body.action === "answer") {
         const change = answerQuestion(attempt, body, now);
+        if (!change) return pilotJson(progressResponse(attempt, now), 409);
+        const updated = await updatePilotAttempt(attempt, change);
+        if (updated) return pilotJson(progressResponse(updated, now));
+        continue;
+      }
+
+      if (body.action === "back") {
+        const change = body.revision === attempt.version ? rewindDiagnosticAttempt(attempt, now) : null;
         if (!change) return pilotJson(progressResponse(attempt, now), 409);
         const updated = await updatePilotAttempt(attempt, change);
         if (updated) return pilotJson(progressResponse(updated, now));

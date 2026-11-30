@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { Navbar } from "@/components/Navbar";
 import { ResultDashboard } from "@/components/ResultDashboard";
-import { awaitingReveal, getPublicSkillMap, resultDestination, resultEvidence, scoreAttempt, toSkillMap } from "@/lib/pilot-diagnostic";
+import { awaitingReveal, getExampleResult, getPublicSkillMap, resultDestination, resultEvidence, scoreAttempt, toSkillMap } from "@/lib/pilot-diagnostic";
 import { getPilotOwner } from "@/lib/pilot-owner";
 import { ATTEMPT_ID, readOwnedAttempt } from "@/lib/pilot-storage";
 
@@ -48,12 +48,17 @@ export default async function ResultPage({ params, searchParams }: Props) {
 
   const comparison = (typeof vs === "string" ? vs : null) || attempt?.state.challengeToken;
   const secondary = comparison && comparison !== slug ? await getPublicSkillMap(comparison) : null;
+  const example = getExampleResult(slug);
+  const secondaryExample = example && secondary ? getExampleResult(secondary.token) : null;
 
   return (
     <div className="min-h-screen">
       <Navbar active={map.demoName ? "result" : undefined} />
       <main className="mx-auto max-w-5xl px-4 pb-24 pt-8 sm:px-6 sm:pt-12">
-        <ResultDashboard map={map} secondary={secondary} owned={attempt && result ? {
+        <ResultDashboard map={map} secondary={secondary}
+          exampleEvidence={example ? resultEvidence(example) : undefined}
+          secondaryExampleEvidence={secondaryExample ? resultEvidence(secondaryExample) : undefined}
+          owned={attempt && result ? {
           id: attempt.id,
           shareToken: attempt.share_token,
           recognized: attempt.state.recognized,

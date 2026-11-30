@@ -23,7 +23,7 @@ export default async function RevealPage({ params }: { params: Promise<{ slug: s
     <div className="min-h-screen">
       <Navbar />
       <main className="mx-auto max-w-5xl px-4 pb-20 pt-10 sm:px-6 sm:pt-16">
-        <PilotReveal id={attempt.id} />
+        <PilotReveal id={attempt.id} revision={attempt.version} />
       </main>
     </div>
   );

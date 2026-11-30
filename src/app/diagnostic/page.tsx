@@ -6,29 +6,35 @@ import { getPilotOwner } from "@/lib/pilot-owner";
 import { readOwnedAttempt } from "@/lib/pilot-storage";
 
 interface Props {
-  searchParams: Promise<{ mode?: string; challenge?: string; resume?: string }>;
+  searchParams: Promise<{ mode?: string; challenge?: string; resume?: string; attempt?: string }>;
 }
 
 export default async function DiagnosticPage({ searchParams }: Props) {
   const params = await searchParams;
-  const mode = params.mode === "deep" || params.mode === "deep_48" ? "deep_48" : "sprint_12";
-  const resume = mode === "deep_48" && typeof params.resume === "string" ? params.resume : null;
+  const requestedAttempt = typeof params.attempt === "string" ? params.attempt : null;
+  const reopened = requestedAttempt ? await readOwnedAttempt(requestedAttempt, await getPilotOwner()) : null;
+  if (requestedAttempt && !reopened) notFound();
+  if (reopened?.completed_at) redirect(resultDestination(reopened));
+  const mode = reopened?.state.mode ?? (params.mode === "deep" || params.mode === "deep_48" ? "deep_48" : "sprint_12");
+  const resume = !reopened && mode === "deep_48" && typeof params.resume === "string" ? params.resume : null;
   if (resume) {
     const prior = await readOwnedAttempt(resume, await getPilotOwner());
     if (!prior?.completed_at || prior.state.mode !== "sprint_12") notFound();
     if (awaitingReveal(prior)) redirect(resultDestination(prior));
   }
 
-  const challenge = typeof params.challenge === "string" ? await getPublicSkillMap(params.challenge) : null;
+  const challengeToken = reopened ? reopened.state.challengeToken : typeof params.challenge === "string" ? params.challenge : null;
+  const challenge = challengeToken ? await getPublicSkillMap(challengeToken) : null;
   return (
     <div className="min-h-screen">
-      <Navbar />
+      <Navbar active="diagnostic" />
       <main className="mx-auto max-w-5xl px-4 pb-24 pt-8 sm:px-6 sm:pt-12">
         <DiagnosticRunner
-          key={`${mode}:${resume || ""}:${challenge?.token || ""}`}
+          key={`${mode}:${resume || ""}:${challenge?.token || ""}:${reopened?.id || ""}`}
           mode={mode}
           resume={resume}
           challenge={challenge?.token || null}
+          attemptId={reopened?.id}
         />
       </main>
     </div>

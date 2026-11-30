@@ -1,4 +1,5 @@
 import { pilotJson, readPilotBody } from "@/lib/pilot-http";
+import { getExampleResult } from "@/lib/pilot-diagnostic";
 import { getPilotOwner } from "@/lib/pilot-owner";
 import { readOwnedAttempt } from "@/lib/pilot-storage";
 import { saveWaitlistSignup } from "@/lib/storage";
@@ -13,6 +14,11 @@ export async function POST(request: Request) {
   }
 
   try {
+    if (typeof body?.demo === "string" && getExampleResult(body.demo)) {
+      await saveWaitlistSignup(email, "demo_result");
+      return pilotJson({ ok: true });
+    }
+
     const id = typeof body?.id === "string" ? body.id : "";
     const attempt = await readOwnedAttempt(id, await getPilotOwner());
     if (!attempt?.state.lesson?.practice) {

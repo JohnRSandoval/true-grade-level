@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { diagnosticProgress, getNextQuestion, makeShareSnapshot, optionOrder, resultEvidence, scoreAttempt } from "./pilot-diagnostic";
+import { diagnosticProgress, getExampleResult, getNextQuestion, makeShareSnapshot, optionOrder, resultEvidence, rewindDiagnosticAttempt, scoreAttempt } from "./pilot-diagnostic";
 import { lessonView, recordLessonAnswer } from "./pilot-lesson";
 import { parseMarketingSignup, saveMarketingSignup } from "./pilot-marketing";
 import { createPilotAttempt, readOwnedAttempt, readPublicSnapshot, updatePilotAttempt } from "./pilot-storage";
@@ -36,6 +36,44 @@ describe("pilot evidence and sharing", () => {
       positions.add(order.indexOf(next.correctIndex));
     }
     expect([...positions].sort()).toEqual([0, 1, 2, 3]);
+  });
+
+  it("rewinds to the same question and option order while protecting carried and revealed answers", () => {
+    const attempt = newAttempt();
+    const next = getNextQuestion(attempt)!;
+    const original = diagnosticProgress(attempt, start);
+    const response = { questionId: next.id, selectedIndex: next.correctIndex, responseMs: 2000 };
+    attempt.state.responses = [response];
+    expect(getNextQuestion(attempt)?.id).not.toBe(next.id);
+
+    const rewindAt = new Date(start.getTime() + 3000);
+    const rewind = rewindDiagnosticAttempt(attempt, rewindAt)!;
+    expect(rewind.state.openedAt).toBe(rewindAt.toISOString());
+    expect(diagnosticProgress({ ...attempt, ...rewind }, rewindAt).question).toEqual(original.question);
+
+    const carried = { ...attempt, state: { ...attempt.state, mode: "deep_48" as const, carried: 1 } };
+    expect(rewindDiagnosticAttempt(carried, rewindAt)).toBeNull();
+
+    const pending: PilotAttempt = {
+      ...attempt, completed_at: rewindAt.toISOString(),
+      state: { ...attempt.state, revealStatus: "pending", finishedSeconds: 3 },
+    };
+    const reopened = rewindDiagnosticAttempt(pending, rewindAt);
+    expect(reopened?.completed_at).toBeNull();
+    expect(reopened?.state.revealStatus).toBeUndefined();
+    expect(reopened?.state.finishedSeconds).toBeUndefined();
+    expect(rewindDiagnosticAttempt({
+      ...pending, state: { ...pending.state, revealStatus: "skipped" },
+    }, rewindAt)).toBeNull();
+  });
+
+  it("makes subject estimates available for the two synthetic demo profiles only", () => {
+    for (const id of ["demo-maya", "demo-dev"]) {
+      const example = getExampleResult(id)!;
+      expect(resultEvidence(example).every((subject) => subject.estimatedGrade)).toBe(true);
+    }
+    expect(getExampleResult(newAttempt().id)).toBeNull();
+    expect(getExampleResult("demo-other")).toBeNull();
   });
 
   it("keeps attempts owner-only, shares only an aggregate snapshot, and rejects stale writes", async () => {

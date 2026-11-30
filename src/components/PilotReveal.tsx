@@ -5,17 +5,19 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { postPilot } from "@/lib/pilot-client";
 
-export function PilotReveal({ id }: { id: string }) {
+type RevealAction = "subscribe" | "skip" | "back";
+
+export function PilotReveal({ id, revision }: { id: string; revision: number }) {
   const router = useRouter();
-  const [busy, setBusy] = useState<"subscribe" | "skip" | null>(null);
+  const [busy, setBusy] = useState<RevealAction | null>(null);
   const [error, setError] = useState("");
 
-  async function reveal(choice: "subscribe" | "skip", form?: FormData) {
+  async function reveal(choice: RevealAction, form?: FormData) {
     if (busy) return;
     setBusy(choice);
     setError("");
     try {
-      const response = await postPilot(`/api/sessions/${id}`, {
+      const response = await postPilot(`/api/sessions/${id}`, choice === "back" ? { action: "back", revision } : {
         action: "reveal",
         choice,
         ...(form ? {
@@ -25,7 +27,18 @@ export function PilotReveal({ id }: { id: string }) {
           earlyAccessInterest: form.get("earlyAccessInterest") === "on",
         } : {}),
       });
-      const data = await response.json() as { resultPath?: string; error?: string };
+      const data = await response.json() as { resultPath?: string; completed?: boolean; error?: string };
+      if (choice === "back") {
+        if ((response.ok || response.status === 409) && data.completed === false) {
+          router.replace(`/diagnostic?attempt=${encodeURIComponent(id)}`);
+          return;
+        }
+        if (response.status === 409 && data.resultPath && !data.resultPath.endsWith("/reveal")) {
+          router.replace(data.resultPath);
+          return;
+        }
+        throw new Error(data.error || "Couldn’t reopen the last question. Reload and try again.");
+      }
       if (!response.ok || !data.resultPath) {
         throw new Error(data.error || "We couldn’t open your map. Try again.");
       }
@@ -53,6 +66,10 @@ export function PilotReveal({ id }: { id: string }) {
         <p className="mt-4 max-w-sm text-sm leading-relaxed text-slate-300 sm:text-base">
           Get product news and new lessons by email, or go straight to your map.
         </p>
+        <button type="button" disabled={Boolean(busy)} onClick={() => void reveal("back")}
+          className="mt-3 inline-flex min-h-11 items-center rounded text-sm font-semibold text-blue-300 hover:text-blue-100 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-300 disabled:opacity-65">
+          {busy === "back" ? "Reopening the question…" : "← Back to last question"}
+        </button>
       </div>
 
       <div className="rounded-2xl border border-slate-700 bg-[#111c2e] p-5 sm:p-7">

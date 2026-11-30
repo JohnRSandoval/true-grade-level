@@ -23,6 +23,7 @@ export function diagnosticProgress(attempt: PilotAttempt, now: Date): Diagnostic
   const question = getNextQuestion(attempt);
   return {
     id: attempt.id,
+    revision: attempt.version,
     mode: attempt.state.mode,
     sampled: attempt.state.responses.length,
     carried: attempt.state.carried,
@@ -74,12 +75,15 @@ export function makeShareSnapshot(attempt: PilotAttempt): PublicSkillMap {
 }
 
 export async function getPublicSkillMap(token: string): Promise<PublicSkillMap | null> {
-  if (token === "demo-maya" || token === "demo-dev") {
-    const demos = getDemoProfiles();
-    const profile = token === "demo-maya" ? demos.maya : demos.dev;
-    return toSkillMap(profile, token, profile.displayName.split(" ")[0]);
-  }
+  const example = getExampleResult(token);
+  if (example) return toSkillMap(example, token, example.displayName.split(" ")[0]);
   return readPublicSnapshot(token);
+}
+
+export function getExampleResult(token: string): DiagnosticResult | null {
+  if (token !== "demo-maya" && token !== "demo-dev") return null;
+  const demos = getDemoProfiles();
+  return token === "demo-maya" ? demos.maya : demos.dev;
 }
 
 export function resultEvidence(result: DiagnosticResult) {
@@ -118,6 +122,24 @@ export function resultPath(attempt: PilotAttempt): string {
 
 export function awaitingReveal(attempt: PilotAttempt): boolean {
   return attempt.state.revealStatus === "pending";
+}
+
+export function rewindDiagnosticAttempt(attempt: PilotAttempt, now: Date) {
+  const state = attempt.state;
+  if (state.responses.length <= state.carried || (attempt.completed_at && !awaitingReveal(attempt))) {
+    return null;
+  }
+
+  return {
+    completed_at: null,
+    state: {
+      ...state,
+      responses: state.responses.slice(0, -1),
+      openedAt: now.toISOString(),
+      finishedSeconds: undefined,
+      revealStatus: awaitingReveal(attempt) ? undefined : state.revealStatus,
+    },
+  };
 }
 
 export function resultDestination(attempt: PilotAttempt): string {

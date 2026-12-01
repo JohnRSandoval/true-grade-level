@@ -1,4 +1,4 @@
-import { awaitingReveal, diagnosticProgress, getPublicSkillMap, resultDestination } from "@/lib/pilot-diagnostic";
+import { awaitingReveal, diagnosticProgress, getPublicSkillMap, isSavedSprintExpired, resultDestination } from "@/lib/pilot-diagnostic";
 import { pilotJson, readPilotBody } from "@/lib/pilot-http";
 import { generateOwnerToken, getPilotOwnerToken, hashOwner, setPilotOwner } from "@/lib/pilot-owner";
 import { ATTEMPT_ID, createPilotAttempt, readOwnedAttempt } from "@/lib/pilot-storage";
@@ -18,8 +18,12 @@ export async function POST(request: Request) {
     const owner = hashOwner(token);
     const existing = await readOwnedAttempt(body.id, owner);
     if (existing) {
+      const now = new Date();
+      if (body.resumeSaved === true && isSavedSprintExpired(existing, now)) {
+        return pilotJson({ error: "This sprint expired after 20 minutes of inactivity." }, 409);
+      }
       return pilotJson({
-        ...diagnosticProgress(existing, new Date()),
+        ...diagnosticProgress(existing, now),
         resultPath: existing.completed_at ? resultDestination(existing) : null,
       });
     }

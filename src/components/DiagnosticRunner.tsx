@@ -60,10 +60,10 @@ export function DiagnosticRunner({
   useEffect(() => {
     let active = true;
     async function start() {
-      const saved = savedAttempt(key);
+      const saved = attemptId ? null : savedAttempt(key);
       const id = attemptId || saved || crypto.randomUUID();
       rememberAttempt(key, id);
-      let response = await postPilot("/api/sessions", { id, mode, resume, challenge });
+      let response = await postPilot("/api/sessions", { id, mode, resume, challenge, resumeSaved: Boolean(saved) });
       if (response.status === 409 && !attemptId) {
         const fresh = crypto.randomUUID();
         rememberAttempt(key, fresh);

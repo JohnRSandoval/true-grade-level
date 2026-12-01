@@ -7,6 +7,13 @@ import { readPublicSnapshot } from "./pilot-storage";
 import type { DiagnosticProgress, PilotAttempt, PublicSkillMap } from "./pilot-types";
 import { getDemoProfiles } from "./storage";
 
+const SPRINT_IDLE_TIMEOUT_MS = 20 * 60 * 1000;
+
+export function isSavedSprintExpired(attempt: PilotAttempt, now: Date): boolean {
+  return !attempt.completed_at && attempt.state.mode === "sprint_12" &&
+    now.getTime() - Date.parse(attempt.state.openedAt) >= SPRINT_IDLE_TIMEOUT_MS;
+}
+
 export function getNextQuestion(attempt: PilotAttempt): CalibratedQuestion | null {
   return selectNextQuestion(buildDeepDiveQueue(attempt.state.responses, attempt.state.mode).initialState);
 }

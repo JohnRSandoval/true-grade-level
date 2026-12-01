@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Instrument_Serif, Inter, Space_Grotesk } from "next/font/google";
+import { SiteAnalytics } from "@/components/SiteAnalytics";
 import "./globals.css";
 
 const instrumentSerif = Instrument_Serif({
@@ -34,6 +35,7 @@ function getBaseUrl(): URL {
 
 export const metadata: Metadata = {
   metadataBase: getBaseUrl(),
+  referrer: "strict-origin",
   title: {
     default: "True Grade Level | Three-Minute Skill Check",
     template: "%s | True Grade Level",
@@ -75,6 +77,7 @@ export default function RootLayout({
     >
       <body className="min-h-screen antialiased selection:bg-blue-500/30 selection:text-white">
         {children}
+        <SiteAnalytics />
       </body>
     </html>
   );

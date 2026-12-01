@@ -6,13 +6,17 @@ import { postPilot } from "@/lib/pilot-client";
 import type { AnswerReview as Review } from "@/lib/pilot-report";
 import { AnswerReview } from "./AnswerReview";
 
-export function AnswerReportPanel({ id, review }: {
+export function AnswerReportPanel({ id, review, missedCount }: {
   id: string;
   review: Review | null;
+  missedCount: number;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const headline = missedCount > 0
+    ? `See the ${missedCount} ${missedCount === 1 ? "question" : "questions"} you missed + explanations`
+    : "See your answers + explanations";
 
   async function unlock(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -37,7 +41,7 @@ export function AnswerReportPanel({ id, review }: {
       className="mt-5 scroll-mt-20 rounded-2xl border border-slate-700 bg-[#101929] p-5 sm:p-7">
       {review ? <AnswerReview review={review} /> : (
         <>
-          <h2 className="font-serif-display text-3xl text-white">See which questions you missed + get your personalized fix plan</h2>
+          <h2 className="font-serif-display text-3xl text-white">{headline}</h2>
           <form onSubmit={unlock} className="mt-4 max-w-xl">
             <label htmlFor="answer-report-email" className="block text-sm font-medium text-slate-200">Email address</label>
             <div className="mt-2 flex flex-wrap gap-2 sm:flex-nowrap">

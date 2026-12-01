@@ -65,6 +65,7 @@ export default async function ResultPage({ params, searchParams }: Props) {
           recognized: attempt.state.recognized,
           evidence: resultEvidence(result, Boolean(attempt.state.answerReport)),
           answerReview: attempt.state.answerReport ? makeAnswerReview(result) : null,
+          correctCount: result.correctCount,
           lesson: attempt.state.lesson,
           canDeepDive: attempt.state.mode === "sprint_12",
         } : undefined} />

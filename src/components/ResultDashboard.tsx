@@ -36,6 +36,7 @@ interface Props {
     recognized?: boolean;
     evidence: Evidence;
     answerReview: AnswerReview | null;
+    correctCount: number;
     lesson?: LessonProgress;
     canDeepDive: boolean;
   };
@@ -47,7 +48,9 @@ export function ResultDashboard({ map, secondary, exampleEvidence, secondaryExam
   const name = owned ? "Your map" : map.demoName || "Shared map";
   const secondaryName = secondary?.demoName || "Friend’s map";
   const title = secondary && !owned ? "Compare skill maps" : owned ? "Your skill map" : "Shared skill map";
-  const totalSkills = owned?.evidence.reduce((total, subject) => total + subject.skills.length, 0);
+  const totalSkills = owned?.evidence.reduce((total, subject) => total + subject.skills.length, 0) ?? map.sampled;
+  const deepDivePath = owned?.canDeepDive ? `/diagnostic?mode=deep&resume=${owned.id}` : null;
+  const promoteDeepDive = owned?.canDeepDive && map.sampled === 12 && owned.correctCount >= 10;
   const primaryEvidence = owned?.evidence ?? exampleEvidence;
   const comparingExamples = Boolean(exampleEvidence && secondaryExampleEvidence);
   const viewingSecondary = comparingExamples && selectedSeries === "secondary";
@@ -89,6 +92,17 @@ export function ResultDashboard({ map, secondary, exampleEvidence, secondaryExam
                 Share or save your map
               </a>
             )}
+            {owned && deepDivePath && promoteDeepDive && (
+              <div className="mt-5 border-t border-slate-700 pt-4">
+                <p className="max-w-sm text-sm leading-relaxed text-slate-200">
+                  You got {owned.correctCount} of {map.sampled} right. See how far you can go across all {totalSkills} skills.
+                </p>
+                <Link href={deepDivePath} className="mt-3 inline-flex min-h-11 items-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300">
+                  Start the Deep Dive
+                </Link>
+                <p className="mt-2 text-xs text-slate-400">{totalSkills - map.sampled} new questions · about 9 minutes</p>
+              </div>
+            )}
             {!owned && (
               <Link href={`/diagnostic?challenge=${encodeURIComponent(map.token)}`}
                 className="btn-primary mt-5 inline-flex rounded-xl px-4 py-2.5 text-sm font-semibold">
@@ -106,7 +120,7 @@ export function ResultDashboard({ map, secondary, exampleEvidence, secondaryExam
         </div>
       </section>
 
-      {owned && <AnswerReportPanel id={owned.id} review={owned.answerReview} />}
+      {owned && <AnswerReportPanel id={owned.id} review={owned.answerReview} missedCount={map.sampled - owned.correctCount} />}
       {exampleEvidence && <WaitlistSignup demo={map.token} />}
 
       {comparingExamples && (
@@ -152,8 +166,8 @@ export function ResultDashboard({ map, secondary, exampleEvidence, secondaryExam
             <PilotMapControls id={owned.id} initialToken={owned.shareToken} initialRecognized={owned.recognized} />
           </section>
           <div className="mt-8 flex flex-wrap gap-5 text-sm font-semibold">
-            {owned.canDeepDive && (
-              <Link href={`/diagnostic?mode=deep&resume=${owned.id}`} className="text-blue-300 hover:text-blue-200">
+            {deepDivePath && !promoteDeepDive && (
+              <Link href={deepDivePath} className="text-blue-300 hover:text-blue-200">
                 Continue with 36 new questions
               </Link>
             )}

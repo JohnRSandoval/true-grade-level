@@ -1,0 +1,306 @@
+"use client";
+
+import { ArrowLeft, ArrowRight, BookOpen, Braces, Calculator, FlaskConical, Palette, PenLine } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import Link from "next/link";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  durationOptions, emptyDraft, goalOptions, importSlugSchema, needsGuardian, savedOnboardingSchema,
+  outclassDraftKey, schoolOptions, subjectChoicesSchema, subjectLabels, type OnboardingDraft,
+} from "@/lib/outclass/onboarding";
+import { outclassPath } from "@/lib/outclass/routing";
+import { playOutclassSound } from "@/lib/outclass/sound";
+import { OutclassCard } from "./ui/OutclassCard";
+import { ProgressBar } from "./ui/ProgressBar";
+import { TactileButton } from "./ui/TactileButton";
+import { outclassSpring } from "./ui/motion";
+
+const subjectIcons = { reading: BookOpen, writing: PenLine, math: Calculator, science: FlaskConical, engineering: Braces, arts: Palette };
+const titles = ["Where are you right now?", "What’s your main goal?", "Which subjects matter most?", "Set your baseline"] as const;
+
+const notices: Record<string, string> = {
+  confirm: "Check your email for a confirmation link. Open it in this browser to resume your choices.",
+  guardian_sent: "A sign-in link was sent to your parent or guardian. You can keep choosing your baseline while you wait.",
+  guardian_failed: "We couldn’t send the parent link. Check the address and try again.",
+  guardian_required: "A parent or guardian needs to sign in with a confirmed email and approve this setup.",
+  credentials: "Check the email address and password.",
+  password: "Choose a password with at least 8 characters.",
+  signup: "We couldn’t create the account. Check the details and try again.",
+  google: "We couldn’t start Google sign-in. Try again or use an email address.",
+  callback: "The sign-in link couldn’t be verified. Request a fresh link from this browser.",
+  invalid_profile: "Review your choices, then try saving again.",
+  profile_config: "Profile setup requires a configured Supabase project.",
+  profile_failed: "We couldn’t save your choices. Please try again.",
+  import_unavailable: "That skill map couldn’t be opened. Use a valid share link or continue without importing.",
+  config: "Signup and sign-in are currently unavailable.",
+};
+
+function Choice({
+  checked, children, onSelect, disabled,
+}: { checked: boolean; children: ReactNode; onSelect: () => void; disabled?: boolean }) {
+  return (
+    <button
+      type="button" className="oc-choice" aria-pressed={checked} disabled={disabled}
+      onClick={() => { void playOutclassSound("tap"); onSelect(); }}
+    >
+      {children}
+    </button>
+  );
+}
+
+function schoolStageComplete(draft: OnboardingDraft) {
+  const school = schoolOptions.find(option => option.value === draft.schoolStatus);
+  return !!school && (school.grades.length === 0 || draft.currentGrade !== null)
+    && (needsGuardian(school.value, null) || draft.age !== null);
+}
+
+function restoreDraft() {
+  try {
+    const raw = localStorage.getItem(outclassDraftKey);
+    const saved = raw ? savedOnboardingSchema.safeParse(JSON.parse(raw)).data : undefined;
+    return saved && saved.expiresAt > Date.now() ? saved : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function storedImport() {
+  try {
+    return importSlugSchema.safeParse(localStorage.getItem("true-grade-level-result-slug")).data;
+  } catch {
+    return undefined;
+  }
+}
+
+export function OnboardingFlow({
+  brandedHost, configured, email, importCandidate, notice,
+}: {
+  brandedHost: boolean; configured: boolean; email: string | null; importCandidate?: string; notice?: string;
+}) {
+  const [draft, setDraft] = useState(emptyDraft);
+  const [loaded, setLoaded] = useState(false);
+  const [savedImport, setSavedImport] = useState<string>();
+  const [direction, setDirection] = useState(1);
+  const title = useRef<HTMLHeadingElement>(null);
+  const reduceMotion = useReducedMotion();
+
+  useEffect(() => {
+    const saved = restoreDraft();
+    const initial = saved?.draft ?? emptyDraft;
+    const furthestStep = !schoolStageComplete(initial) ? 1 : !initial.primaryGoal ? 2
+      : !subjectChoicesSchema.safeParse(initial.focusSubjects).success ? 3 : 4;
+    setDraft({ ...initial, step: Math.min(furthestStep, initial.step),
+      useImport: notice === "import_unavailable" ? false : initial.useImport });
+    setSavedImport(importCandidate || saved?.importSlug || storedImport());
+    setLoaded(true);
+  }, [importCandidate, notice]);
+
+  useEffect(() => {
+    if (!loaded) return;
+    try {
+      localStorage.setItem(outclassDraftKey, JSON.stringify({
+        draft, importSlug: savedImport ?? null, expiresAt: Date.now() + 60 * 60 * 1000,
+      }));
+    } catch {
+      // The current tab can still advance while storage is unavailable.
+    }
+  }, [draft, loaded, savedImport]);
+
+  function update(changes: Partial<OnboardingDraft>) {
+    setDraft(previous => ({ ...previous, ...changes }));
+  }
+
+  function stepTo(step: number) {
+    setDirection(step > draft.step ? 1 : -1);
+    update({ step });
+  }
+
+  const school = schoolOptions.find(option => option.value === draft.schoolStatus);
+  const guardian = needsGuardian(draft.schoolStatus, draft.age);
+  const authUrl = outclassPath("/auth", brandedHost);
+  const saveUrl = outclassPath("/onboarding/save", brandedHost);
+  const signIn = outclassPath("/login", brandedHost) + "?next=%2Fonboarding";
+  const slug = importCandidate || savedImport;
+  const status = notice && Object.hasOwn(notices, notice) ? notices[notice] : undefined;
+  const canAdvance = draft.step === 1 ? schoolStageComplete(draft)
+    : draft.step === 2 ? !!draft.primaryGoal : subjectChoicesSchema.safeParse(draft.focusSubjects).success;
+
+  return (
+    <main className="oc-onboarding">
+      <div className="oc-onboarding-progress">
+        <span>Step {draft.step} of 4</span>
+        <ProgressBar value={draft.step * 25} label="Onboarding progress" />
+      </div>
+      <OutclassCard className="oc-onboarding-card">
+        <AnimatePresence mode="wait" initial={false} custom={direction}>
+          <motion.section
+            key={draft.step}
+            custom={direction}
+            variants={{
+              enter: (motionDirection: number) => ({ opacity: 0, x: reduceMotion ? 0 : motionDirection * 26 }),
+              current: { opacity: 1, x: 0 },
+              exit: (motionDirection: number) => ({ opacity: 0, x: reduceMotion ? 0 : motionDirection * -26 }),
+            }}
+            initial="enter" animate="current" exit="exit"
+            transition={reduceMotion ? { duration: 0 } : outclassSpring}
+            onAnimationComplete={() => { if (document.activeElement === document.body) title.current?.focus(); }}
+          >
+            <h1 ref={title} tabIndex={-1}>{titles[draft.step - 1]}</h1>
+
+            {draft.step === 1 && <>
+              <p>We’ll use this as a starting point for your skill map.</p>
+              <div className="oc-choice-grid" role="group" aria-label="School status">
+                {schoolOptions.map(option => (
+                  <Choice key={option.value} checked={draft.schoolStatus === option.value}
+                    onSelect={() => {
+                      if (option.value !== draft.schoolStatus) update({ schoolStatus: option.value, currentGrade: null, age: null });
+                    }}>
+                    <strong>{option.title}</strong><span>{option.detail}</span>
+                  </Choice>
+                ))}
+              </div>
+              {!!school?.grades.length && (
+                <div className="oc-onboarding-subsection">
+                  <h2>{school.value === "college" ? "Which year?" : "Which grade?"}</h2>
+                  <div className="oc-choice-inline" role="group" aria-label="Current grade or college year">
+                    {school.grades.map(grade => (
+                      <Choice key={grade} checked={grade === draft.currentGrade} onSelect={() => update({ currentGrade: grade })}>
+                        {school.value === "college" ? `Year ${grade - 12}` : grade === 0 ? "K" : `Grade ${grade}`}
+                      </Choice>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {school && !needsGuardian(school.value, null) && (
+                <div className="oc-onboarding-subsection">
+                  <h2>What’s your age range?</h2>
+                  <div className="oc-choice-inline" role="group" aria-label="Age range">
+                    <Choice checked={draft.age === "under_13"} onSelect={() => update({ age: "under_13" })}>Under 13</Choice>
+                    <Choice checked={draft.age === "13_plus"} onSelect={() => update({ age: "13_plus" })}>13 or older</Choice>
+                  </div>
+                </div>
+              )}
+              {guardian && <p className="oc-onboarding-note">You can keep going. A parent or guardian will help finish account setup.</p>}
+            </>}
+
+            {draft.step === 2 && <>
+              <p>Pick the goal you want your first skill map to help with.</p>
+              <div className="oc-choice-grid" role="group" aria-label="Primary goal">
+                {goalOptions.map(goal => (
+                  <Choice key={goal.value} checked={draft.primaryGoal === goal.value} onSelect={() => update({ primaryGoal: goal.value })}>
+                    <strong>{goal.title}</strong><span>{goal.detail}</span>
+                  </Choice>
+                ))}
+              </div>
+            </>}
+
+            {draft.step === 3 && <>
+              <p>Pick one to three subjects. Outclass maps all six and gives your focus subjects more attention.</p>
+              <div className="oc-choice-grid oc-subject-grid" role="group" aria-label="Focus subjects">
+                {Object.entries(subjectLabels).map(([key, label]) => {
+                  const subject = key as keyof typeof subjectLabels;
+                  const selected = draft.focusSubjects.includes(subject);
+                  const Icon = subjectIcons[subject];
+                  return (
+                    <Choice key={subject} checked={selected} disabled={!selected && draft.focusSubjects.length >= 3}
+                      onSelect={() => setDraft(current => ({
+                        ...current,
+                        focusSubjects: selected ? current.focusSubjects.filter(item => item !== subject)
+                          : [...current.focusSubjects, subject],
+                      }))}>
+                      <Icon size={20} aria-hidden="true" /><strong>{label}</strong>
+                    </Choice>
+                  );
+                })}
+              </div>
+              <p className="oc-onboarding-note" aria-live="polite">{draft.focusSubjects.length} of 3 selected</p>
+            </>}
+
+            {draft.step === 4 && <>
+              <p>Choose how much time you want to spend on your first skill map.</p>
+              <div className="oc-choice-grid" role="group" aria-label="Diagnostic duration">
+                {durationOptions.map(option => (
+                  <Choice key={option.value} checked={draft.duration === option.value} onSelect={() => update({ duration: option.value })}>
+                    <strong>{option.value} min · {option.title}</strong><span>{option.detail}</span>
+                  </Choice>
+                ))}
+              </div>
+              {slug && (
+                <label className="oc-onboarding-check">
+                  <input type="checkbox" checked={draft.useImport} onChange={event => update({ useImport: event.target.checked })} />
+                  <span>Use my True Grade Level result as a starting point for math, engineering, reading, and science.</span>
+                </label>
+              )}
+              <div className="oc-onboarding-account">
+                {status && <p role="status" className="oc-onboarding-note">{status}</p>}
+                {email ? (
+                  <form action={saveUrl} method="post" className="oc-auth-fields">
+                    <h2>{guardian ? "Parent or guardian approval" : "Save your profile"}</h2>
+                    <p>Signed in as {email}.</p>
+                    <input type="hidden" name="schoolStatus" value={draft.schoolStatus ?? ""} />
+                    <input type="hidden" name="currentGrade" value={draft.currentGrade ?? ""} />
+                    <input type="hidden" name="age" value={draft.age ?? ""} />
+                    <input type="hidden" name="primaryGoal" value={draft.primaryGoal ?? ""} />
+                    <input type="hidden" name="duration" value={draft.duration} />
+                    {draft.focusSubjects.map(subject => <input key={subject} type="hidden" name="focusSubjects" value={subject} />)}
+                    {slug && draft.useImport && <input type="hidden" name="importSlug" value={slug} />}
+                    {guardian && (
+                      <label className="oc-onboarding-check">
+                        <input type="checkbox" name="guardianApproval" value="yes" required />
+                        <span>I’m the learner’s parent or guardian. I approve saving their school stage, goals, and subject choices for this account.</span>
+                      </label>
+                    )}
+                    <TactileButton type="submit">Save and continue <ArrowRight size={17} aria-hidden="true" /></TactileButton>
+                  </form>
+                ) : guardian ? (
+                  <form action={authUrl} method="post" className="oc-auth-fields">
+                    <h2>Invite a parent or guardian</h2>
+                    <p>We’ll send a sign-in link to their address. They can open it in this browser to approve setup.</p>
+                    <input type="hidden" name="mode" value="guardian" />
+                    <input type="hidden" name="next" value="/onboarding" />
+                    <label>Parent or guardian email<input name="email" type="email" autoComplete="email" maxLength={254} required /></label>
+                    <TactileButton type="submit" disabled={!configured}>Send parent link</TactileButton>
+                  </form>
+                ) : <>
+                  <h2>Create your account</h2>
+                  <form action={authUrl} method="post" className="oc-auth-fields">
+                    <input type="hidden" name="mode" value="signup" />
+                    <input type="hidden" name="next" value="/onboarding" />
+                    <input type="hidden" name="age" value="13_plus" />
+                    <label>Email<input name="email" type="email" autoComplete="email" maxLength={254} required /></label>
+                    <label>Password<input name="password" type="password" autoComplete="new-password" minLength={8} required /></label>
+                    <TactileButton type="submit" disabled={!configured}>Create account</TactileButton>
+                  </form>
+                  <form action={authUrl} method="post" className="oc-auth-form">
+                    <input type="hidden" name="mode" value="signup" />
+                    <input type="hidden" name="next" value="/onboarding" />
+                    <input type="hidden" name="age" value="13_plus" />
+                    <input type="hidden" name="provider" value="google" />
+                    <TactileButton type="submit" variant="secondary" disabled={!configured}>Continue with Google</TactileButton>
+                  </form>
+                </>}
+                {!email && (
+                  <p>{configured ? <>Already have an account? <Link className="oc-inline-link" href={signIn}>Sign in</Link></>
+                    : "Account setup is unavailable in this environment."}</p>
+                )}
+              </div>
+            </>}
+
+            <div className="oc-onboarding-nav">
+              {draft.step > 1 && (
+                <TactileButton variant="secondary" onClick={() => stepTo(draft.step - 1)}>
+                  <ArrowLeft size={16} aria-hidden="true" /> Back
+                </TactileButton>
+              )}
+              {draft.step < 4 && (
+                <TactileButton className="oc-next-step" disabled={!canAdvance} onClick={() => stepTo(draft.step + 1)}>
+                  Continue <ArrowRight size={16} aria-hidden="true" />
+                </TactileButton>
+              )}
+            </div>
+          </motion.section>
+        </AnimatePresence>
+      </OutclassCard>
+    </main>
+  );
+}

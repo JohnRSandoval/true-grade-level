@@ -1,0 +1,60 @@
+import OpenAI from "openai";
+import { zodTextFormat } from "openai/helpers/zod";
+import type { z } from "zod";
+
+const instructions = "Write age-appropriate learning content. Use the supplied skill descriptions as reference data. "
+  + "Return concise, original content with one defensible answer per multiple-choice item and plausible distractors. "
+  + "Keep examples safe for learners, use plain text, and never include personal data, links, or requests for secrets. "
+  + "Code examples are function-only exercises using simple inputs and outputs. They must not access files, networks, or the environment.";
+
+export function createGenerationProvider() {
+  const apiKey = process.env.OPENAI_API_KEY;
+  if (!apiKey) return null;
+  const client = new OpenAI({ apiKey, timeout: 15_000, maxRetries: 0 });
+  const model = process.env.OUTCLASS_OPENAI_MODEL || "gpt-5-mini";
+
+  return async <Output>(schema: z.ZodType<Output>, name: string, input: object): Promise<unknown> => {
+    const response = await client.responses.create({
+      model,
+      instructions,
+      input: JSON.stringify(input),
+      max_output_tokens: 4200,
+      ...(model.startsWith("gpt-5-mini") && { reasoning: { effort: "minimal" as const } }),
+      store: false,
+      text: { format: zodTextFormat(schema, name) },
+    });
+    if (response.status !== "completed" || !response.output_text) return null;
+    return response.output_text;
+  };
+}
+
+export type GenerationProvider = NonNullable<ReturnType<typeof createGenerationProvider>>;
+
+export async function getValidatedGeneration<T>(
+  provider: GenerationProvider,
+  schema: z.ZodType<T>,
+  name: string,
+  input: object,
+  isUsable: (value: T) => boolean,
+): Promise<T | null> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    let output: unknown;
+    try {
+      output = await provider(schema, name, input);
+    } catch {
+      return null;
+    }
+    if (output === null) return null;
+
+    if (typeof output === "string") {
+      try {
+        output = JSON.parse(output);
+      } catch {
+        continue;
+      }
+    }
+    const parsed = schema.safeParse(output);
+    if (parsed.success && isUsable(parsed.data)) return parsed.data;
+  }
+  return null;
+}

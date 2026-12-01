@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createOutclassAuthClient } from "@/lib/outclass/auth-client";
 import {
   isOutclassHost,
+  isOutclassApiPath,
   isOutclassPath,
   isProtectedOutclassPath,
   outclassLoginPath,
@@ -15,7 +16,8 @@ export async function middleware(request: NextRequest) {
   const brandedHost = isOutclassHost(host);
   const pathname = request.nextUrl.pathname;
   const prefixed = isOutclassPath(pathname);
-  if (!brandedHost && !prefixed) return NextResponse.next();
+  const api = isOutclassApiPath(pathname);
+  if (!brandedHost && !prefixed && !api) return NextResponse.next();
 
   const path = stripOutclassPrefix(pathname);
   const url = request.nextUrl.clone();
@@ -24,7 +26,7 @@ export async function middleware(request: NextRequest) {
     const headers = new Headers(request.headers);
     headers.set(outclassRequestHostHeader, host ?? "");
     const options = { request: { headers } };
-    return brandedHost && !prefixed ? NextResponse.rewrite(url, options) : NextResponse.next(options);
+    return brandedHost && !prefixed && !api ? NextResponse.rewrite(url, options) : NextResponse.next(options);
   };
 
   if (!isProtectedOutclassPath(path)) return continueRequest();

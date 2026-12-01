@@ -28,11 +28,24 @@ export async function POST(request: NextRequest) {
   }
 
   const next = safeOutclassDestination(form.get("next"));
-  const page = outclassPath(mode === "signup" ? "/onboarding" : "/login", brandedHost);
+  const page = outclassPath(mode === "signup" || mode === "guardian" ? "/onboarding" : "/login", brandedHost);
   const notice = (notice: string) => outclassAuthRedirect(page + "?" + new URLSearchParams({ next, notice }));
   if (!supabase) return notice("config");
 
   const callback = new URL(outclassPath("/auth/callback", brandedHost), origin).toString();
+  if (mode === "guardian") {
+    const address = form.get("email");
+    if (typeof address !== "string" || address.length > 254 || !address.includes("@")) return notice("credentials");
+    const { error } = await supabase.auth.signInWithOtp({
+      email: address.trim(),
+      options: { emailRedirectTo: callback },
+    });
+    if (error) return notice("guardian_failed");
+    await saveOutclassAuthReturn(brandedHost, "/onboarding");
+    return notice("guardian_sent");
+  }
+  if (mode === "signup" && form.get("age") !== "13_plus") return notice("guardian_required");
+
   if (form.get("provider") === "google") {
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: "google",

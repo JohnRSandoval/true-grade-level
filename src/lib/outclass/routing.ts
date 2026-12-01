@@ -21,6 +21,10 @@ export function isOutclassPath(pathname: string): boolean {
   return pathname === prefix || pathname.startsWith(prefix + "/");
 }
 
+export function isOutclassApiPath(pathname: string): boolean {
+  return pathname === "/api/outclass" || pathname.startsWith("/api/outclass/");
+}
+
 export function outclassPath(path: string, brandedHost: boolean): string {
   return brandedHost ? path : path === "/" ? prefix : prefix + path;
 }
@@ -38,7 +42,7 @@ export function safeOutclassDestination(value: unknown): string {
 
   const url = new URL(value, "https://outclass.invalid");
   const pathname = stripOutclassPrefix(url.pathname);
-  return isProtectedOutclassPath(pathname) ? pathname + url.search : "/dashboard";
+  return pathname === "/onboarding" || isProtectedOutclassPath(pathname) ? pathname + url.search : "/dashboard";
 }
 
 export function outclassLoginPath(brandedHost: boolean, next: string): string {

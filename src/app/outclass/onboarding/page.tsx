@@ -1,8 +1,26 @@
 import type { Metadata } from "next";
-import { OutclassAuthForm, type OutclassAuthSearch } from "@/components/outclass/OutclassAuthForm";
+import { OnboardingFlow } from "@/components/outclass/OnboardingFlow";
+import { getOutclassAuthClient, getOutclassHost } from "@/lib/outclass/auth";
+import { isOutclassAuthConfigured } from "@/lib/outclass/auth-client";
+import { importSlugSchema } from "@/lib/outclass/onboarding";
+import "./onboarding.css";
 
-export const metadata: Metadata = { title: "Create an account" };
+export const metadata: Metadata = { title: "Set up your skill map" };
 
-export default function OutclassOnboarding({ searchParams }: { searchParams: OutclassAuthSearch }) {
-  return <OutclassAuthForm mode="signup" searchParams={searchParams} />;
+export default async function OutclassOnboarding({ searchParams }: {
+  searchParams: Promise<{ import?: string; notice?: string }>;
+}) {
+  const brandedHost = await getOutclassHost();
+  const { import: requestedImport, notice } = await searchParams;
+  const supabase = await getOutclassAuthClient(brandedHost);
+  const auth = await supabase?.auth.getClaims();
+  const claims = auth?.data?.claims;
+
+  return <OnboardingFlow
+    brandedHost={brandedHost}
+    configured={isOutclassAuthConfigured()}
+    email={!auth?.error && typeof claims?.email === "string" ? claims.email : null}
+    importCandidate={importSlugSchema.safeParse(requestedImport).data}
+    notice={typeof notice === "string" ? notice : undefined}
+  />;
 }

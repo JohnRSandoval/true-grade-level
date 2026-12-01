@@ -1,0 +1,209 @@
+import { createHash, randomUUID } from "node:crypto";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database, OutclassItem, OutclassSkillNode } from "../types";
+import { seededLesson } from "./fallback";
+import { getValidatedGeneration, type GenerationProvider } from "./provider";
+import {
+  isUsableLesson, isUsableQuestion, lessonSchema, lessonSchemaForWidget, publicQuestionSchema, questionBatchSchema, questionSchema,
+  type Lesson, type LessonRequest, type Question, type QuestionRequest,
+} from "./schemas";
+
+type Db = SupabaseClient<Database>;
+type QuestionRow = OutclassItem & { payload: Question };
+type LessonResult = { id: string | null; lesson: Lesson; source: "cache" | "generated" | "fallback" };
+
+export class GenerationError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message);
+  }
+}
+
+export function questionDifficultyBand(difficulty: number): number {
+  return Math.sign(difficulty) * Math.round(Math.abs(difficulty) * 2) / 2 || 0;
+}
+
+async function skillNode(db: Db, id: string) {
+  const { data, error } = await db.from("outclass_skill_nodes").select("*").eq("id", id).maybeSingle();
+  if (error) throw error;
+  if (!data) throw new GenerationError(404, "Skill node not found.");
+  return data;
+}
+
+function questionRows(rows: OutclassItem[]): QuestionRow[] {
+  return rows.flatMap(row => {
+    const parsed = questionSchema.safeParse(row.payload_json);
+    return parsed.success && isUsableQuestion(parsed.data)
+      ? [{ ...row, payload: parsed.data }] : [];
+  });
+}
+
+async function bankQuestions(db: Db, node: string, { band, fallback }: { band?: number; fallback?: boolean }) {
+  let query = db.from("outclass_item_bank").select("*").eq("skill_node_id", node).eq("item_type", "mcq");
+  if (band !== undefined) query = query.eq("difficulty", band);
+  if (fallback) query = query.eq("is_ai_generated", false);
+
+  const { data, error } = await query.order("id");
+  if (error) throw error;
+  return questionRows(data);
+}
+
+async function runOnce<T>(db: Db, key: string, work: () => Promise<T | null>): Promise<T | null> {
+  const token = randomUUID();
+  const claim = await db.rpc("outclass_claim_generation", { request_key: key, request_token: token });
+  if (claim.error) throw claim.error;
+  if (!claim.data) return null;
+
+  const result = await work();
+  // Keep failed requests on cooldown to avoid hammering an unavailable provider.
+  if (result !== null) {
+    await db.rpc("outclass_release_generation", { request_key: key, request_token: token });
+  }
+  return result;
+}
+
+function presentQuestion(row: QuestionRow, source: "cache" | "generated" | "fallback") {
+  const { prompt, options, transferHook, estimatedSeconds } = row.payload;
+  return {
+    id: row.id,
+    skill_node_id: row.skill_node_id,
+    difficulty: row.difficulty,
+    source,
+    question: publicQuestionSchema.parse({ prompt, options, transferHook, estimatedSeconds }),
+  };
+}
+
+export async function generateQuestion(db: Db, request: QuestionRequest, provider: GenerationProvider | null) {
+  const node = await skillNode(db, request.skill_node_id);
+  if (node.subject_id !== request.subject_id) throw new GenerationError(400, "Subject does not match the skill node.");
+
+  const band = questionDifficultyBand(request.target_difficulty);
+  const unseen = (rows: QuestionRow[]) => rows.filter(row => !request.exclude_item_ids.includes(row.id));
+  let available = unseen(await bankQuestions(db, node.id, { band }));
+  if (available.length >= 3) return presentQuestion(available[0], "cache");
+
+  if (provider) {
+    const key = `question:${node.id}:${band}`;
+    const generated = await runOnce(db, key, async () => {
+      const bank = await bankQuestions(db, node.id, { band });
+      const fresh = unseen(bank);
+      if (fresh.length >= 3) return presentQuestion(fresh[0], "cache");
+
+      const seenPrompts = new Set(bank.map(({ payload }) => payload.prompt.toLowerCase()));
+      const needed = 3 - fresh.length;
+      const output = await getValidatedGeneration(provider, questionBatchSchema, "outclass_questions", {
+        task: `Create exactly ${needed} distinct multiple-choice questions for this skill.`,
+        learnerVisibleHook: "Keep the transfer hook independent of the answer because it is shown before grading.",
+        skill: describeSkill(node),
+        difficulty: band,
+        calibration: "Difficulty is an initial IRT estimate. -2 is introductory, 0 is typical for the skill, +2.5 is challenging.",
+        excludePrompts: [...seenPrompts].slice(0, 36),
+      }, ({ items }) => items.length === needed && items.every(isUsableQuestion)
+        && new Set(items.map(item => item.prompt.toLowerCase())).size === items.length
+        && items.every(item => !seenPrompts.has(item.prompt.toLowerCase())));
+      if (!output) return null;
+
+      const rows = output.items.map(item => ({
+        generation_key: key + ":" + createHash("sha256").update(item.prompt.toLowerCase()).digest("hex"),
+        skill_node_id: node.id,
+        difficulty: band,
+        item_type: "mcq" as const,
+        is_ai_generated: true,
+        payload_json: item,
+      }));
+      const { data, error } = await db.from("outclass_item_bank")
+        .upsert(rows, { onConflict: "generation_key", ignoreDuplicates: true }).select("*");
+      if (error) throw error;
+
+      const inserted = unseen(questionRows(data));
+      if (inserted.length) return presentQuestion(inserted[0], "generated");
+      const current = unseen(await bankQuestions(db, node.id, { band }));
+      return current.length ? presentQuestion(current[0], "cache") : null;
+    });
+    if (generated) return generated;
+    available = unseen(await bankQuestions(db, node.id, { band }));
+  }
+
+  if (available.length) return presentQuestion(available[0], available[0].is_ai_generated ? "cache" : "fallback");
+
+  const fallback = unseen(await bankQuestions(db, node.id, { fallback: true }))
+    .sort((first, second) => Math.abs(first.difficulty - band) - Math.abs(second.difficulty - band))[0];
+  if (!fallback) throw new GenerationError(404, "No unseen question is available for this skill.");
+  return presentQuestion(fallback, "fallback");
+}
+
+function describeSkill(node: OutclassSkillNode) {
+  return { title: node.title, subject: node.subject_id, tier: node.tier, gradeEquivalent: node.grade_equivalent };
+}
+
+async function cachedLesson(db: Db, key: string, widget: LessonRequest["preferred_widget"]): Promise<LessonResult | null> {
+  const { data, error } = await db.from("outclass_item_bank").select("id,payload_json").eq("generation_key", key).maybeSingle();
+  if (error) throw error;
+  const parsed = lessonSchema.safeParse(data?.payload_json);
+  return data && parsed.success && isUsableLesson(parsed.data, widget)
+    ? { id: data.id, lesson: parsed.data, source: "cache" } : null;
+}
+
+export async function generateLesson(
+  db: Db, learner: string, request: LessonRequest, provider: GenerationProvider | null,
+) {
+  const [source, target] = await Promise.all([
+    skillNode(db, request.source_strength_node_id),
+    skillNode(db, request.target_gap_node_id),
+  ]);
+  if (source.id === target.id) throw new GenerationError(400, "Choose two distinct skills.");
+
+  const [state, edge] = await Promise.all([
+    db.from("outclass_user_skill_states").select("status").eq("user_id", learner).eq("skill_node_id", source.id).maybeSingle(),
+    db.from("outclass_transfer_edges").select("bridge_concept").eq("source_node_id", source.id).eq("target_node_id", target.id).maybeSingle(),
+  ]);
+  if (state.error || edge.error) throw state.error || edge.error;
+  if (state.data?.status !== "mastered") throw new GenerationError(403, "The source skill must be mastered by this learner.");
+  if (!edge.data && !target.prerequisite_ids.includes(source.id)) {
+    throw new GenerationError(400, "These skills are not connected in the graph.");
+  }
+
+  const widget = request.preferred_widget;
+  const concept = edge.data?.bridge_concept || `Apply what you know about “${source.title}” to practice “${target.title}.”`;
+  const key = `lesson:${source.id}:${target.id}:${widget}`;
+  const existing = await cachedLesson(db, key, widget);
+  if (existing) return existing;
+
+  if (provider) {
+    const generated = await runOnce(db, key, async () => {
+      const fresh = await cachedLesson(db, key, widget);
+      if (fresh) return fresh;
+
+      const lesson = await getValidatedGeneration(provider, lessonSchemaForWidget(widget), "outclass_lesson", {
+        task: "Create a three-stage lesson with an anchor check, an interactive bridge, and two distinct target challenges. Give two progressively specific hints per challenge.",
+        style: "Keep each instruction, hint, or explanation to one short sentence. Use concrete, short examples.",
+        source: describeSkill(source),
+        target: describeSkill(target),
+        bridge: concept,
+        widget,
+      }, value => isUsableLesson(value, widget));
+      if (!lesson) return null;
+
+      const { data, error } = await db.from("outclass_item_bank").upsert({
+        source_strength_node_id: source.id,
+        skill_node_id: target.id,
+        generation_key: key,
+        item_type: widget,
+        difficulty: target.irt_difficulty,
+        payload_json: lesson,
+        is_ai_generated: true,
+      }, { onConflict: "generation_key" }).select("id").single();
+      if (error) throw error;
+      return { id: data.id, lesson, source: "generated" } as const;
+    });
+    if (generated) return generated;
+    const finished = await cachedLesson(db, key, widget);
+    if (finished) return finished;
+  }
+
+  const [anchor, practice] = await Promise.all([
+    bankQuestions(db, source.id, { fallback: true }).then(rows => rows[0]?.payload),
+    bankQuestions(db, target.id, { fallback: true }).then(rows => rows[0]?.payload),
+  ]);
+  if (!anchor || !practice) throw new GenerationError(503, "A lesson is temporarily unavailable for these skills.");
+  return { id: null, lesson: seededLesson(source, target, anchor, practice, concept, widget), source: "fallback" } as const;
+}

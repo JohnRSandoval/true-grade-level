@@ -49,7 +49,17 @@ For account access, apply [the Outclass migration](supabase/migrations/005_outcl
 
 Enable email/password and Google in Supabase Auth. In the Auth redirect allowlist, add the exact callback URLs you intend to serve, such as `http://localhost:3000/outclass/auth/callback` for local path-based access and `https://outclass.example.com/auth/callback` for a custom host. Set the authorized Google redirect URI to the Supabase project’s `/auth/v1/callback`. Default email confirmation completes the PKCE flow in the browser that started signup.
 
-The signed-in account shell creates a profile on first visit. Learners can read their own progress and edit their own onboarding fields through RLS. Trusted server operations write mastery, diagnostic, and achievement data and access the private item bank.
+The signed-in account shell creates a profile on first visit. Learners can read their own progress and edit their display name through RLS. Trusted server operations save onboarding choices, write mastery, diagnostic, and achievement data, and access the private item bank.
+
+### Outclass onboarding and generation
+
+Apply `006_outclass_learning_setup.sql`, then run `supabase/seed_outclass_items.sql` after the starter graph seed. Set `OUTCLASS_SUPABASE_SECRET_KEY` on the server if Outclass uses a dedicated project. A shared project can reuse the pilot's server-side key. Set `OPENAI_API_KEY` for dynamic generation and optionally override `OUTCLASS_OPENAI_MODEL`. The seed supplies a fallback question for each starter skill and supports lessons if OpenAI is unavailable. Starter difficulty values are initial estimates pending response calibration.
+
+The generation API accepts a verified Supabase bearer token at `/api/outclass/generate-question` and `/api/outclass/generate-lesson`. For same-origin browser calls on the shared True Grade Level host, use `/outclass/api/generate-question` and `/outclass/api/generate-lesson` so the browser sends the scoped Outclass cookie. A branded Outclass host uses `/api/outclass/*` for same-origin calls. The question response contains only learner-facing fields. The grading key stays in the server-side bank.
+
+Onboarding lets users opt into importing an owned or explicitly shared True Grade Level result through `?import=<slug>` or the `true-grade-level-result-slug` local storage key. The profile stores four normalized subject priors for the diagnostic runner. The import does not award skill mastery.
+
+Schooling covers kindergarten through Grade 12 and College Years 1–6. Profiles encode kindergarten as 0, College Years 1–6 as 13–18, and out of school as a null grade. The guardian path covers Elementary, Middle School, and other learners who indicate they are under 13. It uses a confirmed guardian email and explicit approval before saving school and goal data. The browser-only draft resumes on the original browser and expires after one hour. Independent guardian verification and the production consent process are separate launch work. The duration selection hands off to the diagnostic route where the adaptive runner will be added.
 
 ## Pilot measurements
 

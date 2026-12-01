@@ -26,7 +26,8 @@ export async function GET(request: NextRequest) {
 
   const location = verified
     ? outclassPath(next, brandedHost)
-    : outclassPath("/login", brandedHost) + "?" + new URLSearchParams({ next, notice: "callback" });
+    : outclassPath(next === "/onboarding" ? next : "/login", brandedHost)
+      + "?" + new URLSearchParams({ next, notice: "callback" });
 
   return outclassAuthRedirect(location);
 }

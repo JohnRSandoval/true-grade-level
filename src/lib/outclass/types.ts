@@ -2,7 +2,7 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 
 export type OutclassSubjectId = "reading" | "writing" | "math" | "science" | "engineering" | "arts";
 export type OutclassSkillTier = "middle_school" | "high_school" | "college";
-export type OutclassSchoolStatus = OutclassSkillTier | "out_of_school";
+export type OutclassSchoolStatus = OutclassSkillTier | "elementary_school" | "out_of_school";
 export type OutclassPrimaryGoal = "accelerate" | "fill_gaps" | "career_skills" | "curiosity";
 export type OutclassMasteryStatus = "unmapped" | "gap" | "in_progress" | "mastered";
 export type OutclassDiagnosticStatus = "in_progress" | "completed" | "abandoned";
@@ -22,6 +22,7 @@ export type OutclassProfile = {
   last_active_date: string | null;
   learning_velocity: number;
   parent_email: string | null;
+  imported_subject_priors: Json | null;
 };
 
 export type OutclassSubject = { id: OutclassSubjectId; title: string; sort_order: number };
@@ -73,6 +74,7 @@ export type OutclassItem = {
   difficulty: number;
   payload_json: { [key: string]: Json | undefined };
   is_ai_generated: boolean;
+  generation_key: string | null;
   created_at: string;
 };
 
@@ -127,7 +129,11 @@ export type Database = {
       ]>;
     };
     Views: Record<never, never>;
-    Functions: Record<never, never>;
+    Functions: {
+      outclass_take_generation_request: { Args: { learner_id: string }; Returns: boolean };
+      outclass_claim_generation: { Args: { request_key: string; request_token: string }; Returns: boolean };
+      outclass_release_generation: { Args: { request_key: string; request_token: string }; Returns: undefined };
+    };
     Enums: {
       outclass_school_status: OutclassSchoolStatus;
       outclass_primary_goal: OutclassPrimaryGoal;

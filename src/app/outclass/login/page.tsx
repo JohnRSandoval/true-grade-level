@@ -4,5 +4,5 @@ import { OutclassAuthForm, type OutclassAuthSearch } from "@/components/outclass
 export const metadata: Metadata = { title: "Sign in" };
 
 export default function OutclassLogin({ searchParams }: { searchParams: OutclassAuthSearch }) {
-  return <OutclassAuthForm mode="login" searchParams={searchParams} />;
+  return <OutclassAuthForm searchParams={searchParams} />;
 }

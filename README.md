@@ -41,6 +41,16 @@ Confirm a new run saves a row in `pilot_attempts` on the intended project, then 
 
 Set `PILOT_ADMIN_AUTH` on the server to the SHA-256 hex digest of a randomly generated 32-byte base64url access key, a period, and 32 separate random bytes encoded as hex. Keep the access key in your password manager. Rotating the signing key invalidates existing sessions.
 
+## Run Outclass
+
+Open `http://localhost:3000/outclass` to try the public mastery preview. To test hostname routing locally, run `npm run dev -- --hostname localhost` and open `http://outclass.localhost:3000` with `outclass.localhost` resolved to loopback. On a deployed custom hostname, connect the domain to the Next.js deployment. Hostnames beginning with `outclass.` work by default. Use `NEXT_PUBLIC_OUTCLASS_HOST` for a different hostname.
+
+For account access, apply [the Outclass migration](supabase/migrations/005_outclass.sql), then run [the starter seed](supabase/seed_outclass.sql) in the same Supabase project. The seed is safe to re-run and preserves node IDs. Set `NEXT_PUBLIC_OUTCLASS_SUPABASE_PUBLISHABLE_KEY` to the project’s public key. Set `NEXT_PUBLIC_OUTCLASS_SUPABASE_URL` when Outclass uses a separate project. It otherwise uses `NEXT_PUBLIC_SUPABASE_URL`.
+
+Enable email/password and Google in Supabase Auth. In the Auth redirect allowlist, add the exact callback URLs you intend to serve, such as `http://localhost:3000/outclass/auth/callback` for local path-based access and `https://outclass.example.com/auth/callback` for a custom host. Set the authorized Google redirect URI to the Supabase project’s `/auth/v1/callback`. Default email confirmation completes the PKCE flow in the browser that started signup.
+
+The signed-in account shell creates a profile on first visit. Learners can read their own progress and edit their own onboarding fields through RLS. Trusted server operations write mastery, diagnostic, and achievement data and access the private item bank.
+
 ## Pilot measurements
 
 Count completed attempts against started attempts using `created_at` and `completed_at`. Use `state.mode = sprint_12` for the sprint cohort and filter to the pilot date range.

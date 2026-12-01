@@ -1,9 +1,13 @@
 "use client";
 
 import { Analytics, type BeforeSendEvent } from "@vercel/analytics/next";
+import { usePathname } from "next/navigation";
+import { useSyncExternalStore } from "react";
+import { isOutclassHost, isOutclassPath } from "@/lib/outclass/routing";
 
 export function redactAnalyticsEvent(event: BeforeSendEvent): BeforeSendEvent | null {
   const url = new URL(event.url);
+  if (isOutclassHost(url.host) || isOutclassPath(url.pathname)) return null;
   if (url.pathname === "/admin" || url.pathname.startsWith("/admin/")) return null;
 
   url.search = "";
@@ -17,6 +21,14 @@ export function redactAnalyticsEvent(event: BeforeSendEvent): BeforeSendEvent | 
   return { ...event, url: url.href };
 }
 
+const subscribeToHost = () => () => {};
+const getBrowserHost = () => window.location.host;
+const getServerHost = () => null;
+
 export function SiteAnalytics() {
+  const path = usePathname();
+  const host = useSyncExternalStore(subscribeToHost, getBrowserHost, getServerHost);
+  if (!host || isOutclassHost(host) || isOutclassPath(path)) return null;
+
   return <Analytics beforeSend={redactAnalyticsEvent} />;
 }

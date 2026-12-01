@@ -18,4 +18,9 @@ describe("analytics page views", () => {
   it("skips admin page views", () => {
     expect(redactAnalyticsEvent({ type: "pageview", url: origin + "/admin/results?result=private-id" })).toBeNull();
   });
+
+  it.each([origin + "/outclass", origin + "/outclass/login", "https://outclass.example.com/"])(
+    "excludes Outclass from the pilot analytics at %s",
+    (url) => expect(redactAnalyticsEvent({ type: "pageview", url })).toBeNull(),
+  );
 });

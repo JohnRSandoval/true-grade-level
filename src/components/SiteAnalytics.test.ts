@@ -12,6 +12,10 @@ describe("analytics page views", () => {
     ["/r/demo-maya?vs=demo-dev", "/r/demo-maya"],
   ])("reports %s as %s", (path, expectedPath) => {
     const event = redactAnalyticsEvent({ type: "pageview", url: origin + path });
-    expect(event.url).toBe(origin + expectedPath);
+    expect(event?.url).toBe(origin + expectedPath);
+  });
+
+  it("skips admin page views", () => {
+    expect(redactAnalyticsEvent({ type: "pageview", url: origin + "/admin/results?result=private-id" })).toBeNull();
   });
 });

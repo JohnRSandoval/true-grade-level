@@ -72,3 +72,5 @@ export interface PilotAttempt {
   share_token: string | null;
   public_snapshot: PublicSkillMap | null;
 }
+
+export type PilotResultRecord = Pick<PilotAttempt, "id" | "created_at" | "completed_at" | "state">;

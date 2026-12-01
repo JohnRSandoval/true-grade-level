@@ -2,8 +2,10 @@
 
 import { Analytics, type BeforeSendEvent } from "@vercel/analytics/next";
 
-export function redactAnalyticsEvent(event: BeforeSendEvent): BeforeSendEvent {
+export function redactAnalyticsEvent(event: BeforeSendEvent): BeforeSendEvent | null {
   const url = new URL(event.url);
+  if (url.pathname === "/admin" || url.pathname.startsWith("/admin/")) return null;
+
   url.search = "";
   url.hash = "";
 

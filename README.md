@@ -33,6 +33,12 @@ Set these environment variables on the application host before deploying:
 
 Confirm a new run saves a row in `pilot_attempts` on the intended project, then test a private result and an opt-in link in separate browser sessions. The app surfaces persistence errors when Supabase is configured.
 
+## View pilot results
+
+`/admin/results` lists completed checks from `pilot_attempts`. Search with a result ID or paste a private or shared map link. The detail page includes subject estimates and the question breakdown. Admin sessions last eight hours.
+
+Set `PILOT_ADMIN_AUTH` on the server to the SHA-256 hex digest of a randomly generated 32-byte base64url access key, a period, and 32 separate random bytes encoded as hex. Keep the access key in your password manager. Rotating the signing key invalidates existing sessions.
+
 ## Pilot measurements
 
 Count completed attempts against started attempts using `created_at` and `completed_at`. Use `state.mode = sprint_12` for the sprint cohort and filter to the pilot date range.

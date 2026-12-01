@@ -1,9 +1,10 @@
 import path from "node:path";
 import { mutateLocalPilotData, readLocalPilotData } from "./pilot-local-store";
-import type { PilotAttempt, PublicSkillMap } from "./pilot-types";
+import type { PilotAttempt, PilotResultRecord, PublicSkillMap } from "./pilot-types";
 import { getSupabaseServerClient } from "./supabase";
 
 const TABLE = "pilot_attempts";
+const RESULT_COLUMNS = "id, created_at, completed_at, state";
 const DEFAULT_STORE = path.join(process.cwd(), ".data", "pilot.json");
 type PilotStore = Record<string, PilotAttempt>;
 type AttemptUpdate = Partial<Pick<PilotAttempt,
@@ -73,6 +74,36 @@ export async function readLatestCompletedAttempt(owner: string | null): Promise<
     .filter((attempt) => attempt.owner_hash === owner && attempt.completed_at)
     .sort((a, b) => b.completed_at!.localeCompare(a.completed_at!));
   return attempts.find((attempt) => attempt.state.lessonOpenedAt) || attempts[0] || null;
+}
+
+export async function listCompletedResults(offset: number, limit: number): Promise<PilotResultRecord[]> {
+  const db = getSupabaseServerClient();
+  if (db) {
+    const { data, error } = await db.from(TABLE).select(RESULT_COLUMNS)
+      .not("completed_at", "is", null).order("completed_at", { ascending: false }).order("id")
+      .range(offset, offset + limit - 1);
+    if (error) throw error;
+    return data as PilotResultRecord[];
+  }
+  return Object.values(await readLocal())
+    .filter((attempt) => attempt.completed_at)
+    .sort((a, b) => b.completed_at!.localeCompare(a.completed_at!) || a.id.localeCompare(b.id))
+    .slice(offset, offset + limit);
+}
+
+export async function readCompletedResult(idOrToken: string): Promise<PilotResultRecord | null> {
+  const byId = ATTEMPT_ID.test(idOrToken);
+  if (!byId && !SHARE_TOKEN.test(idOrToken)) return null;
+  const db = getSupabaseServerClient();
+  if (db) {
+    const { data, error } = await db.from(TABLE).select(RESULT_COLUMNS)
+      .eq(byId ? "id" : "share_token", idOrToken).not("completed_at", "is", null).maybeSingle();
+    if (error) throw error;
+    return data as PilotResultRecord | null;
+  }
+  const store = await readLocal();
+  const attempt = byId ? store[idOrToken] : Object.values(store).find((entry) => entry.share_token === idOrToken);
+  return attempt?.completed_at ? attempt : null;
 }
 
 export async function readPublicSnapshot(token: string): Promise<PublicSkillMap | null> {

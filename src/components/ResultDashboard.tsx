@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useState } from "react";
 import { DOMAIN_META, DOMAIN_ORDER, type DomainId } from "@/lib/domains";
 import type { resultEvidence } from "@/lib/pilot-diagnostic";
+import type { AnswerReview } from "@/lib/pilot-report";
 import type { LessonProgress, PublicSkillMap } from "@/lib/pilot-types";
+import { AnswerReportPanel } from "./AnswerReportPanel";
 import { DemoMapControls } from "./DemoMapControls";
 import { PilotMapControls } from "./PilotMapControls";
 import { SpikyRadarChart, type RadarDomainValues, type RadarSeries } from "./SpikyRadarChart";
@@ -33,6 +35,7 @@ interface Props {
     shareToken: string | null;
     recognized?: boolean;
     evidence: Evidence;
+    answerReview: AnswerReview | null;
     lesson?: LessonProgress;
     canDeepDive: boolean;
   };
@@ -103,6 +106,7 @@ export function ResultDashboard({ map, secondary, exampleEvidence, secondaryExam
         </div>
       </section>
 
+      {owned && <AnswerReportPanel id={owned.id} review={owned.answerReview} />}
       {exampleEvidence && <WaitlistSignup demo={map.token} />}
 
       {comparingExamples && (
@@ -121,6 +125,7 @@ export function ResultDashboard({ map, secondary, exampleEvidence, secondaryExam
       {evidence && (
         <SubSkillDrawer evidence={evidence} lesson={owned?.lesson} strongest={viewingSecondary ? secondary?.signal ?? null : map.signal}
           profileName={exampleEvidence ? viewingSecondary ? secondaryName : name : undefined}
+          reviewAvailable={!owned || Boolean(owned.answerReview)}
           selection={selection} onSelect={setSelection} />
       )}
 

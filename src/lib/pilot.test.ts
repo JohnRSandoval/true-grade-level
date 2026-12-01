@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { diagnosticProgress, getExampleResult, getNextQuestion, isSavedSprintExpired, makeShareSnapshot, optionOrder, resultEvidence, rewindDiagnosticAttempt, scoreAttempt } from "./pilot-diagnostic";
 import { lessonView, recordLessonAnswer } from "./pilot-lesson";
 import { parseMarketingSignup, saveMarketingSignup } from "./pilot-marketing";
+import { makeAnswerReview, parseReportEmail } from "./pilot-report";
 import { createPilotAttempt, readOwnedAttempt, readPublicSnapshot, updatePilotAttempt } from "./pilot-storage";
 import type { PilotAttempt } from "./pilot-types";
 
@@ -85,6 +86,22 @@ describe("pilot evidence and sharing", () => {
     }
     expect(getExampleResult(newAttempt().id)).toBeNull();
     expect(getExampleResult("demo-other")).toBeNull();
+  });
+
+  it("keeps the subject map visible while withholding answer keys until the report opens", () => {
+    const example = getExampleResult("demo-maya")!;
+    const full = resultEvidence(example);
+    const locked = resultEvidence(example, false);
+    expect(locked).toEqual(full.map((subject) => ({
+      ...subject, skills: subject.skills.map((skill) => ({ ...skill, review: undefined })),
+    })));
+    expect(JSON.stringify(locked)).not.toContain("explanation");
+
+    const report = makeAnswerReview(example);
+    expect(report.missed).toHaveLength(example.totalQuestions - example.correctCount);
+    expect(report.priorities.length).toBeGreaterThan(0);
+    expect(parseReportEmail(" LEARNER@example.com ")).toBe("learner@example.com");
+    expect(parseReportEmail("invalid")).toBeNull();
   });
 
   it("keeps attempts owner-only, shares only an aggregate snapshot, and rejects stale writes", async () => {

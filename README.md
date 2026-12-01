@@ -6,6 +6,8 @@ The first pilot lesson uses fixed-size records and array offsets to teach linear
 
 After a fresh diagnostic, learners can sign up for marketing emails with their name and email, or open their map directly. The signup also records interest in early access to a pathway to mastering every subject. Contact records are private and independent of answers and grade estimates.
 
+The skill map and challenge link are available without an email. Learners may enter an email at reveal or on their result page to open the answer key, explanations, and fix plan on the site. This stores the email, unlock time, and entry point in `pilot_attempts.state.answerReport`. The optional marketing consent flow stays separate.
+
 ## Local development
 
 ```bash

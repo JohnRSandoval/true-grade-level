@@ -93,7 +93,7 @@ export function getExampleResult(token: string): DiagnosticResult | null {
   return token === "demo-maya" ? demos.maya : demos.dev;
 }
 
-export function resultEvidence(result: DiagnosticResult) {
+export function resultEvidence(result: DiagnosticResult, includeReview = true) {
   const responses = new Map(result.responses.map((response) => [response.questionId, response]));
   return DOMAIN_ORDER.map((domain) => ({
     domain,
@@ -109,12 +109,12 @@ export function resultEvidence(result: DiagnosticResult) {
         label: question.subSkill,
         tier: question.tier,
         status: response ? (response.isCorrect ? "correct" : "incorrect") : "untested",
-        review: response && {
+        review: includeReview && response ? {
           prompt: response.prompt,
           selected: response.options[response.selectedIndex],
           answer: response.options[response.correctIndex],
           explanation: response.explanation,
-        },
+        } : undefined,
       } as const;
     }),
   }));

@@ -155,12 +155,13 @@ function SubjectCard({ subject, selection, strongest, onSelect }: {
 }
 
 export function SubSkillDrawer({
-  evidence, lesson, strongest, profileName, selection, onSelect,
+  evidence, lesson, strongest, profileName, reviewAvailable = true, selection, onSelect,
 }: {
   evidence: Evidence;
   lesson?: LessonProgress;
   strongest: DomainId | null;
   profileName?: string;
+  reviewAvailable?: boolean;
   selection: SkillSelection | null;
   onSelect: (selection: SkillSelection | null) => void;
 }) {
@@ -202,7 +203,9 @@ export function SubSkillDrawer({
                 <h3 ref={detailHeading} id="subject-detail-title" tabIndex={-1}
                   className="font-serif-display text-2xl text-white outline-none sm:text-3xl">{DOMAIN_META[subject.domain].label} skills</h3>
                 <p className="mt-1 text-xs text-slate-400">
-                  {profileName ? `Select one of ${profileName}’s answered skills to review it.` : "Select an answered skill to review it."}
+                  {reviewAvailable
+                    ? profileName ? `Select one of ${profileName}’s answered skills to review it.` : "Select an answered skill to review it."
+                    : <a href="#answer-report" className="text-blue-300 underline underline-offset-2">Unlock the answer breakdown</a>}
                 </p>
               </div>
               <button type="button" className="rounded-lg border border-slate-700 px-3 py-2 text-xs font-semibold text-slate-300 hover:border-slate-500 hover:text-white"

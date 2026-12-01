@@ -60,6 +60,7 @@ export interface PilotAttemptState {
   shareCreatedAt?: string;
   linkCopiedAt?: string;
   cardRequestedAt?: string;
+  answerReport?: { email: string; unlockedAt: string; source: "reveal" | "result" };
 }
 
 export interface PilotAttempt {

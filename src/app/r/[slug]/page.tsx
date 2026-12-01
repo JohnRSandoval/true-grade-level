@@ -4,6 +4,7 @@ import { Navbar } from "@/components/Navbar";
 import { ResultDashboard } from "@/components/ResultDashboard";
 import { awaitingReveal, getExampleResult, getPublicSkillMap, resultDestination, resultEvidence, scoreAttempt, toSkillMap } from "@/lib/pilot-diagnostic";
 import { getPilotOwner } from "@/lib/pilot-owner";
+import { makeAnswerReview } from "@/lib/pilot-report";
 import { ATTEMPT_ID, readOwnedAttempt } from "@/lib/pilot-storage";
 
 export const dynamic = "force-dynamic";
@@ -62,7 +63,8 @@ export default async function ResultPage({ params, searchParams }: Props) {
           id: attempt.id,
           shareToken: attempt.share_token,
           recognized: attempt.state.recognized,
-          evidence: resultEvidence(result),
+          evidence: resultEvidence(result, Boolean(attempt.state.answerReport)),
+          answerReview: attempt.state.answerReport ? makeAnswerReview(result) : null,
           lesson: attempt.state.lesson,
           canDeepDive: attempt.state.mode === "sprint_12",
         } : undefined} />

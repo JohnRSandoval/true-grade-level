@@ -6,6 +6,7 @@ import { pilotJson, readPilotBody } from "@/lib/pilot-http";
 import { lessonView, recordLessonAnswer } from "@/lib/pilot-lesson";
 import { parseMarketingSignup, saveMarketingSignup } from "@/lib/pilot-marketing";
 import { getPilotOwner } from "@/lib/pilot-owner";
+import { parseReportEmail } from "@/lib/pilot-report";
 import { readOwnedAttempt, updatePilotAttempt } from "@/lib/pilot-storage";
 import type { LessonStep, PilotAttempt } from "@/lib/pilot-types";
 
@@ -31,7 +32,7 @@ export async function GET(_request: Request, { params }: Context) {
     return pilotJson({
       ...progressResponse(attempt, now),
       map: toSkillMap(result),
-      evidence: resultEvidence(result),
+      evidence: resultEvidence(result, Boolean(attempt.state.answerReport)),
       lesson: lessonView(attempt.state.lesson || {}, now),
     });
   } catch (error) {
@@ -99,6 +100,11 @@ export async function POST(request: Request, { params }: Context) {
 
       if (body.action === "reveal") {
         if (!awaitingReveal(attempt)) return pilotJson({ resultPath: resultPath(attempt) });
+        if (body.reportEmail) {
+          const email = parseReportEmail(body.reportEmail);
+          if (!email) return pilotJson({ error: "Enter a valid email address for your report." }, 400);
+          state.answerReport ||= { email, unlockedAt: timestamp, source: "reveal" };
+        }
         if (body.choice === "subscribe") {
           const signup = parseMarketingSignup(body);
           if (!signup) return pilotJson({ error: "Enter your name and email and confirm the email opt-in." }, 400);
@@ -119,6 +125,15 @@ export async function POST(request: Request, { params }: Context) {
       }
 
       switch (body.action) {
+        case "answer_report": {
+          if (state.answerReport) return pilotJson({ ok: true });
+          const email = parseReportEmail(body.email);
+          if (!email) {
+            return pilotJson({ error: "Enter a valid email address to unlock your report." }, 400);
+          }
+          state.answerReport = { email, unlockedAt: timestamp, source: "result" };
+          break;
+        }
         case "share": {
           if (attempt.share_token) return pilotJson({ token: attempt.share_token });
           const snapshot = makeShareSnapshot(attempt);

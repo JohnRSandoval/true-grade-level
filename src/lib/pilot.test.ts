@@ -7,7 +7,7 @@ import { diagnosticProgress, getExampleResult, getNextQuestion, isSavedSprintExp
 import { lessonView, recordLessonAnswer } from "./pilot-lesson";
 import { parseMarketingSignup, saveMarketingSignup } from "./pilot-marketing";
 import { makeAnswerReview, parseReportEmail } from "./pilot-report";
-import { createPilotAttempt, readOwnedAttempt, readPublicSnapshot, updatePilotAttempt } from "./pilot-storage";
+import { createPilotAttempt, listRecentUnfinishedAttempts, readOwnedAttempt, readPublicSnapshot, updatePilotAttempt } from "./pilot-storage";
 import type { PilotAttempt } from "./pilot-types";
 
 const start = new Date("2026-11-30T20:00:00.000Z");
@@ -102,6 +102,30 @@ describe("pilot evidence and sharing", () => {
     expect(report.priorities.length).toBeGreaterThan(0);
     expect(parseReportEmail(" LEARNER@example.com ")).toBe("learner@example.com");
     expect(parseReportEmail("invalid")).toBeNull();
+  });
+
+  it("lists only unfinished checks started within the three-minute admin window", async () => {
+    const temporary = await mkdtemp(path.join(os.tmpdir(), "tgl-active-checks-"));
+    vi.stubEnv("PILOT_LOCAL_STORE_PATH", path.join(temporary, "pilot.json"));
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "");
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
+    vi.stubEnv("SUPABASE_SECRET_KEY", "");
+
+    try {
+      const oldest = newAttempt();
+      const recent = { ...newAttempt(), created_at: new Date(start.getTime() + 1000).toISOString() };
+      const completed = { ...newAttempt(), completed_at: recent.created_at };
+      const earlier = { ...newAttempt(), created_at: new Date(start.getTime() - 1).toISOString() };
+      const now = new Date(start.getTime() + 180_000);
+      const future = { ...newAttempt(), created_at: new Date(now.getTime() + 1).toISOString() };
+      for (const attempt of [oldest, recent, completed, earlier, future]) await createPilotAttempt(attempt);
+
+      expect((await listRecentUnfinishedAttempts(now)).map((attempt) => attempt.id)).toEqual([recent.id, oldest.id]);
+    } finally {
+      vi.unstubAllEnvs();
+      await rm(temporary, { recursive: true, force: true });
+    }
   });
 
   it("keeps attempts owner-only, shares only an aggregate snapshot, and rejects stale writes", async () => {

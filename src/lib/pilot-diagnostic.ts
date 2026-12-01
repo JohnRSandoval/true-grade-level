@@ -26,6 +26,10 @@ export function optionOrder(attempt: PilotAttempt, question: CalibratedQuestion)
   })).sort((a, b) => Buffer.compare(a.key, b.key)).map(({ index }) => index);
 }
 
+export function diagnosticQuestionCount(mode: PilotAttempt["state"]["mode"]): number {
+  return mode === "sprint_12" ? 12 : ALL_QUESTIONS.length;
+}
+
 export function diagnosticProgress(attempt: PilotAttempt, now: Date): DiagnosticProgress {
   const question = getNextQuestion(attempt);
   return {
@@ -34,7 +38,7 @@ export function diagnosticProgress(attempt: PilotAttempt, now: Date): Diagnostic
     mode: attempt.state.mode,
     sampled: attempt.state.responses.length,
     carried: attempt.state.carried,
-    total: attempt.state.mode === "sprint_12" ? 12 : ALL_QUESTIONS.length,
+    total: diagnosticQuestionCount(attempt.state.mode),
     question: question ? {
       id: question.id,
       domain: question.domain,

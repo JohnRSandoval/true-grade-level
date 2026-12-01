@@ -3,11 +3,12 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { DOMAIN_ORDER, type DomainId } from "@/lib/domains";
 import { hasPilotAdminSession, isPilotAdminConfigured, PILOT_ADMIN_COOKIE } from "@/lib/pilot-admin-auth";
-import { resultEvidence, scoreAttempt, toSkillMap } from "@/lib/pilot-diagnostic";
-import { ATTEMPT_ID, listCompletedResults, readCompletedResult, SHARE_TOKEN } from "@/lib/pilot-storage";
+import { diagnosticQuestionCount, resultEvidence, scoreAttempt, toSkillMap } from "@/lib/pilot-diagnostic";
+import { ATTEMPT_ID, listCompletedResults, listRecentUnfinishedAttempts, readCompletedResult, SHARE_TOKEN } from "@/lib/pilot-storage";
 import type { PilotResultRecord } from "@/lib/pilot-types";
 import type { RadarDomainValues } from "@/components/SpikyRadarChart";
 import { ResultEvidence } from "./ResultEvidence";
+import { RefreshResults } from "./RefreshResults";
 import { signIn, signOut } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -22,6 +23,9 @@ export const metadata: Metadata = {
 const PAGE_SIZE = 20;
 const dateFormat = new Intl.DateTimeFormat("en-US", {
   dateStyle: "medium", timeStyle: "short", timeZone: "America/Los_Angeles",
+});
+const timeFormat = new Intl.DateTimeFormat("en-US", {
+  timeStyle: "medium", timeZone: "America/Los_Angeles",
 });
 const inputClass = "min-w-0 rounded-lg border border-slate-600 bg-[#0a101c] px-3 py-2.5 text-sm text-white placeholder:text-slate-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300";
 const buttonClass = "inline-flex min-h-10 items-center justify-center rounded-lg border border-slate-600 px-3 py-2 text-sm font-semibold text-slate-200 hover:border-sky-400 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300";
@@ -85,7 +89,41 @@ function CompletedResult({ attempt }: { attempt: PilotResultRecord }) {
         {result.correctCount} of {result.totalQuestions} correct · {completedLabel(attempt.completed_at)} Pacific
       </p>
       <p className="mt-2 break-all font-mono text-xs text-slate-400">{attempt.id}</p>
+      <dl className="mt-4 text-sm">
+        <dt className="text-slate-400">Report unlock email</dt>
+        <dd className="mt-1 break-all text-slate-200">{attempt.state.answerReport?.email || "No email entered"}</dd>
+      </dl>
       <ResultEvidence scores={scores} evidence={resultEvidence(result)} strongest={toSkillMap(result).signal} />
+    </section>
+  );
+}
+
+async function ActiveChecks() {
+  const attempts = await listRecentUnfinishedAttempts();
+
+  return (
+    <section aria-labelledby="active-checks" className="mb-7 rounded-xl border border-slate-800 bg-[#101929] px-4 py-4 sm:px-5">
+      <RefreshResults />
+      <h2 id="active-checks" className="font-display text-lg font-semibold text-white">In progress ({attempts.length})</h2>
+      <p className="mt-1 text-xs text-slate-400">Unfinished checks started in the last 3 minutes. Refreshes every 10 seconds.</p>
+      {attempts.length ? (
+        <ul className="mt-3 divide-y divide-slate-800 border-t border-slate-800">
+          {attempts.map(({ id, created_at, state }) => (
+            <li key={id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5 text-sm">
+              <span className="font-medium text-slate-200">{modeLabel(state.mode)}</span>
+              <span className="tabular-nums text-slate-300">
+                {state.responses.length - state.carried}/{diagnosticQuestionCount(state.mode) - state.carried} answered
+              </span>
+              <time dateTime={created_at} className="tabular-nums text-slate-400">
+                {timeFormat.format(new Date(created_at))} Pacific
+              </time>
+              <span className="break-all font-mono text-xs text-slate-400">{id}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-3 text-sm text-slate-300">No checks in progress.</p>
+      )}
     </section>
   );
 }
@@ -103,6 +141,7 @@ async function ResultsList({ page }: { page: number }) {
                 <th scope="col" className="px-4 py-3 font-medium">Completed (Pacific)</th>
                 <th scope="col" className="px-4 py-3 font-medium">Check</th>
                 <th scope="col" className="px-4 py-3 font-medium">Correct</th>
+                <th scope="col" className="px-4 py-3 font-medium">Report unlock email</th>
                 <th scope="col" className="px-4 py-3 font-medium">Result ID</th>
               </tr>
             </thead>
@@ -114,6 +153,9 @@ async function ResultsList({ page }: { page: number }) {
                     <td className="px-4 py-3.5">{completedLabel(attempt.completed_at)}</td>
                     <td className="px-4 py-3.5">{modeLabel(result.mode)}</td>
                     <td className="px-4 py-3.5 tabular-nums">{result.correctCount}/{result.totalQuestions}</td>
+                    <td className="max-w-64 whitespace-normal break-all px-4 py-3.5">
+                      {attempt.state.answerReport?.email || <span className="text-slate-400">No email</span>}
+                    </td>
                     <td className="px-4 py-3.5">
                       <Link href={`/admin/results?result=${attempt.id}`} prefetch={false}
                         className={`font-mono ${linkClass}`}>{attempt.id}</Link>
@@ -171,7 +213,12 @@ export default async function PilotAdminResults({ searchParams }: {
           </p>
           <Link href="/admin/results" className={linkClass}>← All results</Link>
         </div>
-      ) : <ResultsList page={pageNumber(params.page)} />}
+      ) : (
+        <>
+          <ActiveChecks />
+          <ResultsList page={pageNumber(params.page)} />
+        </>
+      )}
     </main>
   );
 }

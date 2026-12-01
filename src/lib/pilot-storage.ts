@@ -5,6 +5,7 @@ import { getSupabaseServerClient } from "./supabase";
 
 const TABLE = "pilot_attempts";
 const RESULT_COLUMNS = "id, created_at, completed_at, state";
+const ACTIVE_WINDOW_MS = 3 * 60 * 1000;
 const DEFAULT_STORE = path.join(process.cwd(), ".data", "pilot.json");
 type PilotStore = Record<string, PilotAttempt>;
 type AttemptUpdate = Partial<Pick<PilotAttempt,
@@ -89,6 +90,23 @@ export async function listCompletedResults(offset: number, limit: number): Promi
     .filter((attempt) => attempt.completed_at)
     .sort((a, b) => b.completed_at!.localeCompare(a.completed_at!) || a.id.localeCompare(b.id))
     .slice(offset, offset + limit);
+}
+
+export async function listRecentUnfinishedAttempts(now = new Date()): Promise<Omit<PilotResultRecord, "completed_at">[]> {
+  const cutoff = new Date(now.getTime() - ACTIVE_WINDOW_MS).toISOString();
+  const through = now.toISOString();
+  const db = getSupabaseServerClient();
+  if (db) {
+    const { data, error } = await db.from(TABLE).select("id, created_at, state")
+      .is("completed_at", null).gte("created_at", cutoff).lte("created_at", through)
+      .order("created_at", { ascending: false }).order("id");
+    if (error) throw error;
+    return data;
+  }
+  return Object.values(await readLocal())
+    .filter((attempt) => !attempt.completed_at && attempt.created_at >= cutoff && attempt.created_at <= through)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at) || a.id.localeCompare(b.id))
+    .map(({ id, created_at, state }) => ({ id, created_at, state }));
 }
 
 export async function readCompletedResult(idOrToken: string): Promise<PilotResultRecord | null> {

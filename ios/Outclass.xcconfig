@@ -1,0 +1,2 @@
+// The empty expansion preserves the double slash in an xcconfig URL.
+OUTCLASS_BASE_URL = https:/$()/true-grade-level.vercel.app/outclass

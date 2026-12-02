@@ -28,6 +28,8 @@ export type OutclassProfile = {
   parent_email: string | null;
   guardian_verified_at: string | null;
   imported_subject_priors: Json | null;
+  acquisition_source: string | null;
+  acquisition_meta: Json | null;
 };
 
 export type OutclassSubject = { id: OutclassSubjectId; title: string; sort_order: number };
@@ -186,6 +188,7 @@ export type Database = {
         Returns: string | null;
       };
       outclass_get_public_map: { Args: { snapshot_slug: string }; Returns: Json };
+      outclass_record_acquisition: { Args: { learner_id: string; first_touch: Json }; Returns: undefined };
       outclass_record_progress: {
         Args: { learner_id: string; activity_key: string; activity_kind: string; results: Json; activity_context: Json };
         Returns: Json;

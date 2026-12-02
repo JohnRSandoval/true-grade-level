@@ -12,6 +12,7 @@ import { PilotMapControls } from "./PilotMapControls";
 import { SpikyRadarChart, type RadarDomainValues, type RadarSeries } from "./SpikyRadarChart";
 import { SubSkillDrawer, type SkillSelection } from "./SubSkillDrawer";
 import { WaitlistSignup } from "./WaitlistSignup";
+import { PilotHandoff } from "./outclass/marketing/PilotHandoff";
 
 type Evidence = ReturnType<typeof resultEvidence>;
 
@@ -92,6 +93,7 @@ export function ResultDashboard({ map, secondary, exampleEvidence, secondaryExam
                 Share or save your map
               </a>
             )}
+            {owned && <div><PilotHandoff attemptId={owned.id} /></div>}
             {owned && deepDivePath && promoteDeepDive && (
               <div className="mt-5 border-t border-slate-700 pt-4">
                 <p className="max-w-sm text-sm leading-relaxed text-slate-200">

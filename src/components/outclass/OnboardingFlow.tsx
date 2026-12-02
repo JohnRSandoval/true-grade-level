@@ -6,7 +6,8 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   durationOptions, emptyDraft, goalOptions, importSlugSchema, needsGuardian, savedOnboardingSchema,
-  outclassDraftKey, schoolOptions, subjectChoicesSchema, subjectLabels, type OnboardingDraft,
+  outclassDraftKey, schoolOptions, subjectChoicesSchema, subjectLabels, withOnboardingPreset,
+  type OnboardingDraft, type OnboardingPreset,
 } from "@/lib/outclass/onboarding";
 import { outclassPath } from "@/lib/outclass/routing";
 import { FIRST_COLLEGE_GRADE, formatGradeEquivalent } from "@/lib/outclass/grades";
@@ -15,6 +16,7 @@ import { OutclassCard } from "./ui/OutclassCard";
 import { ProgressBar } from "./ui/ProgressBar";
 import { TactileButton } from "./ui/TactileButton";
 import { outclassSpring } from "./ui/motion";
+import { AcquisitionInput, CaptureAcquisition } from "./marketing/Acquisition";
 
 const subjectIcons = { reading: BookOpen, writing: PenLine, math: Calculator, science: FlaskConical, engineering: Braces, arts: Palette };
 const titles = ["Where are you right now?", "What’s your main goal?", "Which subjects matter most?", "Set your baseline"] as const;
@@ -79,12 +81,13 @@ function storedImport() {
 }
 
 export function OnboardingFlow({
-  brandedHost, configured, enrollment, email, guardianState, importCandidate, notice,
+  brandedHost, configured, enrollment, email, guardianState, importCandidate, notice, preset,
 }: {
   brandedHost: boolean; configured: boolean; enrollment: { guardian: boolean; google: boolean; publicEmail: boolean };
   email: string | null; guardianState: "none" | "pending" | "approved"; importCandidate?: string; notice?: string;
+  preset: OnboardingPreset;
 }) {
-  const [draft, setDraft] = useState(emptyDraft);
+  const [draft, setDraft] = useState(() => withOnboardingPreset(emptyDraft, preset));
   const [loaded, setLoaded] = useState(false);
   const [savedImport, setSavedImport] = useState<string>();
   const [direction, setDirection] = useState(1);
@@ -93,14 +96,14 @@ export function OnboardingFlow({
 
   useEffect(() => {
     const saved = restoreDraft();
-    const initial = saved?.draft ?? emptyDraft;
+    const initial = withOnboardingPreset(saved?.draft ?? emptyDraft, preset);
     const furthestStep = !schoolStageComplete(initial) ? 1 : !initial.primaryGoal ? 2
       : !subjectChoicesSchema.safeParse(initial.focusSubjects).success ? 3 : 4;
     setDraft({ ...initial, step: Math.min(furthestStep, initial.step),
       useImport: notice === "import_unavailable" ? false : initial.useImport });
     setSavedImport(importCandidate || saved?.importSlug || storedImport());
     setLoaded(true);
-  }, [importCandidate, notice]);
+  }, [importCandidate, notice, preset]);
 
   useEffect(() => {
     if (!loaded) return;
@@ -164,6 +167,7 @@ export function OnboardingFlow({
 
   return (
     <main className="oc-onboarding" data-account={email ? "" : undefined}>
+      <CaptureAcquisition />
       <div className="oc-onboarding-progress">
         <span>Step {draft.step} of 4</span>
         <ProgressBar value={draft.step * 25} label="Onboarding progress" />
@@ -282,6 +286,7 @@ export function OnboardingFlow({
                 ) : email && (!guardian || guardianState === "approved") ? (
                   <form action={saveUrl} method="post" className="oc-auth-fields">
                     <h2>Save your profile</h2>
+                    <AcquisitionInput />
                     <p>Signed in as {email}.</p>
                     <input type="hidden" name="schoolStatus" value={draft.schoolStatus ?? ""} />
                     <input type="hidden" name="currentGrade" value={draft.currentGrade ?? ""} />
@@ -303,6 +308,7 @@ export function OnboardingFlow({
                   <h2>Create your account</h2>
                   {enrollment.publicEmail && <form action={authUrl} method="post" className="oc-auth-fields">
                     <input type="hidden" name="mode" value="signup" />
+                    <AcquisitionInput />
                     <input type="hidden" name="next" value="/onboarding" />
                     <input type="hidden" name="age" value="13_plus" />
                     <label>Email<input name="email" type="email" autoComplete="email" maxLength={254} required /></label>

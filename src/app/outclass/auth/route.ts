@@ -8,6 +8,7 @@ import {
   saveOutclassAuthReturn,
 } from "@/lib/outclass/auth";
 import { outclassEnrollment } from "@/lib/outclass/enrollment";
+import { readAcquisition } from "@/lib/outclass/attribution";
 import { guardianEmailSchema } from "@/lib/outclass/guardian";
 import { outclassPath, safeOutclassDestination } from "@/lib/outclass/routing";
 
@@ -74,10 +75,11 @@ export async function POST(request: NextRequest) {
 
     callback.pathname = outclassPath("/auth/email-link", brandedHost);
     callback.searchParams.set("flow", "email");
+    const acquisition = readAcquisition(form.get("acquisition"));
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
-      options: { emailRedirectTo: callback.toString() },
+      options: { emailRedirectTo: callback.toString(), ...(acquisition && { data: { outclass_acquisition: acquisition } }) },
     });
     if (error) return notice("signup");
     if (!data.session) {

@@ -1,0 +1,37 @@
+.oc-public-footer {
+  border-top: 1px solid var(--oc-line);
+  background-color: #0b1423;
+}
+
+.oc-public-footer-inner {
+  display: grid;
+  gap: clamp(26px, 4vw, 44px);
+  padding-block: clamp(32px, 5vw, 58px);
+}
+
+.oc-public-footer .oc-brand { justify-self: start; }
+
+.oc-public-footer-links {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px clamp(16px, 4vw, 48px);
+}
+
+.oc-public-footer-links > div { min-width: 0; }
+.oc-public-footer-links h2 { margin-bottom: 10px; font-size: 0.96rem; font-weight: 700; }
+.oc-public-footer-links ul { display: grid; gap: 2px; }
+.oc-public-footer-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding-block: 4px;
+  color: var(--oc-muted);
+  font-size: 0.87rem;
+  line-height: 1.4;
+}
+.oc-public-footer-links a:hover { color: var(--oc-blue-light); text-decoration: underline; }
+
+@media (max-width: 740px) {
+  .oc-public-footer-links { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .oc-public-footer-links a { min-height: 44px; }
+}

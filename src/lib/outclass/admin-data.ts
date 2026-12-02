@@ -1,7 +1,9 @@
 import "server-only";
 
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { createOutclassAdminClient } from "./admin";
+import type { Database, Json } from "./types";
 
 const count = z.number().int().nonnegative();
 const paging = z.object({ total: count, page: z.number().int().min(1), pageSize: z.number().int().min(1).max(100) });
@@ -22,6 +24,15 @@ const overviewSchema = z.object({
     completedDiagnostic: count,
     completionRate: z.number().min(0).max(1),
   })),
+});
+const sprintFunnelSchema = z.object({
+  windowDays: z.number().int().positive(),
+  since: z.iso.datetime({ offset: true }),
+  asOf: z.iso.datetime({ offset: true }),
+  started: count,
+  completed: count,
+  signups: count,
+  signupRate: z.number().min(0).max(1).nullable(),
 });
 const userSchema = z.object({
   id: z.uuid(),
@@ -58,11 +69,19 @@ const moderationSchema = z.object({
 });
 
 export type OutclassAdminOverview = z.infer<typeof overviewSchema>;
+export type OutclassAdminSprintFunnel = z.infer<typeof sprintFunnelSchema>;
 export type OutclassAdminUser = z.infer<typeof userSchema>;
 export type OutclassAdminFlag = z.infer<typeof flagSchema>;
 export type OutclassAdminPage<T> = z.infer<typeof paging> & { items: T[] };
 
 type PageOptions = { page?: number; pageSize?: number };
+type SprintFunnelDatabase = {
+  public: Omit<Database["public"], "Functions"> & {
+    Functions: Database["public"]["Functions"] & {
+      outclass_admin_sprint_funnel: { Args: Record<never, never>; Returns: Json };
+    };
+  };
+};
 type UserOptions = PageOptions & {
   search?: string;
   sort?: "last_active" | "diagnostics" | "mastery" | "xp" | "streak" | "name";
@@ -85,7 +104,17 @@ function pageArgs(options: PageOptions) {
 export async function getOutclassAdminOverview(): Promise<OutclassAdminOverview> {
   const { data, error } = await getDatabase().rpc("outclass_admin_overview");
   if (error) throw error;
-  return overviewSchema.parse(data);
+  const overview = overviewSchema.parse(data);
+  // The original duration breakdown covers the longer Outclass diagnostics.
+  const diagnosticsCompleted = Object.values(overview.diagnosticsByDuration).reduce((total, count) => total + count, 0);
+  return { ...overview, diagnosticsCompleted };
+}
+
+export async function getOutclassAdminSprintFunnel(): Promise<OutclassAdminSprintFunnel> {
+  const db = getDatabase() as unknown as SupabaseClient<SprintFunnelDatabase>;
+  const { data, error } = await db.rpc("outclass_admin_sprint_funnel");
+  if (error) throw error;
+  return sprintFunnelSchema.parse(data);
 }
 
 export async function listOutclassAdminUsers(options: UserOptions = {}): Promise<OutclassAdminPage<OutclassAdminUser>> {

@@ -3,6 +3,7 @@ import { AppShell } from "@/components/outclass/AppShell";
 import { DashboardMastery } from "@/components/outclass/DashboardMastery";
 import { ProfilePanel } from "@/components/outclass/DashboardPanels";
 import { LearnPanel } from "@/components/outclass/LearnPanel";
+import { ImportedSprintBaseline } from "@/components/outclass/ImportedSprintBaseline";
 import { ShareMapControl } from "@/components/outclass/ShareMapControl";
 import { BadgeShelf } from "@/components/outclass/gamification/BadgeShelf";
 import { BadgeShowcase } from "@/components/outclass/gamification/BadgeMedal";
@@ -20,6 +21,7 @@ import { activeStreak, rollingMastery } from "@/lib/outclass/progress-metrics";
 import { mixedDailyPath, progressionSeries, utcProgressionStart } from "@/lib/outclass/progression";
 import { dueReview } from "@/lib/outclass/reviews";
 import { outclassPath } from "@/lib/outclass/routing";
+import { sprintBaselineResponses, sprintImportBridge } from "@/lib/outclass/sprint-import-preview";
 import { getOutclassSubjects } from "@/lib/outclass/subject-store";
 import { assessmentSubjects } from "@/lib/outclass/subjects";
 import "./progress.css";
@@ -37,7 +39,7 @@ export default async function OutclassDashboard({
   const { notice, progress } = await searchParams;
   const now = Date.now();
   const weekAgo = now - 7 * 86_400_000;
-  const [profile, events, due, definitions, owned, receipt, catalog, skills, transfers, diagnostics, daily, publicMap, pins, subjects] = await Promise.all([
+  const [profile, events, due, definitions, owned, receipt, catalog, skills, transfers, diagnostics, daily, publicMap, pins, subjects, sprint] = await Promise.all([
     database.from("outclass_profiles").select("xp,streak_days,last_active_date,current_grade,school_status,primary_goal,focus_subjects,daily_bridge_goal,parent_email,display_name")
       .eq("user_id", learnerId).maybeSingle(),
     database.from("outclass_progress_events").select("occurred_at,xp_awarded,upgraded_skills,observed_mastery_seconds")
@@ -51,23 +53,30 @@ export default async function OutclassDashboard({
     database.from("outclass_user_skill_states").select("skill_node_id,mastery_prob,status").eq("user_id", learnerId),
     database.from("outclass_transfer_edges").select("*"),
     database.from("outclass_diagnostic_sessions").select("completed_at,subject_scores_json")
-      .eq("user_id", learnerId).eq("status", "completed").order("completed_at", { ascending: false }).limit(2),
+      .eq("user_id", learnerId).eq("status", "completed").neq("duration_minutes", 3).order("completed_at", { ascending: false }).limit(2),
     isChild ? database.rpc("outclass_daily_bridge_progress_for", { learner_id: learnerId }).single()
       : database.rpc("outclass_daily_bridge_progress").single(),
     isChild ? null : database.from("outclass_public_maps").select("slug").eq("user_id", learnerId).maybeSingle(),
     database.from("outclass_profiles").select("showcase_badge_ids").eq("user_id", learnerId).maybeSingle(),
     getOutclassSubjects(),
+    isChild ? null : database.from("outclass_diagnostic_sessions").select("responses_json,completed_at,subject_scores_json")
+      .eq("user_id", learnerId).eq("duration_minutes", 3).eq("status", "completed").maybeSingle(),
   ]);
   const stats = rollingMastery((events.data ?? []).filter(event => Date.parse(event.occurred_at) >= weekAgo));
   const review = due === undefined ? undefined
     : due?.outclass_skill_nodes ? { id: due.skill_node_id, title: due.outclass_skill_nodes.title } : null;
   const history = diagnostics.data ?? [];
   const nodes = graphForLearner(catalog.data ?? [], skills.data ?? []);
-  const grades = dashboardGrades(nodes, history[0], subjects);
+  const grades = dashboardGrades(nodes, history[0], subjects, sprint?.data ?? undefined);
   const focus = profile.data?.focus_subjects ?? [];
   const core = assessmentSubjects(subjects);
   const assessed = new Set(core.map(subject => subject.id));
   const bridges = dashboardBridges(nodes.filter(node => assessed.has(node.subject_id)), transfers.data ?? [], focus);
+  const baseline = sprintBaselineResponses.safeParse(sprint?.data?.responses_json).data;
+  const suggested = baseline ? sprintImportBridge(baseline,
+    (catalog.data ?? []).filter(node => assessed.has(node.subject_id)), transfers.data ?? []) : null;
+  const originalBridge = suggested && nodes.some(node => node.id === suggested.source.id && node.status === "mastered")
+    && nodes.some(node => node.id === suggested.target.id && node.status !== "mastered") ? suggested : null;
   const dailyGoal = daily.data && !profile.error ? {
     target: profile.data?.daily_bridge_goal ?? defaultDailyBridgeGoal,
     completed: daily.data.completed,
@@ -99,10 +108,13 @@ export default async function OutclassDashboard({
       event={receipt?.data ? progressCelebration(receipt.data) : null}
       childMode={isChild ? { name: profile.data?.display_name ?? null, guardian: outclassPath("/guardian", brandedHost) } : undefined}
       panels={{
-        learn: <LearnPanel path={path} bridges={bridges} points={points} subjects={core}
+        learn: <LearnPanel path={path} bridges={bridges} points={points} subjects={core} hasBaseline={Boolean(baseline || history.length)}
           dailyGoal={dailyGoal} review={review} momentum={momentum} brandedHost={brandedHost} />,
-        map: <DashboardMastery brandedHost={brandedHost} grades={grades} subjects={subjects} nodes={nodes} bridges={bridges}
-          initialSubject={focus[0]} grade={grade} share={share} />,
+        map: <>
+          {baseline && <ImportedSprintBaseline responses={baseline} bridge={originalBridge ?? bridges[0] ?? null} brandedHost={brandedHost} />}
+          <DashboardMastery brandedHost={brandedHost} grades={grades} subjects={subjects} nodes={nodes} bridges={bridges}
+            initialSubject={focus[0]} grade={grade} share={share} />
+        </>,
         badges: <BadgeShelf badges={badges} earned={earned}
           selected={showcase.map(badge => badge.id)} brandedHost={brandedHost}
           endpoint={pins.error ? null : outclassPath("/dashboard/showcase", brandedHost)}

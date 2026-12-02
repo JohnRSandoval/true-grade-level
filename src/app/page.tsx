@@ -4,11 +4,12 @@ import { LandingPreview, type PreviewProfile } from "@/components/LandingPreview
 import { Navbar } from "@/components/Navbar";
 import { EmailLinkRedirect } from "@/components/outclass/EmailLinkRedirect";
 import { StartForm } from "@/components/StartForm";
-import { getPublicSkillMap } from "@/lib/pilot-diagnostic";
 import { DOMAIN_ORDER } from "@/lib/domains";
 import { getPilotOwner } from "@/lib/pilot-owner";
 import { readLatestCompletedAttempt } from "@/lib/pilot-storage";
 import { getDemoProfiles } from "@/lib/storage";
+import { getPublicCheckResult } from "@/lib/sprint/result-store";
+import { readLatestCompletedSprint } from "@/lib/sprint/store";
 
 export const dynamic = "force-dynamic";
 
@@ -25,8 +26,8 @@ const STEPS = [
   },
   {
     icon: BookOpen,
-    title: "Try a lesson",
-    description: "Use a simple coding example to spot a pattern and solve a math problem. Try a fresh question the next day.",
+    title: "Take your next step",
+    description: "Save your map in Outclass to see what you missed and find a lesson that builds on a strength.",
   },
 ] as const;
 
@@ -48,11 +49,15 @@ export default async function HomePage({
   searchParams: Promise<{ challenge?: string }>;
 }) {
   const { challenge } = await searchParams;
-  const [challenger, latest] = await Promise.all([
-    typeof challenge === "string" ? getPublicSkillMap(challenge) : null,
-    getPilotOwner().then(readLatestCompletedAttempt),
+  const owner = await getPilotOwner();
+  const [challenger, latest, sprint] = await Promise.all([
+    typeof challenge === "string" ? getPublicCheckResult(challenge) : null,
+    readLatestCompletedAttempt(owner),
+    readLatestCompletedSprint(owner),
   ]);
-  const openedLesson = Boolean(latest?.state.lessonOpenedAt);
+  const latestSprint = sprint?.completed_at && (!latest?.completed_at || Date.parse(sprint.completed_at) >= Date.parse(latest.completed_at));
+  const latestId = latestSprint ? sprint.id : latest?.id;
+  const openedLesson = !latestSprint && Boolean(latest?.state.lessonOpenedAt);
 
   return (
     <div className="min-h-screen bg-[#080e1a] text-slate-100">
@@ -60,7 +65,7 @@ export default async function HomePage({
       <a href="#landing-main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-blue-200 focus:px-4 focus:py-3 focus:text-slate-950">
         Skip to content
       </a>
-      <Navbar active="home" challengeToken={challenger?.token} />
+      <Navbar active="home" challengeToken={challenger?.map.token} />
       <main id="landing-main" tabIndex={-1} className="mx-auto max-w-[76rem] px-5 pb-10 outline-none sm:px-9">
         <section aria-labelledby="landing-headline" className="grid items-center gap-10 pb-12 pt-12 sm:pb-16 sm:pt-16 lg:grid-cols-[0.91fr_1.09fr] lg:gap-14 lg:pb-20 lg:pt-[4.5rem]">
           <div className="landing-enter">
@@ -70,13 +75,13 @@ export default async function HomePage({
               <span className="block">flat grade level.</span>
             </h1>
             <p className="mt-5 max-w-[29rem] text-base leading-relaxed text-slate-300 sm:mt-6 sm:text-lg">
-              Sample your skills across math, systems, verbal reasoning, and science. See where you showed strength and which topics deserve another look.
+              Try questions in reading, writing, math, science, engineering, and arts. See where you showed strength and what to practice next.
             </p>
             <div className="mt-7 sm:mt-8">
-              <StartForm challengeToken={challenger?.token} />
+              <StartForm challengeToken={challenger?.map.token} />
             </div>
-            {latest && (
-              <Link href={`/r/${latest.id}${openedLesson ? "/lesson" : ""}`}
+            {latestId && (
+              <Link href={`/r/${latestId}${openedLesson ? "/lesson" : ""}`}
                 className="group mt-6 inline-flex items-center gap-2 border-t border-slate-800 pt-4 text-sm font-semibold text-blue-300 transition-colors hover:text-blue-100 focus-visible:rounded focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-300">
                 {openedLesson ? "Return to your lesson and next-day check" : "Return to your skill map"}
                 <ArrowRight className="h-4 w-4 shrink-0 motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5" aria-hidden="true" />

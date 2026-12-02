@@ -30,6 +30,9 @@ export type OutclassProfile = {
   parent_email: string | null;
   guardian_verified_at: string | null;
   imported_subject_priors: Json | null;
+  imported_result_slug: string | null;
+  imported_result_at: string | null;
+  imported_result_signup: boolean;
   acquisition_source: string | null;
   acquisition_meta: Json | null;
   showcase_badge_ids: string[] | null;
@@ -90,7 +93,7 @@ export type OutclassUserSkillState = {
 export type OutclassDiagnosticSession = {
   id: string;
   user_id: string;
-  duration_minutes: OutclassDiagnosticDuration;
+  duration_minutes: OutclassDiagnosticDuration | 3;
   status: OutclassDiagnosticStatus;
   started_at: string;
   completed_at: string | null;
@@ -219,6 +222,14 @@ export type Database = {
     };
     Views: Record<never, never>;
     Functions: {
+      outclass_import_sprint: {
+        Args: {
+          learner_id: string; sprint_id: string; sprint_owner: string;
+          school: OutclassSchoolStatus | null; grade: number | null; goal: OutclassPrimaryGoal | null;
+          focus: OutclassSubjectId[]; from_signup: boolean; signup_started_at: string | null;
+        };
+        Returns: string;
+      };
       outclass_admin_overview: { Args: Record<never, never>; Returns: Json };
       outclass_admin_recent_users: {
         Args: { search_term: string; sort_column: string; sort_direction: string; page_number: number; page_size: number };

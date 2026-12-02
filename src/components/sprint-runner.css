@@ -1,0 +1,66 @@
+.sprint-check {
+  --oc-canvas: #0b111d;
+  --oc-surface: #111a2a;
+  --oc-raised: #1b2940;
+  --oc-text: #f4f7ff;
+  --oc-muted: #b4c2d9;
+  --oc-blue-light: #9ac9ff;
+  --oc-line: #2e3d55;
+  max-width: 720px;
+  margin-inline: auto;
+  color: var(--oc-text);
+}
+
+.sprint-brand { display: inline-flex; gap: .32rem; margin-bottom: 1.35rem; color: var(--oc-muted); font-size: .85rem; }
+.sprint-brand strong { color: var(--oc-blue-light); }
+.sprint-brand:hover strong { text-decoration: underline; }
+.sprint-start h1, .sprint-check-top h1 { font-family: var(--font-space-grotesk), sans-serif; font-weight: 700; letter-spacing: -.045em; line-height: 1.05; }
+.sprint-start h1 { font-size: clamp(2.5rem, 6vw, 4rem); }
+.sprint-start > p { max-width: 41ch; margin: .9rem 0 0; color: var(--oc-muted); }
+.sprint-start > .sprint-context { color: var(--oc-blue-light); }
+.sprint-start-form { display: grid; gap: .7rem; max-width: 460px; margin-top: 2rem; }
+.sprint-start-form label { font-weight: 650; }
+.sprint-start-form select {
+  min-height: 48px; width: 100%; border: 1px solid var(--oc-line); border-radius: 9px;
+  padding: .65rem .85rem; background-color: var(--oc-surface); color: var(--oc-text); color-scheme: dark;
+}
+.sprint-start-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: .75rem; min-height: 48px;
+  margin: .35rem 0 4px; border-radius: 9px; background: #3976dc; color: white; font-weight: 700;
+  box-shadow: 0 4px 0 #234b8d; transition: background-color 150ms ease, transform 150ms ease;
+}
+.sprint-start-button:hover:not(:disabled) { background: #2b65c7; }
+.sprint-start-button:active:not(:disabled) { transform: translateY(2px); }
+.sprint-start-button:disabled { opacity: .58; }
+.sprint-start > .sprint-start-note { margin-top: 1rem; font-size: .85rem; }
+
+.sprint-check-top { display: flex; justify-content: space-between; align-items: center; gap: .8rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.sprint-check-top h1 { font-size: clamp(1.6rem, 4vw, 2.4rem); }
+.sprint-check-meta { display: flex; align-items: center; gap: 1rem; margin-top: .5rem; color: var(--oc-muted); font-size: .87rem; }
+.sprint-clock { display: inline-flex; align-items: center; gap: .3rem; font-variant-numeric: tabular-nums; }
+.sprint-question-panel { padding: clamp(.95rem, 4.3vw, 1.9rem); background: var(--oc-surface); border-radius: 15px; }
+.sprint-subject { margin-bottom: .45rem; color: var(--oc-blue-light); font-size: .85rem; font-weight: 650; }
+.sprint-question-panel h2 { margin: 0 0 1rem; font-size: clamp(1.12rem, 4vw, 1.38rem); font-weight: 650; line-height: 1.35; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sprint-question-panel h2:focus { outline: none; }
+.sprint-options { display: grid; gap: .55rem; }
+.sprint-options button {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .72rem; align-items: center; min-height: 52px;
+  border: 1px solid var(--oc-line); border-radius: 8px; background: #172235; padding: .65rem .75rem;
+  color: var(--oc-text); text-align: left; overflow-wrap: anywhere; transition: background-color 130ms ease;
+}
+.sprint-options button:hover:not(:disabled) { background: #223550; border-color: #6899d3; }
+.sprint-options button > span {
+  display: grid; place-items: center; width: 27px; height: 27px; border-radius: 5px;
+  background: #223047; color: #bcd8ff; font-size: .78rem; font-weight: 700;
+}
+.sprint-actions { display: flex; justify-content: space-between; gap: .5rem; margin-top: .75rem; }
+.sprint-actions button { display: flex; align-items: center; gap: .35rem; min-height: 44px; color: var(--oc-blue-light); font-size: .9rem; }
+.sprint-actions button:disabled { color: var(--oc-muted); opacity: .5; }
+.sprint-actions button:hover:not(:disabled) { text-decoration: underline; }
+.sprint-check button:focus-visible, .sprint-check select:focus-visible, .sprint-brand:focus-visible { outline: 2px solid #9ac9ff; outline-offset: 3px; }
+.sprint-message { margin-top: .85rem; color: var(--oc-blue-light); }
+.sprint-message[role="alert"] { color: #ffb3a4; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sprint-options button, .sprint-start-button { transition: none; }
+}

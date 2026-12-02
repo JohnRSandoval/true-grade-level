@@ -3,7 +3,7 @@ import { buildDeepDiveQueue } from "./buildDeepDiveQueue";
 import { DOMAIN_ORDER, type DomainId } from "./domains";
 import { evaluateDiagnosticSession, selectNextQuestion, type DiagnosticResult } from "./irt";
 import { ALL_QUESTIONS, type CalibratedQuestion } from "./questions";
-import { readPublicSnapshot } from "./pilot-storage";
+import { readLegacyPublicMap, readPublicSnapshot, SHARE_TOKEN } from "./pilot-storage";
 import type { DiagnosticProgress, PilotAttempt, PilotResultRecord, PublicSkillMap } from "./pilot-types";
 import { getDemoProfiles } from "./storage";
 
@@ -88,7 +88,7 @@ export function makeShareSnapshot(attempt: PilotAttempt): PublicSkillMap {
 export async function getPublicSkillMap(token: string): Promise<PublicSkillMap | null> {
   const example = getExampleResult(token);
   if (example) return toSkillMap(example, token, example.displayName.split(" ")[0]);
-  return readPublicSnapshot(token);
+  return SHARE_TOKEN.test(token) ? readPublicSnapshot(token) : readLegacyPublicMap(token);
 }
 
 export function getExampleResult(token: string): DiagnosticResult | null {

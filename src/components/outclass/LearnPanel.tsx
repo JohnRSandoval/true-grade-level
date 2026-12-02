@@ -17,7 +17,7 @@ import { TactileLink } from "./ui/TactileButton";
 const subjectIcons = { reading: BookOpen, writing: PenLine, math: Calculator, science: FlaskConical, engineering: Braces, arts: Palette };
 const lessonMinutes = { visual_bridge: 4, code_sandbox: 5, studio_critique: 6 };
 
-export function LearnPanel({ path, bridges, points, dailyGoal, review, momentum, brandedHost, subjects }: {
+export function LearnPanel({ path, bridges, points, dailyGoal, review, momentum, brandedHost, subjects, hasBaseline }: {
   path: DashboardBridge[];
   bridges: DashboardBridge[];
   points: ProgressPoint[] | null;
@@ -26,11 +26,12 @@ export function LearnPanel({ path, bridges, points, dailyGoal, review, momentum,
   momentum: { xp: number; streak: number; velocity: number };
   brandedHost: boolean;
   subjects: readonly SubjectOption<OutclassSubjectId>[];
+  hasBaseline?: boolean;
 }) {
   const [filter, setFilter] = useState<OutclassSubjectId | "all">("all");
   const [bridge, ...upNext] = path;
   const Icon = bridge ? subjectIcons[bridge.target.subject_id] : Route;
-  const title = bridge ? bridge.target.title : "Find your starting point";
+  const title = bridge ? bridge.target.title : hasBaseline ? "Explore more of your map" : "Find your starting point";
   const other = bridges.filter(candidate => candidate.target.id !== bridge?.target.id);
   const defaultOptions = new Map<string, DashboardBridge>();
   for (const candidate of [...upNext, ...other]) {
@@ -49,7 +50,9 @@ export function LearnPanel({ path, bridges, points, dailyGoal, review, momentum,
             {bridge ? "Your mixed daily path" : "Mastery diagnostic"}
           </div>
           <h2 id="oc-learn-hero-title">{title}</h2>
-          <p>{bridge ? <>Build on <strong>{bridge.source.title}</strong></> : "Start with a baseline so Outclass can find your next bridge."}</p>
+          <p>{bridge ? <>Build on <strong>{bridge.source.title}</strong></> : hasBaseline
+            ? "Try a longer diagnostic to find more skills and your next bridge."
+            : "Start with a baseline so Outclass can find your next bridge."}</p>
           <div className="oc-hero-meta">
             {bridge && <span>{outclassSubjectTitle(subjects, bridge.target.subject_id)}</span>}
             <span className="oc-nowrap"><Clock3 size={16} aria-hidden="true" /> {bridge ? "~" + lessonMinutes[bridge.widget] : 15} min</span>

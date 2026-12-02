@@ -8,7 +8,7 @@ export function DemoMapControls({ token, versus }: { token: string; versus?: str
   const [manualLink, setManualLink] = useState("");
 
   async function copy(kind: "share" | "challenge") {
-    const pathname = kind === "share" ? `/r/${encodeURIComponent(token)}` : "/";
+    const pathname = kind === "share" ? `/r/${encodeURIComponent(token)}` : "/diagnostic";
     const url = new URL(pathname, window.location.origin);
     if (kind === "challenge") url.searchParams.set("challenge", token);
     else if (versus) url.searchParams.set("vs", versus);
@@ -33,6 +33,8 @@ export function DemoMapControls({ token, versus }: { token: string; versus?: str
         <button type="button" onClick={() => void copy("challenge")} className={buttonClass}>
           <Users className="h-4 w-4" aria-hidden="true" /> Challenge a friend
         </button>
+        <a href={"/api/og?" + new URLSearchParams({ slug: token, download: "1", ...(versus && { vs: versus }) })}
+          className={buttonClass} download="outclass-3-minute-check.png">Save card image</a>
       </div>
       <p className={status ? "mt-2 text-xs text-blue-200" : "sr-only"} role="status">{status}</p>
       {manualLink && (

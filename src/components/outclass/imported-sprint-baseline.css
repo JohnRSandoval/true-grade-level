@@ -1,0 +1,18 @@
+.oc-imported-baseline {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding: clamp(15px, 3vw, 22px);
+  border: 1px solid #2f4a59;
+  border-radius: 12px;
+  background: #11222c;
+}
+.oc-imported-baseline-summary { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.oc-imported-baseline h2 { display: flex; align-items: center; gap: 9px; font-size: 1.1rem; font-weight: 700; }
+.oc-imported-baseline h2 svg { color: #a3e9d1; flex: none; }
+.oc-imported-baseline p { margin-top: 5px; color: var(--oc-muted); font-size: .9rem; }
+.oc-imported-baseline .oc-imported-baseline-connection { margin-top: 0; }
+.oc-imported-baseline details { border-top: 1px solid #2f4a59; padding-top: 7px; }
+.oc-imported-baseline summary { min-height: 40px; padding-block: 8px; cursor: pointer; font-weight: 700; color: var(--oc-blue-light); }
+.oc-imported-baseline ol { display: grid; gap: 14px; margin: 4px 0 0; padding-inline-start: 19px; list-style-type: decimal; }
+.oc-imported-baseline li { line-height: 1.45; overflow-wrap: anywhere; }

@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { sprintIdSchema } from "@/lib/sprint/contract";
 import {
   getOutclassAuthClient,
   getOutclassAuthOrigin,
@@ -11,6 +12,9 @@ import { outclassEnrollment } from "@/lib/outclass/enrollment";
 import { readAcquisition } from "@/lib/outclass/attribution";
 import { guardianEmailSchema } from "@/lib/outclass/guardian";
 import { outclassAuthFlowUrl, outclassPath, safeOutclassDestination } from "@/lib/outclass/routing";
+import {
+  completeSprintImport, keepSprintSignup, ownedSprintBaseline, readSprintProfile, sprintOnboardingPath,
+} from "@/lib/outclass/sprint-import";
 
 export async function POST(request: NextRequest) {
   const origin = await getOutclassAuthOrigin();
@@ -31,11 +35,12 @@ export async function POST(request: NextRequest) {
     return outclassAuthRedirect(outclassPath(destination, brandedHost));
   }
 
-  const next = safeOutclassDestination(form.get("next"));
   if (mode !== "login" && mode !== "signup" && mode !== "recover") return new Response("Invalid sign-in action", { status: 400 });
+  const importId = mode === "signup" ? sprintIdSchema.safeParse(form.get("sprintImport")).data : undefined;
+  const next = importId ? sprintOnboardingPath(importId) : safeOutclassDestination(form.get("next"));
   const page = outclassPath(mode === "signup" ? "/onboarding" : mode === "recover" ? "/auth/recovery" : "/login", brandedHost);
   const guardian = mode === "signup" && next === "/onboarding?role=guardian";
-  const notice = (notice: string) => outclassAuthRedirect(page + "?" + new URLSearchParams({
+  const notice = (notice: string) => outclassAuthRedirect(importId ? outclassPath(sprintOnboardingPath(importId, notice), brandedHost) : page + "?" + new URLSearchParams({
     next, notice, ...(guardian && { role: "guardian" }),
   }));
   if (!supabase) return notice("config");
@@ -54,6 +59,11 @@ export async function POST(request: NextRequest) {
   }
   if (mode === "signup" && form.get("age") !== "13_plus") return notice("guardian_required");
   if (guardian && form.get("adult") !== "on") return notice("adult_required");
+  const importProfile = importId ? readSprintProfile(form) : null;
+  if (typeof importProfile === "string") return notice(importProfile);
+  if (importId && (!importProfile || !await ownedSprintBaseline(importId))) return notice("sprint_unavailable");
+  const sprintDraft = importId && importProfile
+    ? { id: importId, profile: importProfile, email: null, startedAt: Date.now() } : null;
 
   if (form.get("provider") === "google") {
     if (form.get("age") !== "13_plus") return notice("guardian_required");
@@ -64,6 +74,7 @@ export async function POST(request: NextRequest) {
     });
     if (error || !data.url) return notice("google");
 
+    if (sprintDraft) await keepSprintSignup(brandedHost, sprintDraft);
     await saveOutclassAuthReturn(brandedHost, next);
     return outclassAuthRedirect(data.url);
   }
@@ -87,8 +98,13 @@ export async function POST(request: NextRequest) {
     });
     if (error) return notice("signup");
     if (!data.session) {
+      if (sprintDraft) await keepSprintSignup(brandedHost, { ...sprintDraft, email });
       await saveOutclassAuthReturn(brandedHost, next);
       return notice("confirm");
+    }
+    if (sprintDraft) {
+      const problem = await completeSprintImport(supabase, { ...sprintDraft, email }, true);
+      return problem ? notice(problem) : outclassAuthRedirect(outclassPath("/dashboard?tab=map&imported=1", brandedHost));
     }
   } else {
     const { error } = await supabase.auth.signInWithPassword({ email, password });

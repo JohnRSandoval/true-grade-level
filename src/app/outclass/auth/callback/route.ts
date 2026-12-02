@@ -10,6 +10,7 @@ import {
 } from "@/lib/outclass/auth";
 import { emailTokenHashSchema } from "@/lib/outclass/guardian";
 import { outclassPath } from "@/lib/outclass/routing";
+import { completeSprintImport, sprintImportFromPath, sprintOnboardingPath, takeSprintSignup } from "@/lib/outclass/sprint-import";
 
 export async function GET(request: NextRequest) {
   return complete({
@@ -50,6 +51,16 @@ async function complete({ code, token, recovery }: { code: string | null; token:
   }
 
   const onboarding = next === "/onboarding" || next.startsWith("/onboarding?");
+  const importId = sprintImportFromPath(next);
+  if (importId && verified && supabase) {
+    const draft = await takeSprintSignup(brandedHost, importId);
+    if (draft) {
+      const problem = await completeSprintImport(supabase, draft, true);
+      return outclassAuthRedirect(outclassPath(problem ? sprintOnboardingPath(importId, problem)
+        : "/dashboard?tab=map&imported=1", brandedHost));
+    }
+  }
+  if (importId && !verified) return outclassAuthRedirect(outclassPath(sprintOnboardingPath(importId, "callback"), brandedHost));
   const location = verified && supabase
     ? outclassPath(await outclassSignedInDestination(supabase, next), brandedHost)
     : outclassPath(onboarding ? "/onboarding" : "/login", brandedHost)

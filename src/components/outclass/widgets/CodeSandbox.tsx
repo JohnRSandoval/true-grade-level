@@ -7,6 +7,7 @@ import {
   type SandboxResult, type SandboxValue,
 } from "@/lib/outclass/lessons/sandbox";
 import { TactileButton } from "../ui/TactileButton";
+import "./code-sandbox.css";
 
 const modes = [
   { id: "fill", label: "Fill the block" },
@@ -26,7 +27,7 @@ function TestResults({ result }: { result: SandboxResult }) {
       <ul className="oc-sandbox-tests">
         {result.rows.map(row => <motion.li key={literal(row.input)} data-pass={row.passed}
           initial={{ opacity: 0.5 }} animate={{ opacity: 1 }}>
-          <span>{row.passed ? "Passed" : "Try again"} · input {literal(row.input)}</span>
+          <span>{row.passed ? "Passed" : "Try again"} · {row.inputs ? String(row.input) : "input " + literal(row.input)}</span>
           {result.mode === "trace" && !row.passed
             ? <small>Prediction {literal(row.actual)}</small>
             : <small>Expected {literal(row.expected)} · got {literal(row.actual)}</small>}
@@ -52,7 +53,9 @@ function TraceControls({
   const correct = gradeSandbox(exercise, {
     mode: "trace", predictions,
   }).rows[testIndex].passed;
-  const lastLine = correct ? 3 : 2;
+  const finalLine = visible.length - 1;
+  const lastLine = correct ? finalLine : finalLine - 1;
+  const resultName = exercise.domain?.resultName ?? "matches";
 
   useEffect(() => {
     if (!playing || line >= lastLine) return;
@@ -76,7 +79,8 @@ function TraceControls({
       </div>
       <ol className="oc-sandbox-lines">
         {visible.map((entry, index) => <li key={index} data-active={line === index}>
-          <code>{index === 3 && (!correct || line < 3) ? "result = …" : entry}</code>
+          <code>{index === finalLine && (!correct || line < finalLine)
+            ? (exercise.domain?.resultName ?? "result") + " = …" : entry}</code>
         </li>)}
       </ol>
       <label className="oc-lesson-slider">
@@ -95,25 +99,26 @@ function TraceControls({
         </button>
       </div>
       <label className="oc-sandbox-input">
-        Predict the value of <code>matches</code>
-        <input value={prediction} maxLength={10} placeholder="true or false" autoComplete="off"
+        Predict the value of <code>{resultName}</code>
+        <input value={prediction} maxLength={20}
+          placeholder={!exercise.domain || typeof test.expected === "boolean" ? "true or false" : "Enter a number"} autoComplete="off"
           onChange={event => onChange(testIndex, event.target.value)} />
       </label>
       {prediction.trim() && (
         <p className="oc-lesson-muted" role="status">{correct
           ? "Prediction matched. Step forward to reveal the result, then try the next case."
-          : "Check whether this case input equals the trigger."}</p>
+          : exercise.domain ? "Substitute this case’s values into the expression and try again."
+            : "Check whether this case input equals the trigger."}</p>
       )}
     </div>
   );
 }
 
 export function CodeSandbox({
-  exercise, title, concept, busy, onPass,
+  exercise, title, busy, onPass,
 }: {
   exercise: SandboxExercise;
   title?: string;
-  concept: string;
   busy: boolean;
   onPass: (evidence: SandboxEvidence) => void;
 }) {
@@ -124,7 +129,8 @@ export function CodeSandbox({
   const [result, setResult] = useState<SandboxResult | null>(null);
   const [runs, setRuns] = useState(0);
   const [hintCount, setHintCount] = useState(0);
-  const scalarExercise = exercise.sourceCode.split("\n")[0].trim() === "result = ___";
+  const { domain } = exercise;
+  const scalarExercise = !domain && exercise.sourceCode.split("\n")[0].trim() === "result = ___";
   const evidence: SandboxEvidence = mode === "trace" ? { mode, predictions }
     : mode === "bug" ? { mode, line: bugLine ?? 0, expression }
       : { mode, expression };
@@ -147,7 +153,7 @@ export function CodeSandbox({
   return (
     <div className="oc-lesson-widget">
       {title && <h2>{title}</h2>}
-      <p>{concept}</p>
+      {domain && <p>{domain.scenario} {exercise.instructions}</p>}
       <div className="oc-sandbox-toolbar" aria-label="Sandbox modes">
         {modes.map(option => <button type="button" key={option.id} aria-pressed={option.id === mode}
           onClick={() => switchMode(option.id)}>{option.label}</button>)}
@@ -167,31 +173,39 @@ export function CodeSandbox({
               ))}
             </ol>
           </> : <>
-            <p>{exercise.instructions}</p>
-            <pre className="oc-sandbox-code"><code>result = <mark>___</mark></code></pre>
-            <details>
+            {!domain && <p>{exercise.instructions}</p>}
+            <pre className="oc-sandbox-code"><code>{domain && <>{'function solve(' + domain.variables.join(", ") + ') {\n  const '}</>}
+              {domain?.resultName ?? "result"} = <mark>___</mark>
+              {domain && ";\n  return " + domain.resultName + ";\n}"}</code></pre>
+            {!domain && <details>
               <summary>Read the source example</summary>
               <pre className="oc-sandbox-code"><code>{exercise.sourceCode}</code></pre>
-            </details>
+            </details>}
           </>}
-          <ul className="oc-sandbox-examples">
-            {exercise.cases.map((test, index) => <li key={literal(test.input)}><code>{literal(test.input)}</code>
+          <ul className="oc-sandbox-examples" data-domain={Boolean(domain)} aria-label="Test cases">
+            {exercise.cases.map((test, index) => test.inputs ? <li key={literal(test.input)}>
+              <span>{test.input}</span>
+              <div className="oc-sandbox-case-values">
+                {Object.entries(test.inputs).map(([name, value]) => <code key={name}>{name} = {literal(value)}</code>)}
+              </div>
+              <small>Expected <code>{literal(test.expected)}</code></small>
+            </li> : <li key={literal(test.input)}><code>{literal(test.input)}</code>
               <span aria-hidden="true"> → </span><code>{literal(test.expected)}</code>
               {mode === "fill" && !scalarExercise && <small> case{index + 1} → result{index + 1}</small>}</li>)}
           </ul>
           <label className="oc-sandbox-input">
             {mode === "bug" ? "Replacement expression" : "Complete the expression"}
             <input value={expression} maxLength={240} autoComplete="off" spellCheck={false}
-              placeholder={mode === "bug" ? "input … trigger" : "input + 1"}
+              placeholder={domain ? "Use " + domain.variables[0] + "…" : mode === "bug" ? "input … trigger" : "input + 1"}
               onChange={event => { setExpression(event.target.value); setResult(null); }} />
           </label>
         </>}
-      {hintCount > 0 && <p className="oc-lesson-observation">{mode === "trace"
+      {hintCount > 0 && <p className="oc-lesson-observation">{domain ? domain.hints[0] : mode === "trace"
         ? "The comparison is true only for the case that equals the trigger."
         : mode === "bug" ? "Trace the matches value to the return line. Equality and inequality test opposite cases."
           : scalarExercise ? "Use input as a number or true/false value. Combine it with arithmetic or a comparison."
             : "Use input, trigger, arithmetic, comparisons, or a condition such as input === trigger ? 1 : 0."}</p>}
-      {hintCount > 1 && <p className="oc-lesson-observation">{mode === "trace"
+      {hintCount > 1 && <p className="oc-lesson-observation">{domain ? domain.hints[1] : mode === "trace"
         ? "Step to line 3 and compare the two displayed values before entering your prediction."
         : mode === "bug" ? "The matches comparison decides whether to return the first case's output."
           : scalarExercise ? "Compare inputs and results to find one rule that works for every example."

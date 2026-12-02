@@ -211,7 +211,7 @@ with bridges(source_slug, target_slug, concept, widget) as (
     ('writing-thesis', 'reading-argument', 'Use the distinction between the main claim and its supporting reasons to annotate an editorial.', 'studio_critique'),
     ('writing-revision', 'engineering-debugging', 'Change one line at a time and compare behavior, the way you isolate a clarity problem in a sentence.', 'code_sandbox'),
     ('writing-sources', 'science-experimental-design', 'Turn a disagreement in the literature into two competing predictions for an experiment.', 'visual_bridge'),
-    ('math-ratios', 'arts-color-mixture', 'Scale the amounts of two pigments while holding their ratio constant.', 'visual_bridge'),
+    ('math-ratios', 'arts-color-mixture', 'Use ratios to predict how changing the proportion of each pigment changes the mixed color.', 'visual_bridge'),
     ('math-linear-graphs', 'science-forces', 'Plot how acceleration changes as net force increases at a fixed mass.', 'visual_bridge'),
     ('math-linear-systems', 'engineering-constraints', 'Use two simple equations to choose component quantities that meet both cost and quantity limits.', 'code_sandbox'),
     ('science-controlled-test', 'engineering-test', 'Modify a single factor in a paper bridge and compare the load each version can carry.', 'visual_bridge'),

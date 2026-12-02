@@ -4,77 +4,10 @@ import { useRef, useState, type PointerEvent } from "react";
 import type { VisualPair } from "@/lib/outclass/lessons/checks";
 import type { LessonStep } from "@/lib/outclass/lessons/contract";
 import { TactileButton } from "../ui/TactileButton";
+import { BridgeCanvas } from "./BridgeCanvas";
 
 type Step = Extract<LessonStep, { kind: "visual_bridge" }>;
 type Drag = { id: number; x: number; y: number };
-
-function graphPath(label: string, value: number, min: number, max: number, progress: number) {
-  if (/slope|coefficient/i.test(label)) {
-    const height = value / Math.max(1, Math.abs(min), Math.abs(max)) * 47;
-    return "M18 " + (70 + height) + " L222 " + (70 - height);
-  }
-  if (/intercept/i.test(label)) {
-    const height = 110 - progress * 75;
-    return "M18 " + (height + 12) + " L222 " + (height - 12);
-  }
-  if (/vertex/i.test(label)) {
-    const vertex = 55 + progress * 130;
-    const start = 105 - Math.pow((18 - vertex) / 24, 2);
-    const end = 105 - Math.pow((222 - vertex) / 24, 2);
-    const middle = 105 - Math.pow((120 - vertex) / 24, 2);
-    return "M18 " + start + " Q120 " + (2 * middle - (start + end) / 2) + " 222 " + end;
-  }
-  if (/frequency|wave|oscillat/i.test(label)) {
-    const cycles = Math.min(8, Math.abs(value));
-    const points = Array.from({ length: 81 }, (_, index) => {
-      const t = index / 80;
-      return (18 + t * 204) + " " + (70 - Math.sin(t * cycles * 2 * Math.PI) * 34);
-    });
-    return "M" + points.join(" L");
-  }
-  if (/force|speed|distance/i.test(label)) {
-    return "M18 110 L" + (32 + progress * 177) + " " + (101 - progress * 71);
-  }
-  if (/contrast|color|balance|composition/i.test(label)) return null;
-  return "M18 70 L" + (18 + progress * 204) + " 70";
-}
-
-function BridgeCanvas({ step, value }: { step: Step; value: number }) {
-  const { slider, title, instructions } = step.widget;
-  const progress = Math.max(0, Math.min(1, (value - slider.min) / (slider.max - slider.min)));
-  const label = /paint|pigment|hue|color/i.test(slider.label + " " + title) ? "color " + slider.label : slider.label;
-  const ratio = /paint|pigment/i.test(label)
-    ? (instructions + " " + step.concept).match(/(\d+(?:\.\d+)?)\s*:\s*(\d+(?:\.\d+)?)/)
-    : null;
-  const firstShare = Number(ratio?.[1]);
-  const secondShare = Number(ratio?.[2]);
-  const proportions = slider.min >= 0 && firstShare > 0 && secondShare > 0 && Number.isFinite(firstShare + secondShare);
-  const firstAmount = proportions ? value * firstShare / (firstShare + secondShare) : 0;
-  const secondAmount = value - firstAmount;
-  const path = graphPath(label, value, slider.min, slider.max, progress);
-  return (
-    <svg className="oc-lesson-canvas" viewBox="0 0 240 140" role="img"
-      aria-label={slider.label + " at " + value + (proportions
-        ? ", pigment amounts " + Math.round(firstAmount * 100) / 100 + " and " + Math.round(secondAmount * 100) / 100 : "")}>
-      {proportions ? <>
-        <path className="oc-lesson-gridline" d="M18 20V120H222" />
-        <rect x="18" y="35" width={Math.max(0, firstAmount / slider.max * 204)} height="28" rx="5" fill="#5fa9ff" />
-        <rect x="18" y="78" width={Math.max(0, secondAmount / slider.max * 204)} height="28" rx="5" fill="#f6ca57" />
-      </> : path ? <>
-        <path className="oc-lesson-gridline" d="M18 20V120H222 M18 70H222 M120 20V120" />
-        <path d={path} className="oc-lesson-graph" />
-      </> : <>
-        <rect x="28" y="38" width={50 + 52 * progress} height="60" rx="8" fill="#5fa9ff" />
-        <rect x={169 - 38 * progress} y="38" width={43 + 31 * (1 - progress)} height="60" rx="8"
-          fill={"hsl(31 90% " + (18 + 54 * progress) + "%)"} />
-      </>}
-      {/bridge step/i.test(slider.label) && step.pairs.map(pair => {
-        const x = 18 + (pair.value - slider.min) / (slider.max - slider.min) * 204;
-        return <circle key={pair.id} cx={x} cy="70" r={pair.value === value ? 6 : 4} className="oc-lesson-point" />;
-      })}
-    </svg>
-  );
-}
 
 function closestPoint(points: VisualPair[], value: number) {
   return points.reduce((nearest, candidate) =>
@@ -103,8 +36,8 @@ export function VisualBridge({
 
   function visit(next: number) {
     setValue(next);
-    const point = closestPoint(pairs, next);
-    setVisited(previous => previous.includes(point.id) ? previous : [...previous, point.id]);
+    const point = pairs.find(pair => Math.abs(pair.value - next) < 1e-8);
+    if (point) setVisited(previous => previous.includes(point.id) ? previous : [...previous, point.id]);
   }
 
   function match(source: number | null, target: number) {
@@ -145,7 +78,7 @@ export function VisualBridge({
     <div className="oc-lesson-widget">
       {showTitle && <h2>{widget.title}</h2>}
       <p>{widget.instructions}</p>
-      <BridgeCanvas step={step} value={value} />
+      <BridgeCanvas widget={widget} value={value} position={active.id} />
       <label className="oc-lesson-slider">
         <span>{widget.slider.label} <output>{value}</output></span>
         <input type="range" min={widget.slider.min} max={widget.slider.max}
@@ -158,7 +91,8 @@ export function VisualBridge({
           </button>
         ))}
       </div>
-      <p className="oc-lesson-observation" role="status">{active.observation}</p>
+      <p className="oc-lesson-observation" role="status">{Math.abs(active.value - value) < 1e-8
+        ? active.observation : "Select a checkpoint to see its observation."}</p>
       <section aria-labelledby="oc-lesson-mapper">
         <h3 id="oc-lesson-mapper">Match the analogies</h3>
         <p>Drag a checkpoint to its observation, or select a checkpoint and then an observation.</p>

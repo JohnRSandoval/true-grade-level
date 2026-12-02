@@ -155,31 +155,7 @@
   margin: 0;
 }
 
-.oc-diagnostic-radar svg {
-  display: block;
-  width: min(100%, 270px);
-  margin-inline: auto;
-}
-
-.oc-diagnostic-radar figcaption {
-  color: var(--oc-muted);
-  font-size: 0.78rem;
-  max-width: 27ch;
-  margin-inline: auto;
-}
-
-.oc-diagnostic-radar-ring {
-  stroke: var(--oc-line);
-  stroke-width: 1.6;
-  fill: none;
-}
-
-.oc-diagnostic-radar-value {
-  fill: #3b82f644;
-  stroke: var(--oc-blue-light);
-  stroke-width: 2.6;
-  stroke-linejoin: round;
-}
+.oc-shell .oc-diagnostic-card h1[tabindex="-1"]:focus { outline: none; }
 
 .oc-diagnostic-scores { margin: 0; }
 

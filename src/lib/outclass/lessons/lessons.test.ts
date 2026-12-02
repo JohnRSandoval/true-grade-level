@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { seededLesson } from "../generation/fallback";
-import { codeSandboxSchema, isUsableLesson, visualBridgeSchema, type Question } from "../generation/schemas";
+import { codeSandboxSchema, domainSandboxSchema, interactiveVisualSchema, isUsableLesson, visualBridgeSchema, type Question } from "../generation/schemas";
+import { seededSandbox, seededVisual } from "../generation/simulations";
 import type { OutclassSkillNode } from "../types";
 import { passesAnalogy, transferChoices, visualPairs } from "./checks";
 import { lessonRouteId, readLessonRouteId } from "./route-id";
@@ -10,7 +11,7 @@ describe("Outclass lesson launch and transfer", () => {
   const first = "169f728b-be17-43ac-b8e0-302f0d775a54";
   const second = "2578742e-dbf1-4229-837b-ed1076be4ddc";
   const source = { id: first, title: "Recognize patterns" } as OutclassSkillNode;
-  const target = { id: second, title: "Compare quantities", subject_id: "math" } as OutclassSkillNode;
+  const target = { id: second, slug: "math-ratios", title: "Compare quantities", subject_id: "math" } as OutclassSkillNode;
   const question: Question = {
     prompt: "Which value is larger?", options: ["One", "Four", "Three", "Two"], correctIndex: 1,
     explanation: "Four exceeds the other values.", transferHook: "Use a number line.", estimatedSeconds: 20,
@@ -27,7 +28,7 @@ describe("Outclass lesson launch and transfer", () => {
 
   it("requires all analogy matches and visits every checkpoint", () => {
     const widget = visualBridgeSchema.parse(lesson.bridge.widget);
-    expect(visualPairs(widget).map(point => point.value)).toEqual([1, 2, 3]);
+    expect(visualPairs(widget).map(point => point.value)).toEqual([0, 2, 4]);
     expect(passesAnalogy(widget, [0, 1, 2], [2, 1, 0])).toBe(true);
     expect(passesAnalogy(widget, [1, 0, 2], [2, 1, 0])).toBe(false);
     expect(passesAnalogy(widget, [0, 1, 2], [0, 1])).toBe(false);
@@ -42,24 +43,55 @@ describe("Outclass lesson launch and transfer", () => {
     expect(new Set(reasoning.options).size).toBe(reasoning.options.length);
   });
 
-  it("accepts generated scalar expressions and rejects cached full programs", () => {
+  it("accepts executable domain problems and keeps legacy full programs readable", () => {
     const cases = [
-      { input: "12", expectedOutput: "3" },
-      { input: "4", expectedOutput: "1" },
-      { input: "20", expectedOutput: "5" },
+      { label: "Three cups", values: [12], expectedOutput: 3 },
+      { label: "One cup", values: [4], expectedOutput: 1 },
+      { label: "Five cups", values: [20], expectedOutput: 5 },
     ];
-    const code = codeSandboxSchema.parse({
-      kind: "code_sandbox", title: "Find a quarter", instructions: "Calculate one quarter of input.",
-      language: "javascript", starterCode: "result = ___", testCases: cases,
+    const code = domainSandboxSchema.parse({
+      kind: "code_sandbox", title: "Find a quarter", instructions: "Calculate a quarter of the stated cups.",
+      language: "javascript", scenario: "A cook divides each batch of flour into four equal portions.",
+      variables: ["totalCups"], resultName: "portionCups", solutionExpression: "totalCups / 4",
+      buggyExpression: "totalCups * 4", hints: ["Start with the total cups.", "Divide the flour into four parts."], testCases: cases,
     });
     const current = { ...lesson, bridge: { ...lesson.bridge, widget: code } };
     expect(isUsableLesson(current, "code_sandbox")).toBe(true);
-    expect(gradeSandbox(makeSandbox(code), { mode: "fill", expression: "input / 4" }).passed).toBe(true);
-    const legacy = { ...code, starterCode: "def calculate(data):\n    pass",
-      testCases: [{ input: "data = [1, 2, 3, 4, 5]; compute the probability", expectedOutput: "0.5" }] };
+    expect(gradeSandbox(makeSandbox(code), { mode: "fill", expression: "totalCups / 4" }).passed).toBe(true);
+    const legacy = codeSandboxSchema.parse({
+      kind: "code_sandbox", title: "Find a quarter", instructions: "Compute the probability.",
+      language: "python", starterCode: "def calculate(data):\n    pass",
+      testCases: [{ input: "data = [1, 2, 3, 4, 5]; compute the probability", expectedOutput: "0.5" }],
+    });
     expect(isUsableLesson({ ...lesson, bridge: { ...lesson.bridge, widget: legacy } }, "code_sandbox")).toBe(false);
     expect(makeSandbox(legacy).instructions).toContain("the case label");
   });
+
+  it.each(["arts-color-mixture", "math-linear-graphs", "science-forces", "reading-text-evidence"])(
+    "validates the interactive payload and checkpoint bounds for %s",
+    slug => {
+      const widget = seededVisual({ ...target, slug }, lesson.bridge.concept, "Check a result with a second example.");
+      expect(interactiveVisualSchema.parse(widget)).toEqual(widget);
+      expect(isUsableLesson({ ...lesson, bridge: { ...lesson.bridge, widget } }, "visual_bridge")).toBe(true);
+      expect(interactiveVisualSchema.safeParse({ ...widget, visualType: "unknown" }).success).toBe(false);
+      const invalid = { ...widget, checkpoints: [{ ...widget.checkpoints[0], value: widget.slider.min - 1 }, ...widget.checkpoints.slice(1)] };
+      expect(isUsableLesson({ ...lesson, bridge: { ...lesson.bridge, widget: invalid } }, "visual_bridge")).toBe(false);
+    },
+  );
+
+  it.each(["math-probability", "engineering-debugging", "engineering-constraints", "science-forces", "science-ecosystems"])(
+    "runs the authored expression, defect, and trace for %s",
+    slug => {
+      const widget = domainSandboxSchema.parse(seededSandbox({ ...target, slug }));
+      const exercise = makeSandbox(widget);
+      expect(isUsableLesson({ ...lesson, bridge: { ...lesson.bridge, widget } }, "code_sandbox")).toBe(true);
+      expect(gradeSandbox(exercise, { mode: "fill", expression: widget.solutionExpression }).passed).toBe(true);
+      expect(gradeSandbox(exercise, { mode: "bug", line: 2, expression: widget.buggyExpression }).passed).toBe(false);
+      expect(gradeSandbox(exercise, { mode: "bug", line: 2, expression: widget.solutionExpression }).passed).toBe(true);
+      expect(gradeSandbox(exercise, { mode: "trace", predictions: widget.testCases.map(test => String(test.expectedOutput)) }).passed).toBe(true);
+      expect(sandboxSnippet(exercise).join(" ")).not.toMatch(/trigger|supported|try again/i);
+    },
+  );
 });
 
 describe("Outclass sandbox", () => {

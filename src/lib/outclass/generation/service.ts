@@ -2,13 +2,14 @@ import { createHash, randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, OutclassItem, OutclassSkillNode } from "../types";
 import { formatGradeEquivalent } from "../grades";
-import { seededLesson } from "./fallback";
+import { bridgeConcept, seededLesson } from "./fallback";
 import { getValidatedGeneration, type GenerationProvider } from "./provider";
 import {
-  generatedCodeLessonSchema, isUsableLesson, isUsableQuestion, lessonSchema, lessonSchemaForWidget,
-  normalizeGeneratedCodeLesson, publicQuestionSchema, questionBatchSchema, questionSchema,
+  isUsableLesson, isUsableQuestion, lessonSchema, lessonSchemaForWidget,
+  publicQuestionSchema, questionBatchSchema, questionSchema,
   type Lesson, type LessonRequest, type Question, type QuestionRequest,
 } from "./schemas";
+import { seededVisual } from "./simulations";
 
 type Db = SupabaseClient<Database>;
 type QuestionRow = OutclassItem & { payload: Question };
@@ -137,6 +138,7 @@ function describeSkill(node: OutclassSkillNode) {
   return {
     title: node.title,
     subject: node.subject_id,
+    skill: node.slug,
     tier: node.tier,
     gradeEquivalent: node.grade_equivalent,
     gradeLabel: formatGradeEquivalent(node.grade_equivalent),
@@ -171,7 +173,7 @@ export async function generateLesson(
   }
 
   const widget = request.preferred_widget;
-  const concept = edge.data?.bridge_concept || `Apply what you know about “${source.title}” to practice “${target.title}.”`;
+  const concept = bridgeConcept(source, target, edge.data?.bridge_concept);
   const key = `lesson:${source.id}:${target.id}:${widget}`;
   const existing = await cachedLesson(db, key, widget);
   if (existing) return existing;
@@ -189,16 +191,21 @@ export async function generateLesson(
         bridge: concept,
         widget,
         ...(widget === "code_sandbox" && {
-          sandbox: "Pick one numeric or true/false calculation within the target skill. Simplify the examples to fit the editor. The only input variable is named input. Give three or four different inputs whose results change with input. For example, when a filtered group always has ten total outcomes and input is its count of successes, ask for the fraction of successes. Then inputs 2, 5, and 8 give 0.2, 0.5, and 0.8. Use the example structure with a rule appropriate to the target. Keep each result to at most three decimal places. Use arithmetic, comparisons, boolean operators, or conditionals. No function calls, randomness, loops, or properties. For each transfer check ask learners to pick a rule or predict an outcome, with one short expected response.",
+          sandbox: "Choose a specific real-world micro-problem that applies the target skill. Use 1–4 descriptive camelCase variables and a descriptive resultName. Explain the setup and units in scenario. Each testCases entry has a scenario label, values in the same order as variables, and a numeric or boolean expectedOutput. Include at least three distinct cases with different outputs and a boundary case. Verify solutionExpression and buggyExpression against every case. The solution must reference every variable, and the buggy expression must model a plausible misconception that fails at least one test. For conditional probability, use counts of success and failure within the filtered group and compute success count divided by group size. Avoid generic trigger checks or hard-coded test answers. Expressions only: arithmetic, comparisons, boolean operators, or conditionals. No function calls, arrays, property access, assignments, loops, or randomness.",
+        }),
+        ...(widget === "visual_bridge" && {
+          visual: "Choose an interactive model that exactly represents the target skill. pigment_mixer takes two named hex pigments and a 0–100 percentage slider. coordinate_plot models y = slope × x + fixed, y = 0.22(x – vertex)² + fixed, or area = width × fixed. system_flow models frequency over one second with amplitude fixed, acceleration = force / fixed mass, or completed throughput = min(arrival rate, fixed capacity). Set a meaningful target and place it on the slider. Use evidence_board only for skills without one of those models. Give one short evidence label per checkpoint in ascending slider order. Every checkpoint and initial value must be reachable on the slider grid, and each observation must describe the depicted result. Never reuse the anchor prompt or explanation in the widget.",
         }),
       };
-      const lesson = widget === "code_sandbox"
-        ? await getValidatedGeneration(provider, generatedCodeLessonSchema, "outclass_code_lesson", input,
-          value => isUsableLesson(normalizeGeneratedCodeLesson(value), widget))
-          .then(value => value && normalizeGeneratedCodeLesson(value))
-        : await getValidatedGeneration(provider, lessonSchemaForWidget(widget), "outclass_lesson", input,
-          value => isUsableLesson(value, widget));
-      if (!lesson) return null;
+      const expectedVisual = widget === "visual_bridge" ? seededVisual(target, concept, concept).visualType : null;
+      const generatedLesson = await getValidatedGeneration(
+        provider, lessonSchemaForWidget(widget), widget === "code_sandbox" ? "outclass_code_lesson" : "outclass_lesson", input,
+        value => isUsableLesson(value, widget)
+          && (!expectedVisual || expectedVisual === "evidence_board"
+            || ("visualType" in value.bridge.widget && value.bridge.widget.visualType === expectedVisual)),
+      );
+      if (!generatedLesson) return null;
+      const lesson = { ...generatedLesson, bridge: { ...generatedLesson.bridge, concept } };
 
       const { data, error } = await db.from("outclass_item_bank").upsert({
         source_strength_node_id: source.id,

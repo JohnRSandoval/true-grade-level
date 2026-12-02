@@ -38,7 +38,7 @@ function quotedValue(text: string): string {
   });
 }
 
-function tokenize(source: string): Token[] {
+function tokenize(source: string, variables: ReadonlySet<string>): Token[] {
   if (!source.trim()) throw new Error("Enter an expression.");
   if (source.length > characterLimit) throw new Error("Use an expression of 240 characters or fewer.");
   const tokens: Token[] = [];
@@ -55,7 +55,7 @@ function tokenize(source: string): Token[] {
     } else if (token === "true" || token === "false") {
       tokens.push({ tag: "value", value: token === "true" });
     } else if (/^[A-Za-z_]/.test(token)) {
-      if (!permittedVariables.has(token)) throw new Error("Use input, trigger, or a listed case variable.");
+      if (!variables.has(token)) throw new Error("Use only the variables listed for this exercise.");
       tokens.push({ tag: "name", text: token });
     } else {
       tokens.push({ tag: "symbol", text: token });
@@ -65,8 +65,8 @@ function tokenize(source: string): Token[] {
   return tokens;
 }
 
-function parse(source: string): Expression {
-  const tokens = tokenize(source);
+function parse(source: string, variables: ReadonlySet<string> = permittedVariables): Expression {
+  const tokens = tokenize(source, variables);
   let cursor = 0;
 
   function symbol(): string | undefined {
@@ -194,12 +194,14 @@ function sampleValue(raw: string): SandboxValue {
 }
 
 type SandboxWidget = Extract<LessonWidget, { kind: "code_sandbox" }>;
-type TestCase = { input: SandboxValue; expected: SandboxValue };
+type DomainSandbox = Extract<SandboxWidget, { variables: string[] }>;
+type TestCase = { input: SandboxValue; expected: SandboxValue; inputs?: Record<string, SandboxValue> };
 
 export type SandboxExercise = {
   instructions: string;
   sourceCode: string;
   cases: TestCase[];
+  domain?: Pick<DomainSandbox, "scenario" | "variables" | "resultName" | "solutionExpression" | "buggyExpression" | "hints">;
 };
 
 export type SandboxEvidence =
@@ -210,7 +212,64 @@ export type SandboxEvidence =
 type ResultRow = TestCase & { actual: SandboxValue | null; passed: boolean };
 export type SandboxResult = { mode: Mode; passed: boolean; rows: ResultRow[]; note?: string };
 
+function caseInputs(variables: string[], values: SandboxValue[]) {
+  return Object.fromEntries(variables.map((variable, index) => [variable, values[index]]));
+}
+
+function equalResult(actual: SandboxValue | null, expected: SandboxValue) {
+  return typeof actual === "number" && typeof expected === "number"
+    ? Math.abs(actual - expected) <= 1e-8 * Math.max(1, Math.abs(expected))
+    : actual === expected;
+}
+
+function usesVariable(node: Expression, name: string): boolean {
+  switch (node.kind) {
+    case "literal": return false;
+    case "variable": return node.name === name;
+    case "unary": return usesVariable(node.operand, name);
+    case "binary": return usesVariable(node.left, name) || usesVariable(node.right, name);
+    case "condition":
+      return usesVariable(node.test, name) || usesVariable(node.yes, name) || usesVariable(node.no, name);
+  }
+}
+
+export function isRunnableSandbox(widget: DomainSandbox) {
+  const { variables, resultName, testCases } = widget;
+  if (new Set(variables).size !== variables.length || variables.includes(resultName)
+    || new Set(testCases.map(test => test.label)).size !== testCases.length
+    || new Set(testCases.map(test => JSON.stringify(test.values))).size !== testCases.length
+    || new Set(testCases.map(test => test.expectedOutput)).size < 2
+    || testCases.some(test => test.values.length !== variables.length)) return false;
+  try {
+    const names = new Set(variables);
+    const solution = parse(widget.solutionExpression, names);
+    const defect = parse(widget.buggyExpression, names);
+    if (!variables.every(name => usesVariable(solution, name))) return false;
+    const checks = testCases.map(test => {
+      const inputs = caseInputs(variables, test.values);
+      return {
+        passes: equalResult(execute(solution, inputs), test.expectedOutput),
+        detectsDefect: !equalResult(execute(defect, inputs), test.expectedOutput),
+      };
+    });
+    return checks.every(check => check.passes) && checks.some(check => check.detectsDefect);
+  } catch {
+    return false;
+  }
+}
+
 export function makeSandbox(widget: SandboxWidget): SandboxExercise {
+  if ("variables" in widget) {
+    const { instructions, scenario, variables, resultName, solutionExpression, buggyExpression, hints, testCases } = widget;
+    return {
+      instructions,
+      sourceCode: "",
+      domain: { scenario, variables, resultName, solutionExpression, buggyExpression, hints },
+      cases: testCases.map(test => ({
+        input: test.label, inputs: caseInputs(variables, test.values), expected: test.expectedOutput,
+      })),
+    };
+  }
   const distinct = new Map<SandboxValue, SandboxValue>();
   for (const sample of widget.testCases) {
     const input = sampleValue(sample.input);
@@ -232,6 +291,11 @@ export function makeSandbox(widget: SandboxWidget): SandboxExercise {
 }
 
 export function sandboxSnippet(exercise: SandboxExercise) {
+  if (exercise.domain) {
+    const { variables, resultName, buggyExpression } = exercise.domain;
+    return ["function solve(" + variables.join(", ") + ") {", "  const " + resultName + " = " + buggyExpression + ";",
+      "  return " + resultName + ";", "}"];
+  }
   const [first, ...rest] = exercise.cases;
   const literal = (value: SandboxValue) => JSON.stringify(value);
   const branches = rest.slice(0, -1).map(row => "input === " + literal(row.input) + " ? " + literal(row.expected) + " : ");
@@ -248,6 +312,14 @@ export function sandboxSnippet(exercise: SandboxExercise) {
 }
 
 export function sandboxTrace(exercise: SandboxExercise, test: TestCase) {
+  if (exercise.domain && test.inputs) {
+    const { resultName, solutionExpression } = exercise.domain;
+    return [
+      ...Object.entries(test.inputs).map(([name, value]) => name + " = " + JSON.stringify(value)),
+      resultName + " = " + solutionExpression,
+      resultName + " = " + JSON.stringify(test.expected),
+    ];
+  }
   return [
     "input = " + JSON.stringify(test.input),
     "trigger = " + JSON.stringify(exercise.cases[0].input),
@@ -258,6 +330,29 @@ export function sandboxTrace(exercise: SandboxExercise, test: TestCase) {
 
 export function gradeSandbox(exercise: SandboxExercise, evidence: SandboxEvidence): SandboxResult {
   const { mode } = evidence;
+  if (exercise.domain) {
+    if (mode === "trace") {
+      const rows = exercise.cases.map((test, index) => {
+        const predicted = evidence.predictions[index]?.trim();
+        const actual = predicted ? sampleValue(predicted) : null;
+        return { ...test, actual, passed: equalResult(actual, test.expected) };
+      });
+      return { mode, rows, passed: evidence.predictions.length === rows.length && rows.every(row => row.passed) };
+    }
+    if (mode === "bug" && evidence.line !== 2) {
+      return { mode, rows: [], passed: false, note: "Follow the expression that calculates " + exercise.domain.resultName + "." };
+    }
+    try {
+      const tree = parse(evidence.expression, new Set(exercise.domain.variables));
+      const rows = exercise.cases.map(test => {
+        const actual = execute(tree, test.inputs ?? {});
+        return { ...test, actual, passed: equalResult(actual, test.expected) };
+      });
+      return { mode, rows, passed: rows.every(row => row.passed) };
+    } catch (error) {
+      return { mode, rows: [], passed: false, note: error instanceof Error ? error.message : "Check the expression." };
+    }
+  }
   if (mode === "trace") {
     const rows = exercise.cases.map((test, index) => {
       const prediction = evidence.predictions[index]?.trim().toLowerCase();

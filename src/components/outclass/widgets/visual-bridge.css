@@ -1,0 +1,31 @@
+.oc-simulation-art text {
+  fill: #d3e2f3;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.oc-simulation-axis { fill: none; stroke: #6d849e; }
+.oc-simulation-target { fill: none; stroke: #f3ba63; stroke-width: 2; stroke-dasharray: 5 4; }
+
+.oc-simulation-readings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+  gap: .65rem 1rem;
+  margin: -.3rem auto 0;
+  width: min(100%, 28rem);
+  font-variant-numeric: tabular-nums;
+}
+
+.oc-simulation-readings dt { color: var(--oc-muted); font-size: .8rem; }
+.oc-simulation-readings dd { margin: 0; color: var(--oc-text); font-weight: 650; }
+
+.oc-simulation-sequence { display: grid; margin: 0; padding: 0; list-style: none; }
+.oc-simulation-sequence li {
+  padding: .45rem 0;
+  color: var(--oc-muted);
+  display: flex;
+  align-items: baseline;
+  gap: .55rem;
+}
+.oc-simulation-sequence li[aria-current] { color: var(--oc-text); font-weight: 700; }
+.oc-simulation-sequence li > span { min-width: 1ch; color: #93caff; }

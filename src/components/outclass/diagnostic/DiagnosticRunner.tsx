@@ -193,7 +193,7 @@ export function DiagnosticRunner({ duration, initial, endpoint, diagnosticPath, 
     <>
       <div className="oc-diagnostic-hud">
         <div className="oc-diagnostic-hud-top">
-          <strong>{answered} of {total} questions</strong>
+          <strong>{showQuestion ? `Question ${Math.min(answered + 1, total)} of ${total}` : `${answered} of ${total} questions completed`}</strong>
           <span aria-label="Active time remaining">{formatTimer(remaining)} left</span>
         </div>
         <div className="oc-diagnostic-segments" aria-label="Subject progress">

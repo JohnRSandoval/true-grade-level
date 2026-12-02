@@ -1,0 +1,19 @@
+.oc-sandbox-examples[data-domain="true"] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13.5rem), 1fr));
+}
+
+.oc-sandbox-examples[data-domain="true"] li {
+  display: grid;
+  gap: .25rem;
+  background: var(--oc-raised);
+  padding: .6rem .7rem;
+}
+
+.oc-sandbox-case-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem .65rem;
+  color: var(--oc-muted);
+  font-size: .82rem;
+}

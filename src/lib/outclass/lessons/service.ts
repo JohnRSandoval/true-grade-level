@@ -2,8 +2,10 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createGenerationProvider } from "../generation/provider";
+import { bridgeConcept } from "../generation/fallback";
 import { generateLesson } from "../generation/service";
 import { lessonSchema, type Lesson } from "../generation/schemas";
+import { seededSandbox, seededVisual } from "../generation/simulations";
 import { verifyStudioPass } from "../studio/service";
 import type { Database } from "../types";
 import { passesAnalogy, transferChoices, visualPairs } from "./checks";
@@ -108,13 +110,38 @@ function currentStep(lesson: Lesson, run: LessonRunRow, state: RunState): Lesson
   };
 }
 
-export async function showLessonRun(db: Db, userId: string, run: LessonRunRow) {
+async function lessonForStage(db: Db, run: LessonRunRow) {
   const lesson = lessonSchema.parse(run.payload_json);
+  const { widget, concept } = lesson.bridge;
+  const needsSimulation = (widget.kind === "visual_bridge" && !("visualType" in widget))
+    || (widget.kind === "code_sandbox" && !("variables" in widget));
+  if (run.stage !== 2 || !needsSimulation) return lesson;
+
+  const { data: nodes, error } = await db.from("outclass_skill_nodes").select("*")
+    .in("id", [run.source_node_id, run.target_node_id]);
+  if (error) throw error;
+  const source = nodes.find(node => node.id === run.source_node_id);
+  const target = nodes.find(node => node.id === run.target_node_id);
+  if (!source || !target) return lesson;
+  const linkedConcept = bridgeConcept(source, target, concept);
+  return {
+    ...lesson,
+    bridge: {
+      concept: linkedConcept,
+      widget: widget.kind === "visual_bridge" ? seededVisual(target, linkedConcept, lesson.transfer[0].expectedResponse)
+        : seededSandbox(target),
+    },
+  };
+}
+
+export async function showLessonRun(db: Db, userId: string, run: LessonRunRow) {
+  const lesson = await lessonForStage(db, run);
   const state = runStateSchema.parse(run.state_json);
   const { data: profile, error } = await db.from("outclass_profiles").select("xp").eq("user_id", userId).maybeSingle();
   if (error) throw error;
   return {
-    runId: run.id, stage: run.stage, version: run.version, xp: profile?.xp ?? 0, feedback: state.feedback,
+    runId: run.id, stage: run.stage, version: run.version, xp: profile?.xp ?? 0,
+    feedback: run.stage === 2 ? undefined : state.feedback,
     step: currentStep(lesson, run, state),
   };
 }
@@ -160,7 +187,7 @@ export async function submitLessonRun(
   if (!run) throw new LessonRunError(404, "This lesson run is unavailable.");
   if (run.version !== version || run.stage === 5) return { run, stale: true };
 
-  const lesson = lessonSchema.parse(run.payload_json);
+  const lesson = await lessonForStage(db, run);
   const state = runStateSchema.parse(run.state_json);
   const feedback = await assess(db, userId, run, lesson, submission);
   if (!feedback) throw new LessonRunError(400, "This submission does not match the current exercise.");

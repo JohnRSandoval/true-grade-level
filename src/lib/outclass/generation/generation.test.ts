@@ -99,20 +99,7 @@ describe("strength-to-gap generation", () => {
   it.each(widgetTypes)("validates, persists, and reuses a %s lesson", async widget => {
     const { db, rows } = testBank();
     const lesson = seededLesson(source, target, anchor, practice, concept, widget);
-    const generatedPayload = lesson.bridge.widget.kind === "code_sandbox" ? {
-      ...lesson,
-      bridge: { ...lesson.bridge, widget: {
-        ...lesson.bridge.widget,
-        starterCode: "result = ___",
-        instructions: "Double input to scale the number of outcomes.",
-        testCases: [
-          { input: 1, expectedOutput: 2 },
-          { input: 2, expectedOutput: 4 },
-          { input: 3, expectedOutput: 6 },
-        ],
-      } },
-    } : lesson;
-    const provider = vi.fn().mockResolvedValueOnce("{ malformed").mockResolvedValueOnce(JSON.stringify(generatedPayload));
+    const provider = vi.fn().mockResolvedValueOnce("{ malformed").mockResolvedValueOnce(JSON.stringify(lesson));
     const request = {
       source_strength_node_id: source.id, target_gap_node_id: target.id,
       user_grade: 8, preferred_widget: widget,

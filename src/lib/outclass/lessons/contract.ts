@@ -6,7 +6,7 @@ import type { VisualPair } from "./checks";
 const sandboxEvidenceSchema = z.discriminatedUnion("mode", [
   z.strictObject({ mode: z.literal("fill"), expression: z.string().max(240) }),
   z.strictObject({ mode: z.literal("bug"), line: z.number().int().min(1).max(12), expression: z.string().max(240) }),
-  z.strictObject({ mode: z.literal("trace"), predictions: z.array(z.string().max(10)).min(1).max(5) }),
+  z.strictObject({ mode: z.literal("trace"), predictions: z.array(z.string().max(20)).min(1).max(5) }),
 ]);
 
 export const lessonSubmissionSchema = z.discriminatedUnion("kind", [

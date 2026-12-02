@@ -1,5 +1,13 @@
 import type { OutclassSkillNode } from "../types";
 import { lessonSchema, type Lesson, type LessonWidget, type Question } from "./schemas";
+import { seededSandbox, seededVisual } from "./simulations";
+
+export function bridgeConcept(source: OutclassSkillNode, target: OutclassSkillNode, stored?: string) {
+  if (source.slug === "math-ratios" && target.slug === "arts-color-mixture") {
+    return "Use ratios to predict how changing the proportion of each pigment changes the mixed color.";
+  }
+  return stored ?? `Apply “${source.title}” to the new skill, “${target.title}.”`;
+}
 
 export function seededLesson(
   source: OutclassSkillNode,
@@ -15,31 +23,11 @@ export function seededLesson(
 
   switch (kind) {
     case "visual_bridge":
-      widget = {
-        kind, title,
-        instructions: "Move the slider from the familiar example to the new skill. Explain the connection at each stop.",
-        slider: { label: "Bridge step", min: 1, max: 3, step: 1, initial: 1 },
-        checkpoints: [
-          { value: 1, observation: anchor.explanation },
-          { value: 2, observation: concept },
-          { value: 3, observation: practice.explanation },
-        ],
-      };
+      widget = seededVisual(target, concept, practice.explanation);
       break;
-    case "code_sandbox": {
-      const unsupported = (practice.correctIndex + 1) % practice.options.length;
-      widget = {
-        kind, title,
-        instructions: "Use the practice question below to choose the supported answer. Complete the function so it recognizes that answer's number.",
-        language: "javascript",
-        starterCode: "function classifyChoice(choice) {\n  // Return 'supported' or 'try again'. Choices are numbered 1 through 4.\n  return 'try again';\n}",
-        testCases: [
-          { input: String(practice.correctIndex + 1), expectedOutput: "supported" },
-          { input: String(unsupported + 1), expectedOutput: "try again" },
-        ],
-      };
+    case "code_sandbox":
+      widget = seededSandbox(target);
       break;
-    }
     case "studio_critique":
       widget = {
         kind, title,

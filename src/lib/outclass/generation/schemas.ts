@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { MAX_OUTCLASS_GRADE, MIN_OUTCLASS_GRADE } from "../grades";
+import { isRunnableSandbox } from "../lessons/sandbox";
 
 export const subjectIds = ["reading", "writing", "math", "science", "engineering", "arts"] as const;
 export const widgetTypes = ["visual_bridge", "code_sandbox", "studio_critique"] as const;
@@ -39,20 +40,61 @@ export const questionBatchSchema = z.strictObject({ items: z.array(questionSchem
 
 const widgetHeader = { title: short, instructions: copy };
 
-export const visualBridgeSchema = z.strictObject({
+const visualFields = {
   ...widgetHeader,
   kind: z.literal("visual_bridge"),
   slider: z.strictObject({ label: short, min: z.number(), max: z.number(), step: z.number().positive(), initial: z.number() }),
   checkpoints: z.array(z.strictObject({ value: z.number(), observation: copy })).min(2).max(5),
+};
+const pigment = z.strictObject({
+  label: z.string().trim().min(1).max(22),
+  hex: z.string().regex(/^#[\da-f]{6}$/i),
 });
+export const interactiveVisualSchema = z.discriminatedUnion("visualType", [
+  z.strictObject({ ...visualFields, visualType: z.literal("pigment_mixer"), pigments: z.array(pigment).length(2) }),
+  z.strictObject({
+    ...visualFields, visualType: z.literal("coordinate_plot"),
+    model: z.enum(["slope", "vertex", "area"]), fixed: z.number().min(-4).max(4), target: z.number().min(-6).max(6),
+  }),
+  z.strictObject({
+    ...visualFields, visualType: z.literal("system_flow"),
+    model: z.enum(["wave", "force", "throughput"]), fixed: z.number().positive().max(12), target: z.number().positive().max(100),
+  }),
+  z.strictObject({
+    ...visualFields, visualType: z.literal("evidence_board"),
+    labels: z.array(z.string().trim().min(1).max(34)).min(2).max(5),
+  }),
+]);
+export const visualBridgeSchema = z.union([interactiveVisualSchema, z.strictObject(visualFields)]);
 
-export const codeSandboxSchema = z.strictObject({
+const legacySandboxSchema = z.strictObject({
   ...widgetHeader,
   kind: z.literal("code_sandbox"),
   language: z.enum(["javascript", "python", "pseudocode"]),
   starterCode: copy,
   testCases: z.array(z.strictObject({ input: short, expectedOutput: short })).min(1).max(4),
 });
+const sandboxValue = z.union([z.number().min(-1_000_000).max(1_000_000), z.boolean()]);
+const sandboxName = z.string().min(3).max(24).regex(/^[a-z][A-Za-z0-9]*$/)
+  .refine(name => !/^(?:input|trigger|matches|supported|result|true|false|return|const|class|let|var|case\d*|result\d+)$/i.test(name));
+const expression = z.string().trim().min(1).max(240);
+export const domainSandboxSchema = z.strictObject({
+  ...widgetHeader,
+  kind: z.literal("code_sandbox"),
+  language: z.literal("javascript"),
+  scenario: copy,
+  variables: z.array(sandboxName).min(1).max(4),
+  resultName: sandboxName,
+  solutionExpression: expression,
+  buggyExpression: expression,
+  hints: z.array(copy).length(2),
+  testCases: z.array(z.strictObject({
+    label: z.string().trim().min(1).max(54),
+    values: z.array(sandboxValue).min(1).max(4),
+    expectedOutput: sandboxValue,
+  })).min(3).max(5),
+});
+export const codeSandboxSchema = z.union([domainSandboxSchema, legacySandboxSchema]);
 
 export const studioCritiqueSchema = z.strictObject({
   ...widgetHeader,
@@ -62,7 +104,7 @@ export const studioCritiqueSchema = z.strictObject({
   rubric: z.array(z.strictObject({ criterion: short, guidance: copy })).min(2).max(4),
 });
 
-const bridgeWidget = z.discriminatedUnion("kind", [visualBridgeSchema, codeSandboxSchema, studioCritiqueSchema]);
+const bridgeWidget = z.union([visualBridgeSchema, codeSandboxSchema, studioCritiqueSchema]);
 
 export const transferChallengeSchema = z.strictObject({
   prompt: copy,
@@ -78,32 +120,10 @@ function lessonSchemaWith<Widget extends z.ZodType>(widget: Widget) {
   });
 }
 
-const sandboxTestValue = z.union([z.number(), z.boolean()]);
-export const generatedCodeLessonSchema = lessonSchemaWith(z.strictObject({
-  ...widgetHeader,
-  kind: z.literal("code_sandbox"),
-  language: z.literal("javascript"),
-  starterCode: z.literal("result = ___"),
-  testCases: z.array(z.strictObject({ input: sandboxTestValue, expectedOutput: sandboxTestValue })).min(3).max(4),
-}));
-
-export function normalizeGeneratedCodeLesson(value: z.infer<typeof generatedCodeLessonSchema>): Lesson {
-  const { widget } = value.bridge;
-  return {
-    ...value,
-    bridge: { ...value.bridge, widget: {
-      ...widget,
-      testCases: widget.testCases.map(test => ({
-        input: String(test.input), expectedOutput: String(test.expectedOutput),
-      })),
-    } },
-  };
-}
-
 export const lessonSchema = lessonSchemaWith(bridgeWidget);
 const lessonsByWidget = {
-  visual_bridge: lessonSchemaWith(visualBridgeSchema),
-  code_sandbox: lessonSchemaWith(codeSandboxSchema),
+  visual_bridge: lessonSchemaWith(interactiveVisualSchema),
+  code_sandbox: lessonSchemaWith(domainSandboxSchema),
   studio_critique: lessonSchemaWith(studioCritiqueSchema),
 };
 
@@ -121,28 +141,36 @@ export function isUsableQuestion(item: Question): boolean {
   return new Set(item.options.map(option => option.toLowerCase())).size === 4;
 }
 
-function sandboxScalar(value: string) {
-  const normalized = value.toLowerCase();
-  return normalized === "true" || normalized === "false" ? normalized : Number(value);
-}
-
 export function isUsableLesson(lesson: Lesson, kind: LessonWidget["kind"]): boolean {
   if (!isUsableQuestion(lesson.anchor) || lesson.bridge.widget.kind !== kind) return false;
   const [first, second] = lesson.transfer;
   if (first.prompt.toLowerCase() === second.prompt.toLowerCase()) return false;
-  if (lesson.bridge.widget.kind === "code_sandbox") {
-    const { starterCode, testCases } = lesson.bridge.widget;
-    const scalar = /^(?:true|false|-?\d{1,6}(?:\.\d{1,3})?)$/i;
-    return starterCode.split("\n")[0].trim() === "result = ___"
-      && testCases.length >= 3
-      && testCases.every(test => scalar.test(test.input) && scalar.test(test.expectedOutput))
-      && new Set(testCases.map(test => sandboxScalar(test.input))).size === testCases.length
-      && new Set(testCases.map(test => sandboxScalar(test.expectedOutput))).size >= 2;
+  const { widget } = lesson.bridge;
+  if (widget.kind === "code_sandbox") return "variables" in widget && isRunnableSandbox(widget);
+  if (widget.kind !== "visual_bridge") return true;
+  if (!("visualType" in widget)) return false;
+  const { slider, checkpoints } = widget;
+  const visualCopy = [widget.instructions, ...checkpoints.map(point => point.observation)].join("\n").toLowerCase();
+  if ([lesson.anchor.prompt, lesson.anchor.explanation]
+    .some(text => text.length >= 24 && visualCopy.includes(text.toLowerCase()))) return false;
+  const onSlider = (value: number) => {
+    const steps = (value - slider.min) / slider.step;
+    return value >= slider.min && value <= slider.max && Math.abs(steps - Math.round(steps)) < 1e-8;
+  };
+  if (slider.min >= slider.max || !onSlider(slider.max) || !onSlider(slider.initial)
+    || !checkpoints.every(({ value }) => onSlider(value))
+    || new Set(checkpoints.map(({ value }) => value)).size !== checkpoints.length) return false;
+
+  switch (widget.visualType) {
+    case "pigment_mixer":
+      return slider.min >= 0 && slider.max <= 100
+        && widget.pigments[0].hex.toLowerCase() !== widget.pigments[1].hex.toLowerCase();
+    case "coordinate_plot":
+      return slider.min >= (widget.model === "area" ? 0 : -6) && slider.max <= 6 && onSlider(widget.target)
+        && (widget.model !== "area" || widget.fixed > 0);
+    case "system_flow":
+      return slider.min >= 0 && slider.max <= (widget.model === "wave" ? 8 : 100) && onSlider(widget.target);
+    case "evidence_board":
+      return widget.labels.length === checkpoints.length;
   }
-  if (lesson.bridge.widget.kind !== "visual_bridge") return true;
-  const { slider, checkpoints } = lesson.bridge.widget;
-  return slider.min < slider.max && slider.step <= slider.max - slider.min
-    && slider.initial >= slider.min && slider.initial <= slider.max
-    && checkpoints.every(({ value }) => value >= slider.min && value <= slider.max)
-    && new Set(checkpoints.map(({ value }) => value)).size === checkpoints.length;
 }

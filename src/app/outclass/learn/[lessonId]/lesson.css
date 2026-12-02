@@ -42,6 +42,9 @@
 .oc-lesson-slider, .oc-sandbox-input { display: grid; gap: .25rem; min-width: 0; }
 .oc-lesson-slider > span { display: flex; justify-content: space-between; gap: .3rem; }
 .oc-lesson-slider input { width: 100%; min-height: 2.6rem; }
+.oc-shell .oc-lesson-slider input[type="range"]:focus { outline: none; }
+.oc-lesson-slider input[type="range"]:focus-visible::-webkit-slider-thumb { outline: 2px solid #93d2ff; outline-offset: 3px; }
+.oc-lesson-slider input[type="range"]:focus-visible::-moz-range-thumb { outline: 2px solid #93d2ff; outline-offset: 3px; }
 .oc-lesson-checkpoints, .oc-sandbox-toolbar, .oc-lesson-actions { display: flex; flex-wrap: wrap; gap: .48rem; }
 .oc-lesson-checkpoints button, .oc-lesson-mapper button, .oc-sandbox-toolbar button, .oc-sandbox-line {
   padding: .48rem .66rem; border-radius: 8px; min-height: 2.75rem;

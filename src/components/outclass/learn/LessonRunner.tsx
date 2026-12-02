@@ -139,11 +139,13 @@ export function LessonRunner({ title, source, dashboard, endpoint, studioEndpoin
           </div>}
           {(step?.kind === "anchor" || step?.kind === "transfer") &&
             <ChoiceCheck choice={step.choice} busy={busy} onChoose={index => void submit({ kind: "choice", index })} />}
+          {(step?.kind === "visual_bridge" || step?.kind === "code_sandbox") &&
+            <p className="oc-lesson-source mb-4">{step.concept}</p>}
           {step?.kind === "visual_bridge" &&
             <VisualBridge step={step} busy={busy} showTitle={step.widget.title !== title}
               onPass={(mapping, visited) => void submit({ kind: "visual", mapping, visited })} />}
           {step?.kind === "code_sandbox" &&
-            <CodeSandbox exercise={step.exercise} title={step.title === title ? undefined : step.title} concept={step.concept} busy={busy}
+            <CodeSandbox exercise={step.exercise} title={step.title === title ? undefined : step.title} busy={busy}
               onPass={evidence => void submit({ kind: "sandbox", evidence })} />}
           {step?.kind === "studio_critique" && view &&
             <StudioCritique lessonId={view.runId} stage={step.stage} prompt={step.prompt} sample={step.sample}

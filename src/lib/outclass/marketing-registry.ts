@@ -10,6 +10,8 @@ export const marketingPages: readonly MarketingPage[] = [
   })),
   { path: "/tools/math-for-coding", title: "What Math Do You Need for Coding & AI?", section: "Free math checker" },
   { path: "/tools/esa-guide", title: "Homeschool ESA Funding Guide by State", section: "Free state guide" },
+  { path: "/privacy", title: "Privacy Policy", section: "Outclass policies" },
+  { path: "/terms", title: "Terms of Service", section: "Outclass policies" },
   { path: "/blog", title: "Notes on learning at your own pace.", section: "Outclass blog" },
   ...blogPosts.map(post => ({
     path: "/blog/" + post.slug, title: post.title, section: "Outclass blog", lastModified: post.publishedAt,

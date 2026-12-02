@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
-import { outclassPath } from "./routing";
-
-const productionSite = "https://true-grade-level.vercel.app";
+import { configuredOutclassUrl, isOutclassHost, outclassPath, trueGradeProductionOrigin } from "./routing";
 
 function publicUrl(value: string | undefined, fallback: string) {
   try {
@@ -17,10 +15,11 @@ export function marketingPath(path: string) {
   return outclassPath(path, false);
 }
 
-export function outclassCanonicalUrl(path: string) {
-  const base = publicUrl(process.env.NEXT_PUBLIC_OUTCLASS_URL, productionSite + "/outclass");
-  const prefix = base.pathname.replace(/\/$/, "");
-  return new URL(path === "/" ? prefix || "/" : prefix + path, base.origin).href;
+export function outclassCanonicalUrl(path: string, fallbackOrigin?: string) {
+  const configured = configuredOutclassUrl(path);
+  if (configured) return configured.href;
+  const origin = publicUrl(fallbackOrigin, trueGradeProductionOrigin);
+  return new URL(outclassPath(path, isOutclassHost(origin.host)), origin).href;
 }
 
 export function outclassImageUrl(path: string) {
@@ -41,7 +40,7 @@ export function outclassMetadata({ title, description, path, type = "website" }:
 }
 
 export function trueGradeCheckHref(ref: string) {
-  const site = publicUrl(process.env.NEXT_PUBLIC_SITE_URL, productionSite);
+  const site = publicUrl(process.env.NEXT_PUBLIC_SITE_URL, trueGradeProductionOrigin);
   const check = new URL("/diagnostic", site);
   check.search = new URLSearchParams({ from: "outclass", ref }).toString();
   return check.href;

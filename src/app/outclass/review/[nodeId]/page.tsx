@@ -14,8 +14,8 @@ export default async function RetentionReview({ params }: { params: Promise<{ no
   const nodeId = z.uuid().safeParse((await params).nodeId).data;
   if (!nodeId) notFound();
 
-  const { supabase, claims, brandedHost } = await requireOutclassAccount(`/review/${nodeId}`);
-  const review = await dueReview(supabase, claims.sub, nodeId);
+  const { database, learnerId, brandedHost } = await requireOutclassAccount(`/review/${nodeId}`);
+  const review = await dueReview(database, learnerId, nodeId);
   const item = review ? await reviewQuestion(nodeId) : null;
   const dashboard = outclassPath("/dashboard", brandedHost);
 

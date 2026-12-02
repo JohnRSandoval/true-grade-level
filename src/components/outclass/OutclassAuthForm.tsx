@@ -3,6 +3,7 @@ import { getOutclassHost } from "@/lib/outclass/auth";
 import { isOutclassAuthConfigured } from "@/lib/outclass/auth-client";
 import { outclassEnrollment } from "@/lib/outclass/enrollment";
 import { outclassPath, safeOutclassDestination } from "@/lib/outclass/routing";
+import { SignupLegalNotice } from "./marketing/SignupLegalNotice";
 import { OutclassCard } from "./ui/OutclassCard";
 import { TactileButton } from "./ui/TactileButton";
 
@@ -71,6 +72,7 @@ export async function OutclassAuthForm({
             <input type="checkbox" name="age" value="13_plus" required />
             <span>I’m 13 or older.</span>
           </label>
+          <SignupLegalNotice />
           <TactileButton disabled={!configured} type="submit" variant="secondary">Continue with Google</TactileButton>
         </form>}
         <p className="oc-account-switch">

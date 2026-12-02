@@ -3,8 +3,9 @@ import type { NextRequest } from "next/server";
 import { createOutclassAdminClient } from "@/lib/outclass/admin";
 import { getOutclassAuthClient, getOutclassAuthOrigin, getOutclassHost, outclassAuthRedirect } from "@/lib/outclass/auth";
 import { outclassEnrollment } from "@/lib/outclass/enrollment";
+import { resolveOutclassFamily } from "@/lib/outclass/family";
 import { guardianEmailSchema, guardianTokenHash, saveGuardianRequest } from "@/lib/outclass/guardian";
-import { outclassPath } from "@/lib/outclass/routing";
+import { outclassAuthFlowUrl, outclassPath } from "@/lib/outclass/routing";
 
 export async function POST(request: NextRequest) {
   const origin = await getOutclassAuthOrigin();
@@ -24,6 +25,12 @@ export async function POST(request: NextRequest) {
   if (!db || !auth) return notice("guardian_unavailable");
   const claims = await auth.auth.getClaims();
   const learner = claims.error ? undefined : claims.data?.claims;
+  if (learner) {
+    const family = await resolveOutclassFamily(learner);
+    if (!family) return notice("family_unavailable");
+    if (family.mode === "guardian") return outclassAuthRedirect(outclassPath("/guardian", brandedHost));
+    if (family.mode === "child") return outclassAuthRedirect(outclassPath("/dashboard", brandedHost));
+  }
   if (typeof learner?.email === "string" && learner.email.toLowerCase() === email) return notice("guardian_different_email");
 
   const requestId = randomUUID();
@@ -37,7 +44,7 @@ export async function POST(request: NextRequest) {
   if (stored.error) return notice("guardian_failed");
   if (!stored.data) return notice("guardian_rate_limited");
 
-  const approval = new URL(outclassPath("/onboarding/guardian/verify", brandedHost), origin);
+  const approval = outclassAuthFlowUrl("/onboarding/guardian/verify", origin, brandedHost);
   approval.searchParams.set("consent", consent);
   const sent = await auth.auth.signInWithOtp({
     email,

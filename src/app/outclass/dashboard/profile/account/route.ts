@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { getOutclassAuthClient, getOutclassAuthOrigin, getOutclassHost, outclassSignedInDestination } from "@/lib/outclass/auth";
+import { getOutclassAuthOrigin, getOutclassHost, getOutclassSession } from "@/lib/outclass/auth";
 import { createOutclassAuthClient } from "@/lib/outclass/auth-client";
 import { hasOutclassPassword, maxDisplayNameLength, maxPasswordLength, newPasswordError } from "@/lib/outclass/profile";
 
@@ -13,13 +13,16 @@ export async function POST(request: NextRequest) {
     return reply({ error: "Invalid request origin." }, 403);
   }
   const brandedHost = await getOutclassHost();
-  const supabase = await getOutclassAuthClient(brandedHost);
-  const verified = await supabase?.auth.getUser();
-  const user = verified?.data.user;
-  if (!supabase || verified?.error || !user) return reply({ error: "Sign in to update your account." }, 401);
-  if (await outclassSignedInDestination(supabase, "/dashboard", user.id) !== "/dashboard") {
-    return reply({ error: "Finish Outclass setup to update your profile." }, 403);
+  const session = await getOutclassSession(brandedHost);
+  if (session.status === "unavailable") return reply({ error: "Outclass authentication is unavailable." }, 503);
+  if (session.status === "signed-out") return reply({ error: "Sign in to update your account." }, 401);
+  if (session.isChild || !session.learnerId) {
+    return reply({ error: "Account settings are unavailable in this mode." }, 403);
   }
+  const { supabase } = session;
+  const verified = await supabase.auth.getUser();
+  const user = verified?.data.user;
+  if (verified.error || user?.id !== session.accountId) return reply({ error: "Sign in to update your account." }, 401);
 
   const form = await request.formData().catch(() => null);
   const action = form?.get("action");

@@ -1,8 +1,7 @@
 import type { NextRequest } from "next/server";
 import { createOutclassAdminClient } from "@/lib/outclass/admin";
-import { getOutclassAuthClient, getOutclassAuthOrigin, getOutclassHost } from "@/lib/outclass/auth";
+import { getOutclassAuthOrigin, getOutclassHost, getOutclassSession } from "@/lib/outclass/auth";
 import { GenerationError } from "@/lib/outclass/generation/service";
-import { learnerHasOutclassAccess } from "@/lib/outclass/guardian";
 import { lessonActionSchema } from "@/lib/outclass/lessons/contract";
 import { readLessonRouteId } from "@/lib/outclass/lessons/route-id";
 import { LessonRunError, openLessonRun, showLessonRun, submitLessonRun } from "@/lib/outclass/lessons/service";
@@ -18,11 +17,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!origin || new URL(origin).protocol !== request.nextUrl.protocol) {
     return reply({ error: "Invalid request origin." }, 403);
   }
-  const auth = await getOutclassAuthClient(await getOutclassHost());
-  if (!auth) return reply({ error: "Outclass authentication is unavailable." }, 503);
-  const verified = await auth.auth.getClaims();
-  const learner = verified.data?.claims.sub;
-  if (verified.error || !learner) return reply({ error: "Sign in to continue the lesson." }, 401);
+  const session = await getOutclassSession(await getOutclassHost());
+  if (session.status === "unavailable") return reply({ error: "Outclass authentication is unavailable." }, 503);
+  if (session.status === "signed-out") return reply({ error: "Sign in to continue the lesson." }, 401);
 
   const target = readLessonRouteId((await params).lessonId);
   if (!target) return reply({ error: "This lesson is unavailable." }, 404);
@@ -37,7 +34,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   const db = createOutclassAdminClient();
   if (!db) return reply({ error: "Lesson storage is unavailable." }, 503);
-  if (!(await learnerHasOutclassAccess(learner))) return reply({ error: "Finish Outclass setup before starting a lesson." }, 403);
+  const learner = session.learnerId;
+  if (!learner) return reply({ error: "Open a learner profile before starting a lesson." }, 403);
 
   try {
     if (input.data.action === "start") {

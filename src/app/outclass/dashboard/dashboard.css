@@ -62,6 +62,26 @@
   font-size: .875rem;
 }
 .oc-app-notice { margin-bottom: 15px; }
+.oc-child-mode {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 8px 12px;
+  margin-bottom: 16px;
+  border: 1px solid var(--oc-line);
+  border-radius: 9px;
+}
+.oc-child-mode strong { overflow-wrap: anywhere; }
+.oc-child-mode a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 7px;
+  color: #b9d8ff;
+  font-size: .875rem;
+}
 
 .oc-app-panel { display: grid; gap: 20px; min-width: 0; }
 .oc-app-panel h1 {

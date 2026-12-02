@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { createOutclassAdminClient } from "@/lib/outclass/admin";
-import { getOutclassAuthClient, getOutclassAuthOrigin, getOutclassHost, outclassSignedInDestination } from "@/lib/outclass/auth";
+import { getOutclassAuthOrigin, getOutclassHost, getOutclassSession } from "@/lib/outclass/auth";
 
 const badgeSelection = z.object({ id: z.string().regex(/^[a-z0-9-]{1,60}$/), pinned: z.boolean() });
 
@@ -12,12 +12,11 @@ function reply(data: object, status = 200) {
 export async function POST(request: NextRequest) {
   const origin = await getOutclassAuthOrigin();
   if (!origin || new URL(origin).protocol !== request.nextUrl.protocol) return reply({ error: "Invalid request origin." }, 403);
-  const supabase = await getOutclassAuthClient(await getOutclassHost());
-  const auth = await supabase?.auth.getClaims();
-  const learner = auth?.data?.claims.sub;
-  if (!supabase || auth?.error || !learner || await outclassSignedInDestination(supabase, "/dashboard", learner) !== "/dashboard") {
-    return reply({ error: "Sign in to update your showcase." }, 401);
-  }
+  const session = await getOutclassSession(await getOutclassHost());
+  if (session.status === "unavailable") return reply({ error: "Outclass authentication is unavailable." }, 503);
+  if (session.status === "signed-out") return reply({ error: "Sign in to update your showcase." }, 401);
+  const learner = session.learnerId;
+  if (!learner) return reply({ error: "Open a learner profile to update its showcase." }, 403);
   const selected = badgeSelection.safeParse(await request.json().catch(() => null));
   if (!selected.success) return reply({ error: "Choose a badge to pin or unpin." }, 400);
   const admin = createOutclassAdminClient();

@@ -4,6 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { LessonAction, LessonSubmission, LessonView, RunFeedback } from "@/lib/outclass/lessons/contract";
 import { WorkpadDrawer } from "../tools/WorkpadDrawer";
+import { FlagItemButton } from "../ui/FlagItemButton";
 import { ProgressBar } from "../ui/ProgressBar";
 import { TactileButton, TactileLink } from "../ui/TactileButton";
 import { CodeSandbox } from "../widgets/CodeSandbox";
@@ -54,11 +55,12 @@ type Props = {
   dashboard: string;
   endpoint: string;
   studioEndpoint: string;
+  flagEndpoint: string;
   initial: LessonView | null;
   startingXp: number;
 };
 
-export function LessonRunner({ title, source, dashboard, endpoint, studioEndpoint, initial, startingXp }: Props) {
+export function LessonRunner({ title, source, dashboard, endpoint, studioEndpoint, flagEndpoint, initial, startingXp }: Props) {
   const [view, setView] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<RunFeedback | undefined>(initial?.feedback);
@@ -171,6 +173,10 @@ export function LessonRunner({ title, source, dashboard, endpoint, studioEndpoin
                 </TactileButton>
               )}
             </div>
+          </div>}
+          {view?.itemId && <div className="oc-lesson-flag">
+            <FlagItemButton endpoint={flagEndpoint}
+              target={{ context: "lesson", itemId: view.itemId, activityId: view.runId, stage }} />
           </div>}
         </motion.section>
       </AnimatePresence>

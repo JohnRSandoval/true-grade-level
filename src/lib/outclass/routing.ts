@@ -1,24 +1,30 @@
 const prefix = "/outclass";
+const trueGradeProductionHost = "true-grade-level.vercel.app";
+export const trueGradeProductionOrigin = "https://" + trueGradeProductionHost;
 export const outclassRequestHostHeader = "x-outclass-request-host";
 
 function hostname(host: string | null | undefined): string {
   return (host ?? "").trim().toLowerCase().replace(/:\d+$/, "").replace(/\.$/, "");
 }
 
-function configuredOutclassHost() {
+function configuredOutclassBase() {
   try {
     const url = new URL(process.env.NEXT_PUBLIC_OUTCLASS_URL ?? "");
-    return url.pathname === "/" && ["https:", "http:"].includes(url.protocol) ? hostname(url.host) : "";
+    if (!["https:", "http:"].includes(url.protocol) || url.username || url.password || url.search || url.hash
+      || !["/", prefix, prefix + "/"].includes(url.pathname)
+      || (hostname(url.host) === trueGradeProductionHost && url.pathname === "/")) return null;
+    return url;
   } catch {
-    return "";
+    return null;
   }
 }
 
 export function isOutclassHost(host: string | null | undefined): boolean {
   const name = hostname(host);
-  if (!name || name === "true-grade-level.vercel.app") return false;
+  if (!name || name === trueGradeProductionHost) return false;
+  const configured = configuredOutclassBase();
+  if (configured && hostname(configured.host) === name) return configured.pathname === "/";
   return name === hostname(process.env.NEXT_PUBLIC_OUTCLASS_HOST)
-    || name === configuredOutclassHost()
     || /^outclass\.[a-z0-9-]+(?:\.[a-z0-9-]+)*$/.test(name);
 }
 
@@ -47,8 +53,19 @@ export function outclassPath(path: string, brandedHost: boolean): string {
   return brandedHost ? path : path === "/" ? prefix : prefix + path;
 }
 
+export function configuredOutclassUrl(path: string) {
+  const base = configuredOutclassBase();
+  return base ? new URL(outclassPath(path, base.pathname === "/"), base.origin) : null;
+}
+
+export function outclassAuthFlowUrl(path: string, origin: string, brandedHost: boolean) {
+  const configured = configuredOutclassUrl(path);
+  // The callback must use the origin that issued the PKCE and return cookies.
+  return configured?.origin === origin ? configured : new URL(outclassPath(path, brandedHost), origin);
+}
+
 export function isProtectedOutclassPath(pathname: string): boolean {
-  return ["/dashboard", "/diagnostic", "/learn", "/review"].some(
+  return ["/dashboard", "/diagnostic", "/guardian", "/learn", "/review"].some(
     (root) => pathname === root || pathname.startsWith(root + "/"),
   );
 }

@@ -11,7 +11,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const nodeId = z.uuid().safeParse((await params).nodeId).data;
   if (!nodeId) return new Response(null, { status: 400 });
 
-  const { supabase, claims, brandedHost } = await requireOutclassAccount(`/review/${nodeId}`);
+  const { database, learnerId, brandedHost } = await requireOutclassAccount(`/review/${nodeId}`);
   const form = await request.formData().catch(() => null);
   const scheduled = form?.get("scheduled");
   const selection = form?.get("answer");
@@ -21,11 +21,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const key = reviewReceipt(nodeId, scheduled);
   const dashboard = outclassPath("/dashboard", brandedHost);
   const redirect = () => outclassAuthRedirect(dashboard + "?" + new URLSearchParams({ progress: key }));
-  const existing = await supabase.from("outclass_progress_events").select("event_key")
-    .eq("user_id", claims.sub).eq("event_key", key).maybeSingle();
+  const existing = await database.from("outclass_progress_events").select("event_key")
+    .eq("user_id", learnerId).eq("event_key", key).maybeSingle();
   if (existing.data) return redirect();
 
-  const due = await dueReview(supabase, claims.sub, nodeId);
+  const due = await dueReview(database, learnerId, nodeId);
   const item = await reviewQuestion(nodeId);
   if (due?.next_review_at !== scheduled || !item || item.id !== form?.get("item")) {
     return outclassAuthRedirect(dashboard + "?notice=review-unavailable");
@@ -33,7 +33,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   const passed = Number(selection) === item.correctIndex;
   try {
-    await recordOutclassProgress(claims.sub, {
+    await recordOutclassProgress(learnerId, {
       key, kind: "review", context: { expected_review_at: scheduled, passed, explanation: item.explanation },
       results: [{ skill_node_id: nodeId, passed }],
     });

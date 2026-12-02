@@ -17,6 +17,13 @@
 
 .oc-onboarding-progress .oc-progress { height: 8px; }
 
+.oc-role-choices { margin-top: 20px; }
+.oc-role-choices .oc-choice { gap: 8px; min-height: 128px; padding: 16px; }
+.oc-role-choices svg { color: var(--oc-cobalt); }
+.oc-guardian-onboarding .oc-auth-fields { margin-bottom: 20px; }
+.oc-guardian-onboarding .oc-auth-fields .oc-onboarding-check { display: flex; align-items: flex-start; }
+.oc-guardian-onboarding .oc-onboarding-check input { width: auto; min-height: auto; }
+
 .oc-onboarding-card {
   overflow: hidden;
   padding: clamp(20px, 5.4vw, 36px);

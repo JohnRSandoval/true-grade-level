@@ -10,7 +10,7 @@ import {
 import { outclassEnrollment } from "@/lib/outclass/enrollment";
 import { readAcquisition } from "@/lib/outclass/attribution";
 import { guardianEmailSchema } from "@/lib/outclass/guardian";
-import { outclassPath, safeOutclassDestination } from "@/lib/outclass/routing";
+import { outclassAuthFlowUrl, outclassPath, safeOutclassDestination } from "@/lib/outclass/routing";
 
 export async function POST(request: NextRequest) {
   const origin = await getOutclassAuthOrigin();
@@ -34,22 +34,26 @@ export async function POST(request: NextRequest) {
   const next = safeOutclassDestination(form.get("next"));
   if (mode !== "login" && mode !== "signup" && mode !== "recover") return new Response("Invalid sign-in action", { status: 400 });
   const page = outclassPath(mode === "signup" ? "/onboarding" : mode === "recover" ? "/auth/recovery" : "/login", brandedHost);
-  const notice = (notice: string) => outclassAuthRedirect(page + "?" + new URLSearchParams({ next, notice }));
+  const guardian = mode === "signup" && next === "/onboarding?role=guardian";
+  const notice = (notice: string) => outclassAuthRedirect(page + "?" + new URLSearchParams({
+    next, notice, ...(guardian && { role: "guardian" }),
+  }));
   if (!supabase) return notice("config");
 
-  const callback = new URL(outclassPath("/auth/callback", brandedHost), origin);
+  const callback = outclassAuthFlowUrl("/auth/callback", origin, brandedHost);
   const enrollment = outclassEnrollment();
   const email = guardianEmailSchema.safeParse(form.get("email")).data;
 
   if (mode === "recover") {
     if (!email) return notice("credentials");
     if (!enrollment.publicEmail) return notice("email_unavailable");
-    callback.pathname = outclassPath("/auth/email-link", brandedHost);
-    callback.searchParams.set("flow", "recovery");
-    await supabase.auth.resetPasswordForEmail(email, { redirectTo: callback.toString() });
+    const recovery = outclassAuthFlowUrl("/auth/email-link", origin, brandedHost);
+    recovery.searchParams.set("flow", "recovery");
+    await supabase.auth.resetPasswordForEmail(email, { redirectTo: recovery.href });
     return notice("recovery_sent");
   }
   if (mode === "signup" && form.get("age") !== "13_plus") return notice("guardian_required");
+  if (guardian && form.get("adult") !== "on") return notice("adult_required");
 
   if (form.get("provider") === "google") {
     if (form.get("age") !== "13_plus") return notice("guardian_required");
@@ -73,13 +77,13 @@ export async function POST(request: NextRequest) {
     if (!enrollment.publicEmail) return notice("email_unavailable");
     if (password.length < 8) return notice("password");
 
-    callback.pathname = outclassPath("/auth/email-link", brandedHost);
-    callback.searchParams.set("flow", "email");
+    const confirmation = outclassAuthFlowUrl("/auth/email-link", origin, brandedHost);
+    confirmation.searchParams.set("flow", "email");
     const acquisition = readAcquisition(form.get("acquisition"));
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
-      options: { emailRedirectTo: callback.toString(), ...(acquisition && { data: { outclass_acquisition: acquisition } }) },
+      options: { emailRedirectTo: confirmation.href, ...(acquisition && { data: { outclass_acquisition: acquisition } }) },
     });
     if (error) return notice("signup");
     if (!data.session) {

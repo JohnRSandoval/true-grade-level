@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Activity, CircleDot, Compass, Flame, House, Medal, UserRound, Zap } from "lucide-react";
+import { Activity, CircleDot, Compass, Flame, House, LockKeyhole, Medal, UserRound, Zap } from "lucide-react";
 import type { MouseEvent, ReactNode } from "react";
 import type { ProgressCelebration } from "@/lib/outclass/achievements";
 import { playOutclassSound } from "@/lib/outclass/sound";
+import { ChildModeSignal } from "./GuardianSessionGuard";
 import { DashboardRewards } from "./gamification/DashboardRewards";
 
 const tabs = [
@@ -28,12 +29,13 @@ export function MomentumStats({ xp, streak, velocity }: Momentum) {
   );
 }
 
-export function AppShell({ dashboard, momentum, panels, notice, event }: {
+export function AppShell({ dashboard, momentum, panels, notice, event, childMode }: {
   dashboard: string;
   momentum: Momentum;
   panels: Record<DashboardTab, ReactNode>;
   notice: string | null;
   event: ProgressCelebration | null;
+  childMode?: { name: string | null; guardian: string };
 }) {
   const search = useSearchParams();
   const active = tabs.find(tab => tab.id === search.get("tab"))?.id ?? "learn";
@@ -58,6 +60,7 @@ export function AppShell({ dashboard, momentum, panels, notice, event }: {
 
   return (
     <div className="oc-dashboard">
+      {childMode && <ChildModeSignal />}
       <aside className="oc-app-rail">
         <Link className="oc-brand oc-app-brand" href={dashboard} onClick={event => followTab(event, "learn")}>
           <CircleDot size={23} strokeWidth={2.5} aria-hidden="true" /> Outclass<span>.</span>
@@ -76,6 +79,10 @@ export function AppShell({ dashboard, momentum, panels, notice, event }: {
       <main className="oc-app-main" id="outclass-dashboard-content">
         <div className="oc-app-status"><MomentumStats {...momentum} /></div>
         <div className="oc-app-content">
+          {childMode && <div className="oc-child-mode">
+            <strong>{childMode.name ?? "Child profile"}</strong>
+            <a href={childMode.guardian}><LockKeyhole size={15} aria-hidden="true" /> Return to guardian</a>
+          </div>}
           {notice && <p className="oc-app-notice" role="status">{notice}</p>}
           <AnimatePresence initial={false} mode="wait">
             <motion.div key={active} className="oc-app-tab"

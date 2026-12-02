@@ -1,0 +1,109 @@
+.oc-family {
+  width: min(1032px, calc(100% - 40px));
+  margin-inline: auto;
+  padding-block: clamp(28px, 6vw, 68px);
+}
+
+.oc-family[hidden] { display: none; }
+.oc-family h1, .oc-family h2, .oc-family h3 {
+  color: var(--oc-text);
+  font-family: var(--font-space-grotesk), system-ui, sans-serif;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.oc-family h1 { font-size: clamp(2rem, 6vw, 3.4rem); letter-spacing: -0.06em; }
+.oc-family h2 { font-size: 1.3rem; letter-spacing: -0.025em; }
+.oc-family p { color: var(--oc-muted); line-height: 1.5; }
+.oc-family-header, .oc-family-insights > header {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px;
+}
+.oc-family-header { margin-bottom: 24px; }
+.oc-family-header p, .oc-family-name p { margin-top: 5px; }
+.oc-family-notice {
+  padding: 10px 14px; margin-bottom: 16px; border: 1px solid var(--oc-line); border-radius: 10px;
+  background: var(--oc-raised);
+}
+.oc-family-profiles {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 9px;
+  padding-block: 2px; margin-bottom: 18px;
+}
+.oc-family-profile-tab {
+  display: inline-flex; align-items: center; gap: 9px; min-width: 0; max-width: 100%;
+  padding: 7px 11px; border: 1px solid var(--oc-line); border-radius: 12px;
+  background: var(--oc-surface); color: var(--oc-text); text-decoration: none;
+}
+.oc-family-profile-tab:hover, .oc-family-profile-tab[aria-current="page"] { border-color: var(--oc-cobalt); }
+.oc-family-profile-tab span:not(.oc-family-avatar) { min-width: 0; overflow-wrap: anywhere; }
+.oc-family-profile-tab small { display: block; color: var(--oc-muted); font-size: 0.78rem; }
+.oc-family-avatar {
+  display: grid; place-items: center; width: 34px; height: 34px; flex: 0 0 auto;
+  border: 1px solid currentColor; border-radius: 10px; color: #a7f3d0; background: #13312e;
+  font-family: var(--font-space-grotesk), system-ui, sans-serif; font-weight: 700;
+}
+.oc-family-avatar[data-color="lavender"] { color: #ddd6fe; background: #2c2345; }
+.oc-family-avatar[data-color="blue"] { color: #bfdbfe; background: #182d50; }
+.oc-family-avatar[data-color="mango"] { color: #fcd88b; background: #3a2a10; }
+.oc-family-insights, .oc-family-empty { padding: clamp(17px, 4vw, 28px); }
+.oc-family-insights > header { padding-bottom: 17px; border-bottom: 1px solid var(--oc-line); }
+.oc-family-name { display: flex; align-items: center; gap: 12px; min-width: 0; overflow-wrap: anywhere; }
+.oc-family-name .oc-family-avatar { width: 45px; height: 45px; font-size: 1.2rem; }
+.oc-family-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.oc-family-progress {
+  display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: center;
+  gap: clamp(12px, 4vw, 30px); padding-block: 22px;
+}
+.oc-family-progress h2 { margin-bottom: 12px; }
+.oc-family-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.oc-family-stats div { padding: 10px; border: 1px solid var(--oc-line); border-radius: 10px; }
+.oc-family-stats dt { color: var(--oc-muted); font-size: 0.79rem; }
+.oc-family-stats dd { margin-top: 5px; color: var(--oc-text); font-size: 1rem; font-weight: 650; }
+.oc-family-evidence { padding-block: 16px; border-top: 1px solid var(--oc-line); }
+.oc-family-evidence summary { cursor: pointer; font-weight: 650; }
+.oc-family-evidence-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 16px;
+  margin-block: 14px 5px; color: var(--oc-muted); font-size: 0.875rem;
+}
+.oc-family-evidence-grid section { padding: 11px; border: 1px solid var(--oc-line); border-radius: 10px; }
+.oc-family-evidence-grid section div { margin-top: 8px; }
+.oc-family-evidence-grid ul { padding-inline-start: 18px; list-style: disc; }
+.oc-family-insights .oc-profile-history { padding-top: 18px; border-top: 1px solid var(--oc-line); }
+.oc-family-empty p { margin-top: 6px; }
+
+.oc-family-unlock { width: min(460px, calc(100% - 40px)); }
+.oc-family-unlock .oc-card { display: grid; gap: 13px; padding: clamp(18px, 5vw, 28px); }
+.oc-family-unlock .oc-card > svg { color: var(--oc-blue-light); }
+.oc-family-unlock h1 { font-size: clamp(1.8rem, 6vw, 2.35rem); }
+.oc-family-unlock [role="alert"] { color: var(--oc-amber); }
+
+.oc-family-dialog {
+  position: fixed; inset: 0; width: min(555px, calc(100% - 28px)); max-height: calc(100dvh - 30px);
+  margin: auto; padding: clamp(16px, 4vw, 24px); overflow-y: auto;
+  border: 1px solid var(--oc-line); border-radius: 15px; background: var(--oc-surface); color: var(--oc-text);
+}
+.oc-family-dialog::backdrop { background: #050b18cc; }
+.oc-family-dialog header { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-bottom: 14px; }
+.oc-family-dialog header button { padding: 7px; border: 1px solid var(--oc-line); border-radius: 8px; cursor: pointer; }
+.oc-family-form, .oc-family-form label { display: grid; gap: 7px; }
+.oc-family-form { gap: 12px; }
+.oc-family-form label, .oc-family-form legend { font-size: 0.875rem; font-weight: 650; }
+.oc-family-form legend span { margin-left: 5px; color: var(--oc-muted); font-weight: 400; }
+.oc-family-form input:not([type="checkbox"]), .oc-family-form select {
+  min-width: 0; min-height: 42px; padding: 8px 10px; border: 1px solid var(--oc-line); border-radius: 8px;
+  background: var(--oc-canvas); color: var(--oc-text); font: inherit;
+}
+.oc-family-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.oc-family-checkboxes { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 6px; }
+.oc-family-checkboxes label {
+  display: flex; align-items: center; padding: 6px 8px; border: 1px solid var(--oc-line); border-radius: 7px;
+}
+.oc-family-form .oc-family-consent { display: flex; align-items: flex-start; color: var(--oc-muted); font-weight: 500; }
+.oc-family-form input[type="checkbox"] { flex: 0 0 auto; margin-top: 3px; accent-color: var(--oc-cobalt); }
+.oc-family-form .oc-button { justify-self: start; }
+
+@media (max-width: 690px) {
+  .oc-family-progress { grid-template-columns: 1fr; }
+}
+@media (max-width: 420px) {
+  .oc-family { width: calc(100% - 26px); }
+  .oc-family-form-grid { grid-template-columns: 1fr; }
+}

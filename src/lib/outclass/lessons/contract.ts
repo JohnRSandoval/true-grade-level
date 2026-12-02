@@ -59,6 +59,7 @@ export type LessonStep =
 
 export type LessonView = {
   runId: string;
+  itemId?: string;
   version: number;
   stage: number;
   xp: number;

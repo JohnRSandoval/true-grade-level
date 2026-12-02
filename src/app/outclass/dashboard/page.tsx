@@ -31,32 +31,29 @@ export default async function OutclassDashboard({
 }: {
   searchParams: Promise<{ notice?: string; progress?: string }>;
 }) {
-  const { supabase, claims, brandedHost } = await requireOutclassAccount("/dashboard");
+  const { database, claims, learnerId, isChild, brandedHost } = await requireOutclassAccount("/dashboard");
   const { notice, progress } = await searchParams;
-  const { error } = await supabase.from("outclass_profiles").upsert(
-    { user_id: claims.sub },
-    { onConflict: "user_id", ignoreDuplicates: true },
-  );
   const now = Date.now();
   const weekAgo = now - 7 * 86_400_000;
   const [profile, events, due, definitions, owned, receipt, catalog, skills, transfers, diagnostics, daily, publicMap, pins] = await Promise.all([
-    supabase.from("outclass_profiles").select("xp,streak_days,last_active_date,current_grade,school_status,primary_goal,focus_subjects,daily_bridge_goal,parent_email,display_name")
-      .eq("user_id", claims.sub).maybeSingle(),
-    supabase.from("outclass_progress_events").select("occurred_at,xp_awarded,upgraded_skills,observed_mastery_seconds")
-      .eq("user_id", claims.sub).gte("occurred_at", utcProgressionStart(now, 30)).order("occurred_at", { ascending: false }),
-    dueReview(supabase, claims.sub).catch(() => undefined),
-    supabase.from("outclass_achievements").select("*").order("title"),
-    supabase.from("outclass_user_achievements").select("achievement_id,unlocked_at").eq("user_id", claims.sub),
-    typeof progress === "string" && progress.length <= 180 ? supabase.from("outclass_progress_events").select("*")
-      .eq("user_id", claims.sub).eq("event_key", progress).maybeSingle() : null,
-    supabase.from("outclass_skill_nodes").select("*").order("grade_equivalent").order("slug"),
-    supabase.from("outclass_user_skill_states").select("skill_node_id,mastery_prob,status").eq("user_id", claims.sub),
-    supabase.from("outclass_transfer_edges").select("*"),
-    supabase.from("outclass_diagnostic_sessions").select("completed_at,subject_scores_json")
-      .eq("user_id", claims.sub).eq("status", "completed").order("completed_at", { ascending: false }).limit(2),
-    supabase.rpc("outclass_daily_bridge_progress").single(),
-    supabase.from("outclass_public_maps").select("slug").eq("user_id", claims.sub).maybeSingle(),
-    supabase.from("outclass_profiles").select("showcase_badge_ids").eq("user_id", claims.sub).maybeSingle(),
+    database.from("outclass_profiles").select("xp,streak_days,last_active_date,current_grade,school_status,primary_goal,focus_subjects,daily_bridge_goal,parent_email,display_name")
+      .eq("user_id", learnerId).maybeSingle(),
+    database.from("outclass_progress_events").select("occurred_at,xp_awarded,upgraded_skills,observed_mastery_seconds")
+      .eq("user_id", learnerId).gte("occurred_at", utcProgressionStart(now, 30)).order("occurred_at", { ascending: false }),
+    dueReview(database, learnerId).catch(() => undefined),
+    database.from("outclass_achievements").select("*").order("title"),
+    database.from("outclass_user_achievements").select("achievement_id,unlocked_at").eq("user_id", learnerId),
+    typeof progress === "string" && progress.length <= 180 ? database.from("outclass_progress_events").select("*")
+      .eq("user_id", learnerId).eq("event_key", progress).maybeSingle() : null,
+    database.from("outclass_skill_nodes").select("*").order("grade_equivalent").order("slug"),
+    database.from("outclass_user_skill_states").select("skill_node_id,mastery_prob,status").eq("user_id", learnerId),
+    database.from("outclass_transfer_edges").select("*"),
+    database.from("outclass_diagnostic_sessions").select("completed_at,subject_scores_json")
+      .eq("user_id", learnerId).eq("status", "completed").order("completed_at", { ascending: false }).limit(2),
+    isChild ? database.rpc("outclass_daily_bridge_progress_for", { learner_id: learnerId }).single()
+      : database.rpc("outclass_daily_bridge_progress").single(),
+    isChild ? null : database.from("outclass_public_maps").select("slug").eq("user_id", learnerId).maybeSingle(),
+    database.from("outclass_profiles").select("showcase_badge_ids").eq("user_id", learnerId).maybeSingle(),
   ]);
   const stats = rollingMastery((events.data ?? []).filter(event => Date.parse(event.occurred_at) >= weekAgo));
   const review = due === undefined ? undefined
@@ -77,7 +74,7 @@ export default async function OutclassDashboard({
   const earned = owned.data ?? [];
   const showcase = pins.error ? [] : showcaseBadges(badges, earned, pins.data?.showcase_badge_ids ?? null);
   const grade = profile.data?.current_grade ?? null;
-  const canShare = profile.data?.parent_email === null
+  const canShare = publicMap && profile.data?.parent_email === null
     && ["high_school", "college", "out_of_school"].includes(profile.data.school_status ?? "")
     && !publicMap.error && (publicMap.data || Object.values(grades).some(value => value !== null));
   const share = canShare ? <ShareMapControl initialSlug={publicMap.data?.slug ?? null} brandedHost={brandedHost} /> : null;
@@ -88,13 +85,14 @@ export default async function OutclassDashboard({
   };
   const message = notice === "signout" ? "We couldn’t sign you out. Please try again."
     : notice === "review-unavailable" ? "The review is no longer available."
-      : error || profile.error ? "We couldn’t load your Outclass profile. Try reloading the page."
+      : !profile.data ? "We couldn’t load your Outclass profile. Try reloading the page."
         : catalog.error || skills.error || transfers.error || diagnostics.error
           ? "Some mastery information couldn’t load. Refresh to try again." : null;
 
   return (
     <AppShell dashboard={outclassPath("/dashboard", brandedHost)} momentum={momentum} notice={message}
       event={receipt?.data ? progressCelebration(receipt.data) : null}
+      childMode={isChild ? { name: profile.data?.display_name ?? null, guardian: outclassPath("/guardian", brandedHost) } : undefined}
       panels={{
         learn: <LearnPanel path={path} bridges={bridges} points={points}
           dailyGoal={dailyGoal} review={review} momentum={momentum} brandedHost={brandedHost} />,
@@ -105,12 +103,13 @@ export default async function OutclassDashboard({
           endpoint={pins.error ? null : outclassPath("/dashboard/showcase", brandedHost)}
           practice={path[0] ? dashboardLessonPath(path[0], brandedHost) : outclassPath("/dashboard?tab=map", brandedHost)}
           progress={dashboardBadgeProgress(nodes, history, momentum.streak, grade)} />,
-        profile: <ProfilePanel settings={profile.data} email={typeof claims.email === "string" ? claims.email : null}
+        profile: <ProfilePanel settings={profile.data} email={!isChild && typeof claims.email === "string" ? claims.email : null}
+          isChild={isChild}
           brandedHost={brandedHost} averageDays={stats.averageDays} peakDelta={peakGradeDelta(grades, grade)}
           projection={projectedGradeGain(history)} share={share}
           showcase={<BadgeShowcase badges={showcase} />}
           history={<DiagnosticHistory currentGrades={grades} brandedHost={brandedHost} />}
-          accountSecurity={<AccountSettings displayName={profile.data?.display_name ?? null}
+          accountSecurity={isChild ? null : <AccountSettings displayName={profile.data?.display_name ?? null}
             passwordAvailable={hasOutclassPassword(claims.app_metadata)} brandedHost={brandedHost} />} />,
       }} />
   );

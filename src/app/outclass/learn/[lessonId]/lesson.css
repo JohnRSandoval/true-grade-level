@@ -15,6 +15,7 @@
 }
 .oc-lesson-panel h2 { font-size: clamp(1.12rem, 4vw, 1.45rem); font-weight: 700; }
 .oc-lesson-panel h3 { font-size: 1rem; font-weight: 700; }
+.oc-lesson-flag { margin-top: .85rem; border-top: 1px solid var(--oc-line); padding-top: .25rem; }
 .oc-lesson-widget, .oc-lesson-choice { display: grid; gap: 1rem; min-width: 0; }
 .oc-lesson-widget section { display: grid; gap: .65rem; }
 .oc-lesson-widget > button.oc-button, .oc-lesson-choice > button.oc-button { justify-self: start; }

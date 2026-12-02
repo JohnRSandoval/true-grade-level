@@ -4,6 +4,7 @@ import { readAcquisition } from "@/lib/outclass/attribution";
 import {
   getOutclassAuthClient, getOutclassAuthOrigin, getOutclassHost, outclassAuthRedirect,
 } from "@/lib/outclass/auth";
+import { resolveOutclassFamily } from "@/lib/outclass/family";
 import { getImportedPriors } from "@/lib/outclass/import-priors";
 import { guardianProfileState, needsGuardian, onboardingSchema, readDuration } from "@/lib/outclass/onboarding";
 import { outclassLoginPath, outclassPath } from "@/lib/outclass/routing";
@@ -22,6 +23,12 @@ export async function POST(request: NextRequest) {
 
   const onboarding = outclassPath("/onboarding", brandedHost);
   const notice = (message: string) => outclassAuthRedirect(onboarding + "?" + new URLSearchParams({ notice: message }));
+  const claims = await supabase?.auth.getClaims();
+  if (claims?.error || claims?.data?.claims.sub !== user.id) return notice("family_unavailable");
+  const family = await resolveOutclassFamily(claims.data.claims);
+  if (!family) return notice("family_unavailable");
+  if (family.mode === "guardian") return outclassAuthRedirect(outclassPath("/guardian", brandedHost));
+  if (family.mode === "child") return outclassAuthRedirect(outclassPath("/dashboard", brandedHost));
   const form = await request.formData().catch(() => null);
   if (!form) return notice("invalid_profile");
 

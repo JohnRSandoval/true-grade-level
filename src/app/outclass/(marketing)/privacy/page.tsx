@@ -1,29 +1,43 @@
-import type { Metadata } from "next";
-import { outclassCanonicalUrl } from "@/lib/outclass/marketing";
+import { OutclassContact } from "@/components/outclass/marketing/OutclassContact";
+import { outclassMetadata } from "@/lib/outclass/marketing";
 import "../marketing-legal.css";
 
-export const metadata: Metadata = {
-  title: "Privacy",
-  description: "How Outclass handles your account, learning activity, and sharing choices during early access.",
-  alternates: { canonical: outclassCanonicalUrl("/privacy") },
-};
+export const metadata = outclassMetadata({
+  title: "Privacy Policy",
+  description: "How Outclass handles account information, learning activity, AI feedback, and your privacy choices.",
+  path: "/privacy",
+});
 
 export default function PrivacyPage() {
   return (
     <main className="oc-marketing-legal">
-      <h1>Privacy</h1>
+      <h1>Privacy Policy</h1>
       <p>How Outclass handles information during early access.</p>
       <section>
         <h2>Your account and progress</h2>
-        <p>Outclass uses your email to sign you in. Your profile can include your display name, school stage, and learning preferences. Diagnostic answers and lesson activity help Outclass estimate your skills, save your progress, and suggest what to practice next.</p>
+        <p>Outclass uses your email to sign you in. Your profile can include a display name, school stage, and learning preferences. We save diagnostic answers, results, and lesson activity such as completed stages and grades. If you report an item, we save the report and any notes you include. We use this information to save progress, suggest what to practice next, and review reported items.</p>
+        <p>Vercel hosts Outclass. Supabase handles authentication and stores account and learning records.</p>
       </section>
       <section>
-        <h2>Sessions and referrals</h2>
-        <p>Outclass uses cookies to keep you signed in. It can save which page or campaign brought you to signup. Some lessons use an AI service to generate practice questions or give feedback on submitted work.</p>
+        <h2>AI prompts and feedback</h2>
+        <p>When AI features are enabled, Outclass can send skill context to OpenAI to generate questions or bridge lessons. It can also send independent learners’ written submissions with the prompt and rubric for feedback. Outclass scores Studio submissions from guardian-managed learners locally. Keep names, contact details, and other private information out of lesson responses. Outclass does not sell student data.</p>
+      </section>
+      <section>
+        <h2>Cookies and email preferences</h2>
+        <p>Outclass uses cookies to keep you signed in. It can keep referral or campaign details in your browsing session and save them at signup. We use email for account messages such as confirmation, password recovery, and guardian approval. For questions about email preferences, use the contact below.</p>
+      </section>
+      <section>
+        <h2>Learners under 13</h2>
+        <p>When guardian enrollment is available, a parent or guardian must approve access before an under-13 learner can use protected learning features. The guardian’s email is used for account sign-in and approval. Managed profiles use the learner’s first name or nickname, school stage, and age range, and store their learning progress and any item reports they submit. Parents and guardians can contact Outclass to review or request removal of their child’s information or withdraw approval.</p>
       </section>
       <section>
         <h2>Sharing your map</h2>
-        <p>If you create a public map link, anyone with the link can see the snapshot of your subject estimates and progress. The shared map also shows your current Showcase Badges. Your account email stays out of the public map. You can turn the link off in Map or Profile.</p>
+        <p>Public map publishing is limited to eligible independent learner profiles. If you create a public map link, anyone with the link can see the snapshot of your subject estimates and progress along with your current Showcase Badges. Your account email stays out of the public map. You can turn the link off in Map or Profile.</p>
+      </section>
+      <section>
+        <h2>Privacy and deletion requests</h2>
+        <p>Contact Outclass about reviewing, correcting, or deleting your account information. Parents and guardians should use the email associated with their guardian account. Keep passwords and assessment answers out of the request.</p>
+        <p><OutclassContact /></p>
       </section>
     </main>
   );

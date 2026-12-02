@@ -17,7 +17,7 @@ export default async function LearnPage({ params }: { params: Promise<{ lessonId
   if (!route) notFound();
 
   const path = "/learn/" + lessonId;
-  const { supabase, claims, brandedHost } = await requireOutclassAccount(path);
+  const { database, learnerId, brandedHost } = await requireOutclassAccount(path);
   const dashboard = outclassPath("/dashboard", brandedHost);
   const db = createOutclassAdminClient();
   if (!db) {
@@ -28,15 +28,15 @@ export default async function LearnPage({ params }: { params: Promise<{ lessonId
   }
 
   const [{ data: skills, error }, latest, { data: profile }] = await Promise.all([
-    supabase.from("outclass_skill_nodes").select("id,title").in("id", [route.sourceId, route.targetId]),
-    readLatestRun(db, claims.sub, route),
-    supabase.from("outclass_profiles").select("xp").eq("user_id", claims.sub).maybeSingle(),
+    database.from("outclass_skill_nodes").select("id,title").in("id", [route.sourceId, route.targetId]),
+    readLatestRun(db, learnerId, route),
+    database.from("outclass_profiles").select("xp").eq("user_id", learnerId).maybeSingle(),
   ]);
   if (error) throw error;
   const target = skills?.find(skill => skill.id === route.targetId);
   const source = skills?.find(skill => skill.id === route.sourceId);
   if (!target || !source) notFound();
-  const initial = latest ? await showLessonRun(db, claims.sub, latest) : null;
+  const initial = latest ? await showLessonRun(db, learnerId, latest) : null;
 
   return <LessonRunner
     initial={initial}
@@ -46,5 +46,6 @@ export default async function LearnPage({ params }: { params: Promise<{ lessonId
     dashboard={dashboard}
     endpoint={outclassPath(path + "/attempt", brandedHost)}
     studioEndpoint={brandedHost ? "/api/outclass/grade-response" : "/outclass/api/grade-response"}
+    flagEndpoint={brandedHost ? "/api/outclass/flag-item" : "/outclass/api/flag-item"}
   />;
 }

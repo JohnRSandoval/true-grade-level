@@ -1,9 +1,9 @@
 import type { NextRequest } from "next/server";
-import { getOutclassAuthClient, getOutclassAuthOrigin, getOutclassHost } from "@/lib/outclass/auth";
+import { getOutclassAuthOrigin, getOutclassHost, getOutclassSession } from "@/lib/outclass/auth";
 import { createOutclassAdminClient } from "@/lib/outclass/admin";
 import { dashboardGrades, graphForLearner, peakGradeDelta } from "@/lib/outclass/dashboard";
 import { rollingMastery } from "@/lib/outclass/progress-metrics";
-import { outclassPath } from "@/lib/outclass/routing";
+import { mapPublicHref } from "@/lib/outclass/public-map";
 
 function reply(body: { path: string | null; slug: string | null } | { error: string }, status = 200) {
   return Response.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
@@ -15,10 +15,11 @@ export async function POST(request: NextRequest) {
     return reply({ error: "Open your Outclass dashboard and try again." }, 403);
   }
   const brandedHost = await getOutclassHost();
-  const supabase = await getOutclassAuthClient(brandedHost);
-  const auth = await supabase?.auth.getClaims();
-  const userId = auth?.data?.claims.sub;
-  if (!supabase || auth?.error || !userId) return reply({ error: "Sign in to share your map." }, 401);
+  const session = await getOutclassSession(brandedHost);
+  if (session.status === "unavailable") return reply({ error: "Outclass authentication is unavailable." }, 503);
+  if (session.status === "signed-out") return reply({ error: "Sign in to share your map." }, 401);
+  const { supabase, learnerId: userId } = session;
+  if (session.isChild || !userId) return reply({ error: "Public maps are unavailable in this mode." }, 403);
 
   const form = await request.formData().catch(() => null);
   const action = form?.get("action");
@@ -56,5 +57,5 @@ export async function POST(request: NextRequest) {
   });
   if (error) return reply({ error: unavailable }, 503);
   if (!slug) return reply({ error: "Your learner profile is ineligible for public sharing." }, 403);
-  return reply({ slug, path: outclassPath("/share/" + slug, brandedHost) });
+  return reply({ slug, path: mapPublicHref(slug, brandedHost) });
 }

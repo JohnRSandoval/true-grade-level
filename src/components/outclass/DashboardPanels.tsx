@@ -8,7 +8,7 @@ import { TactileButton, TactileLink } from "./ui/TactileButton";
 
 type ProfileSettings = Pick<OutclassProfile, "current_grade" | "school_status" | "primary_goal" | "focus_subjects">;
 
-export function ProfilePanel({ settings, email, brandedHost, averageDays, peakDelta, projection, share, history, accountSecurity, showcase }: {
+export function ProfilePanel({ settings, email, brandedHost, averageDays, peakDelta, projection, share, history, accountSecurity, showcase, isChild }: {
   settings: ProfileSettings | null;
   email: string | null;
   brandedHost: boolean;
@@ -19,6 +19,7 @@ export function ProfilePanel({ settings, email, brandedHost, averageDays, peakDe
   showcase?: React.ReactNode;
   history?: React.ReactNode;
   accountSecurity?: React.ReactNode;
+  isChild?: boolean;
 }) {
   const school = schoolOptions.find(option => option.value === settings?.school_status);
   const grade = settings?.current_grade;
@@ -40,7 +41,7 @@ export function ProfilePanel({ settings, email, brandedHost, averageDays, peakDe
             {goal && <div><dt>Learning goal</dt><dd>{goal.title}</dd></div>}
             <div><dt>Focus subjects</dt><dd>{focus.length ? focus.map(subject => subjectLabels[subject]).join(", ") : "Not set"}</dd></div>
           </dl>
-          <TactileLink href={outclassPath("/onboarding", brandedHost)}>Edit preferences <ArrowRight size={17} aria-hidden="true" /></TactileLink>
+          {!isChild && <TactileLink href={outclassPath("/onboarding", brandedHost)}>Edit preferences <ArrowRight size={17} aria-hidden="true" /></TactileLink>}
         </section>
 
         <section className="oc-profile-diagnostic" aria-labelledby="oc-profile-diagnostic-heading">
@@ -70,10 +71,10 @@ export function ProfilePanel({ settings, email, brandedHost, averageDays, peakDe
       {accountSecurity}
       <div className="oc-profile-account">
         <SoundToggle showLabel />
-        <form action={outclassPath("/auth", brandedHost)} method="post">
+        {!isChild && <form action={outclassPath("/auth", brandedHost)} method="post">
           <input type="hidden" name="mode" value="logout" />
           <TactileButton variant="secondary" type="submit">Sign out</TactileButton>
-        </form>
+        </form>}
       </div>
     </section>
   );

@@ -1,5 +1,5 @@
 .oc-marketing-legal {
-  width: min(680px, calc(100% - 40px));
+  width: min(68ch, calc(100% - 40px));
   margin-inline: auto;
   padding-block: clamp(42px, 8vw, 88px);
   color: var(--oc-text);
@@ -14,6 +14,7 @@
 }
 .oc-marketing-legal > p { max-width: 51ch; margin-top: 13px; font-size: 1.06rem; }
 .oc-marketing-legal p { color: var(--oc-muted); line-height: 1.65; }
+.oc-marketing-legal p + p { margin-top: 9px; }
 .oc-marketing-legal section { margin-top: 26px; padding-top: 17px; border-top: 1px solid var(--oc-line); }
 .oc-marketing-legal h2 { margin-bottom: 7px; font-size: 1.13rem; font-weight: 650; }
 .oc-marketing-legal a { color: var(--oc-blue-light); text-decoration: underline; text-underline-offset: .18em; }

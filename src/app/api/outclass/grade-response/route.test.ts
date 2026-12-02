@@ -4,7 +4,7 @@ import { studioCriteria, studioFeedbackSchema } from "@/lib/outclass/studio/cont
 import { POST } from "./route";
 
 const mocks = vi.hoisted(() => ({
-  getClaims: vi.fn(),
+  getSession: vi.fn(),
   getOrigin: vi.fn(),
   takeRateLimit: vi.fn(),
   getProfile: vi.fn(),
@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/lib/outclass/auth", () => ({
   getOutclassHost: vi.fn().mockResolvedValue(false),
   getOutclassAuthOrigin: mocks.getOrigin,
-  getOutclassAuthClient: vi.fn().mockResolvedValue({ auth: { getClaims: mocks.getClaims } }),
+  getOutclassSession: mocks.getSession,
 }));
 
 vi.mock("@/lib/outclass/admin", () => ({
@@ -50,7 +50,7 @@ function request(payload: unknown, headers: Record<string, string> = {}) {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.getOrigin.mockResolvedValue("https://outclass.example.test");
-  mocks.getClaims.mockResolvedValue({ data: { claims: { sub: "learner" } } });
+  mocks.getSession.mockResolvedValue({ status: "verified", learnerId: "learner", isChild: false });
   mocks.takeRateLimit.mockResolvedValue({ data: true });
   mocks.getProfile.mockResolvedValue({ data: {
     school_status: "middle_school", parent_email: "guardian@example.test", guardian_verified_at: "2026-12-01T12:00:00Z",
@@ -70,9 +70,7 @@ beforeEach(() => {
 
 describe("Studio grading endpoint", () => {
   it("blocks a pending learner before loading or sending their writing", async () => {
-    mocks.getProfile.mockResolvedValue({ data: {
-      school_status: "middle_school", parent_email: "guardian@example.test", guardian_verified_at: null,
-    } });
+    mocks.getSession.mockResolvedValue({ status: "verified", learnerId: null, isChild: false });
     const result = await POST(request({ lesson_id: lessonId, stage: 2, response }));
     expect(result.status).toBe(403);
     expect(mocks.loadContext).not.toHaveBeenCalled();
@@ -86,6 +84,16 @@ describe("Studio grading endpoint", () => {
     expect(studioFeedbackSchema.parse(await result.json())).toMatchObject({ passed: true, receiptId, grader: "local" });
     expect(mocks.loadContext).toHaveBeenCalledWith(expect.anything(), "learner", lessonId, 2, expect.any(AbortSignal));
     expect(mocks.insertReceipt).toHaveBeenCalledWith(expect.anything(), "learner", lessonId, 2, expect.any(AbortSignal));
+    expect(mocks.createProvider).not.toHaveBeenCalled();
+  });
+
+  it("records a managed learner's receipt under the child without loading the parent's profile", async () => {
+    mocks.getSession.mockResolvedValue({ status: "verified", accountId: "guardian", learnerId: "child", isChild: true });
+    const result = await POST(request({ lesson_id: lessonId, stage: 2, response }));
+    expect(result.status).toBe(200);
+    expect(mocks.loadContext).toHaveBeenCalledWith(expect.anything(), "child", lessonId, 2, expect.any(AbortSignal));
+    expect(mocks.insertReceipt.mock.calls[0]).toContain("child");
+    expect(mocks.getProfile).not.toHaveBeenCalled();
     expect(mocks.createProvider).not.toHaveBeenCalled();
   });
 
@@ -112,12 +120,12 @@ describe("Studio grading endpoint", () => {
     mocks.getOrigin.mockResolvedValue(null);
     const untrusted = await POST(request({ lesson_id: lessonId, stage: 2, response }));
     expect(untrusted.status).toBe(403);
-    expect(mocks.getClaims).not.toHaveBeenCalled();
+    expect(mocks.getSession).not.toHaveBeenCalled();
 
-    mocks.getClaims.mockResolvedValue({ error: new Error("invalid token") });
+    mocks.getSession.mockResolvedValue({ status: "signed-out" });
     const unverified = await POST(request({ lesson_id: lessonId, stage: 2, response }, { authorization: "Bearer rejected" }));
     expect(unverified.status).toBe(401);
-    expect(mocks.getClaims).toHaveBeenCalledWith("rejected");
+    expect(mocks.getSession).toHaveBeenCalledWith(false, "rejected");
     expect(mocks.insertReceipt).not.toHaveBeenCalled();
   });
 });

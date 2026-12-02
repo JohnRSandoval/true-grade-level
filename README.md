@@ -43,7 +43,9 @@ Set `PILOT_ADMIN_AUTH` on the server to the SHA-256 hex digest of a randomly gen
 
 ## Run Outclass
 
-Open `http://localhost:3000/outclass` to try the public mastery preview. To test hostname routing locally, run `npm run dev -- --hostname localhost` and open `http://outclass.localhost:3000` with `outclass.localhost` resolved to loopback. On a deployed custom hostname, connect the domain to the Next.js deployment. Hostnames beginning with `outclass.` work by default. Use `NEXT_PUBLIC_OUTCLASS_HOST` for a different hostname.
+Open `http://localhost:3000/outclass` to try the public mastery preview. To test hostname routing locally, run `npm run dev -- --hostname localhost` and open `http://outclass.localhost:3000` with `outclass.localhost` resolved to loopback. For a custom domain, connect it to the Next.js deployment, set `NEXT_PUBLIC_OUTCLASS_URL` to its canonical HTTPS base, then deploy. Use the domain root for a dedicated Outclass host or the `/outclass` base for a shared host. This setting controls canonical links, social images, sitemap URLs, and new public map links. Authentication callbacks use the base on which sign-in began so the PKCE cookies reach the callback.
+
+Set `OUTCLASS_CONTACT_EMAIL` to a monitored public support mailbox and redeploy to publish it on Privacy and Terms. Before enabling public guardian enrollment, confirm the responsible operator details, data retention and deletion practices, and the guardian notice and consent process against the [FTC children’s privacy rule](https://www.ecfr.gov/current/title-16/chapter-I/subchapter-C/part-312).
 
 For account access, apply the Outclass migrations in numeric order, then run [the starter graph seed](supabase/seed_outclass.sql) in the same Supabase project. The seed is safe to re-run and preserves node IDs. Set `NEXT_PUBLIC_OUTCLASS_SUPABASE_PUBLISHABLE_KEY` to the project’s public key. Set `NEXT_PUBLIC_OUTCLASS_SUPABASE_URL` when Outclass uses a separate project. It otherwise uses `NEXT_PUBLIC_SUPABASE_URL`.
 

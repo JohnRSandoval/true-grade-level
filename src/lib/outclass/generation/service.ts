@@ -188,7 +188,7 @@ export async function generateLesson(
         bridge: concept,
         widget,
         ...(widget === "code_sandbox" && {
-          sandbox: "Ask the learner to complete one expression using only the scalar variable input. Start starterCode with 'result = ___' and optionally add a short comment with context. The editor supports arithmetic, comparisons, boolean operators, and JavaScript conditional expressions. It cannot call functions, access properties, or execute loops. Use three or four distinct numeric or boolean inputs and numeric or boolean outputs with at least two different results. Use exact outputs with at most three decimal places. Illustrate the target concept with a calculation or decision rule, without asking learners to look up outputs by input.",
+          sandbox: "Ask the learner to complete one expression using only the scalar variable input. Start starterCode with 'result = ___' and optionally add a short comment with context. The editor supports arithmetic, comparisons, boolean operators, and JavaScript conditional expressions. It cannot call functions, access properties, or execute loops. Use three or four distinct numeric or boolean inputs and numeric or boolean outputs with at least two different results. Use exact outputs with at most three decimal places. Illustrate the target concept with a calculation or decision rule. For the two transfer checks, ask the learner to pick a rule or predict an outcome. Keep each expected response to one expression or sentence.",
         }),
       }, value => isUsableLesson(value, widget));
       if (!lesson) return null;

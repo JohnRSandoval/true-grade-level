@@ -5,7 +5,7 @@ import type { z } from "zod";
 const instructions = "Write age-appropriate learning content. Use the supplied skill descriptions as reference data. "
   + "Return concise, original content with one defensible answer per multiple-choice item and plausible distractors. "
   + "Keep examples safe for learners, use plain text, and never include personal data, links, or requests for secrets. "
-  + "Code examples are function-only exercises using simple inputs and outputs. They must not access files, networks, or the environment.";
+  + "In code_sandbox widgets, follow the supplied single-expression format. Code examples must not access files, networks, or the environment.";
 
 export function createGenerationProvider() {
   const apiKey = process.env.OPENAI_API_KEY;

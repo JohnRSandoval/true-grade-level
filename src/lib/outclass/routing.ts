@@ -5,10 +5,20 @@ function hostname(host: string | null | undefined): string {
   return (host ?? "").trim().toLowerCase().replace(/:\d+$/, "").replace(/\.$/, "");
 }
 
+function configuredOutclassHost() {
+  try {
+    const url = new URL(process.env.NEXT_PUBLIC_OUTCLASS_URL ?? "");
+    return url.pathname === "/" && ["https:", "http:"].includes(url.protocol) ? hostname(url.host) : "";
+  } catch {
+    return "";
+  }
+}
+
 export function isOutclassHost(host: string | null | undefined): boolean {
   const name = hostname(host);
   if (!name || name === "true-grade-level.vercel.app") return false;
   return name === hostname(process.env.NEXT_PUBLIC_OUTCLASS_HOST)
+    || name === configuredOutclassHost()
     || /^outclass\.[a-z0-9-]+(?:\.[a-z0-9-]+)*$/.test(name);
 }
 
@@ -23,6 +33,10 @@ export function isOutclassPath(pathname: string): boolean {
 
 export function isOutclassApiPath(pathname: string): boolean {
   return pathname === "/api/outclass" || pathname.startsWith("/api/outclass/");
+}
+
+export function isOutclassMarketingPath(pathname: string): boolean {
+  return pathname === "/" || /^\/(?:for-(?:homeschool|gifted|self-taught)|tools\/(?:math-for-coding|esa-guide)|blog(?:\/[a-z0-9-]+)?)$/.test(pathname);
 }
 
 export function outclassPath(path: string, brandedHost: boolean): string {

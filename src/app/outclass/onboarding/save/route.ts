@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { createOutclassAdminClient } from "@/lib/outclass/admin";
+import { readAcquisition } from "@/lib/outclass/attribution";
 import {
   getOutclassAuthClient, getOutclassAuthOrigin, getOutclassHost, outclassAuthRedirect,
 } from "@/lib/outclass/auth";
@@ -62,6 +63,13 @@ export async function POST(request: NextRequest) {
     ...(priors && { imported_subject_priors: priors }),
   }, { onConflict: "user_id" });
   if (error) return notice("profile_failed");
+  const acquisition = !guardian && readAcquisition(form.get("acquisition"));
+  if (acquisition && !profile.data?.school_status) {
+    const { error: attributionError } = await admin.rpc("outclass_record_acquisition", {
+      learner_id: user.id, first_touch: acquisition,
+    });
+    if (attributionError) console.error("Could not record Outclass first touch", attributionError.code);
+  }
 
   return outclassAuthRedirect(outclassPath(`/diagnostic?duration=${data.duration}`, brandedHost));
 }

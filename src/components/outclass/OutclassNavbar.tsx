@@ -1,10 +1,10 @@
 import { CircleDot } from "lucide-react";
 import Link from "next/link";
-import { outclassPath } from "@/lib/outclass/routing";
+import { marketingPath } from "@/lib/outclass/marketing";
 import { SoundToggle } from "./SoundToggle";
 
-export function OutclassNavbar({ brandedHost }: { brandedHost: boolean }) {
-  const home = outclassPath("/", brandedHost);
+export function OutclassNavbar() {
+  const home = marketingPath("/");
   return (
     <header className="oc-header">
       <nav className="oc-nav oc-width" aria-label="Outclass">
@@ -15,7 +15,7 @@ export function OutclassNavbar({ brandedHost }: { brandedHost: boolean }) {
         <div className="oc-nav-links">
           <Link className="oc-nav-preview" href={home + "#mastery"}>Mastery preview</Link>
           <SoundToggle />
-          <Link className="oc-nav-sign-in" href={outclassPath("/login", brandedHost)}>Sign in</Link>
+          <Link className="oc-nav-sign-in" href={marketingPath("/login")}>Sign in</Link>
         </div>
       </nav>
     </header>

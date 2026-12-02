@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { OutclassNavbar } from "@/components/outclass/OutclassNavbar";
 import { OutclassMotion } from "@/components/outclass/ui/motion";
-import { getOutclassHost } from "@/lib/outclass/auth";
 import "./outclass.css";
 
 export const metadata: Metadata = {
@@ -15,12 +14,11 @@ export const metadata: Metadata = {
   twitter: { card: "summary", title: "Outclass", description: "Build new skills from the ones you already have." },
 };
 
-export default async function OutclassLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const brandedHost = await getOutclassHost();
+export default function OutclassLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <div className="oc-shell">
       <OutclassMotion>
-        <OutclassNavbar brandedHost={brandedHost} />
+        <OutclassNavbar />
         {children}
       </OutclassMotion>
     </div>

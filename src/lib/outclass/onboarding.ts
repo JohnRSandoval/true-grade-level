@@ -81,6 +81,35 @@ export const emptyDraft: OnboardingDraft = {
   duration: 15, useImport: false, step: 1,
 };
 
+export type OnboardingPreset = Partial<Pick<OnboardingDraft, "schoolStatus" | "primaryGoal" | "focusSubjects">>;
+
+export const onboardingPersonaDefaults = {
+  homeschool: { schoolStatus: "middle_school", primaryGoal: "fill_gaps" },
+  gifted: { schoolStatus: "high_school", primaryGoal: "accelerate" },
+  "self-taught": { schoolStatus: "out_of_school", primaryGoal: "career_skills" },
+} satisfies Record<string, OnboardingPreset>;
+
+export function readOnboardingPreset({
+  ref, goal, focus,
+}: { ref?: unknown; goal?: unknown; focus?: unknown }): OnboardingPreset {
+  const persona = typeof ref === "string" && Object.hasOwn(onboardingPersonaDefaults, ref)
+    ? onboardingPersonaDefaults[ref as keyof typeof onboardingPersonaDefaults] : undefined;
+  return {
+    schoolStatus: persona?.schoolStatus,
+    primaryGoal: goalSchema.safeParse(goal).data ?? persona?.primaryGoal,
+    focusSubjects: typeof focus === "string" ? subjectChoicesSchema.safeParse(focus.split(",")).data : undefined,
+  };
+}
+
+export function withOnboardingPreset(draft: OnboardingDraft, preset: OnboardingPreset): OnboardingDraft {
+  return {
+    ...draft,
+    schoolStatus: draft.schoolStatus ?? preset.schoolStatus ?? null,
+    primaryGoal: draft.primaryGoal ?? preset.primaryGoal ?? null,
+    focusSubjects: draft.focusSubjects.length ? draft.focusSubjects : preset.focusSubjects ?? [],
+  };
+}
+
 export function needsGuardian(schoolStatus: OnboardingDraft["schoolStatus"], age: OnboardingDraft["age"]) {
   return schoolStatus === "elementary" || schoolStatus === "middle_school" || age === "under_13";
 }

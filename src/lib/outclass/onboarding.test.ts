@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { needsGuardian, onboardingSchema, readDuration } from "./onboarding";
+import { emptyDraft, needsGuardian, onboardingSchema, readDuration, readOnboardingPreset, withOnboardingPreset } from "./onboarding";
 
 const choices = {
   schoolStatus: "high_school", currentGrade: 10, age: "13_plus",
@@ -36,5 +36,24 @@ describe("Outclass onboarding", () => {
   it.each([10, 15, 30, 60])("accepts the %i-minute handoff", duration => {
     expect(readDuration(String(duration))).toBe(duration);
     expect(readDuration("unsupported")).toBeUndefined();
+  });
+
+  it("prefills audience choices and valid tool focus without inferring age or grade", () => {
+    expect(withOnboardingPreset(emptyDraft, readOnboardingPreset({
+      ref: "self-taught", goal: "career_skills", focus: "math,engineering",
+    }))).toMatchObject({
+      schoolStatus: "out_of_school", primaryGoal: "career_skills", focusSubjects: ["math", "engineering"],
+      age: null, currentGrade: null, step: 1,
+    });
+    expect(readOnboardingPreset({ ref: "gifted" }).primaryGoal).toBe("accelerate");
+    expect(readOnboardingPreset({ ref: "homeschool" }).primaryGoal).toBe("fill_gaps");
+  });
+
+  it("keeps the learner's existing choices and ignores malformed suggestions", () => {
+    const saved = { ...emptyDraft, schoolStatus: "college", primaryGoal: "curiosity" } as const;
+    expect(withOnboardingPreset(saved, readOnboardingPreset({ ref: "gifted", focus: "science,science" }))).toEqual(saved);
+    expect(withOnboardingPreset(emptyDraft, readOnboardingPreset({
+      ref: "__proto__", goal: ["accelerate"], focus: "math,other",
+    }))).toEqual(emptyDraft);
   });
 });

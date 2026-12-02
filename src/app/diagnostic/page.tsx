@@ -1,12 +1,14 @@
 import { notFound, redirect } from "next/navigation";
 import { DiagnosticRunner } from "@/components/DiagnosticRunner";
 import { Navbar } from "@/components/Navbar";
+import { RememberPilotHandoff } from "@/components/outclass/marketing/PilotHandoff";
+import { safeAcquisitionLabel } from "@/lib/outclass/attribution";
 import { awaitingReveal, getPublicSkillMap, resultDestination } from "@/lib/pilot-diagnostic";
 import { getPilotOwner } from "@/lib/pilot-owner";
 import { readOwnedAttempt } from "@/lib/pilot-storage";
 
 interface Props {
-  searchParams: Promise<{ mode?: string; challenge?: string; resume?: string; attempt?: string }>;
+  searchParams: Promise<{ mode?: string; challenge?: string; resume?: string; attempt?: string; from?: string; ref?: string }>;
 }
 
 export default async function DiagnosticPage({ searchParams }: Props) {
@@ -29,6 +31,7 @@ export default async function DiagnosticPage({ searchParams }: Props) {
     <div className="min-h-screen">
       <Navbar active="diagnostic" />
       <main className="mx-auto max-w-5xl px-4 pb-24 pt-8 sm:px-6 sm:pt-12">
+        {params.from === "outclass" && <RememberPilotHandoff referrer={safeAcquisitionLabel(params.ref) ?? "true-grade-check"} />}
         <DiagnosticRunner
           key={`${mode}:${resume || ""}:${challenge?.token || ""}:${reopened?.id || ""}`}
           mode={mode}

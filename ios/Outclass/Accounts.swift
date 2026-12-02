@@ -1,11 +1,14 @@
 import SwiftUI
+import AuthenticationServices
+import CryptoKit
 
 struct AccountView: View {
     @EnvironmentObject var app: Journey
     @State private var email = ""
     @State private var password = ""
     @State private var passwordVisible = false
-    @State private var googleAge = false
+    @State private var providerAge = false
+    @State private var appleNonce: String?
     @State private var adult = false
     @FocusState private var focus: Field?
     enum Field { case email, password }
@@ -28,6 +31,9 @@ struct AccountView: View {
                     PageTitle(title: app.signup ? (app.parentIntent ? "Create a guardian account." : "Create your account.") : (app.parentIntent ? "Guardian login" : "Log in to Outclass."),
                               description: app.signup ? "Create an Outclass account to keep your map and progress across devices."
                               : (app.parentIntent ? "Log in to set up a learner profile for your child." : "Use the same account you use on the Outclass website."))
+                    if app.signup && app.parentIntent {
+                        Toggle("I’m at least 18 and setting up Outclass for learners in my care.", isOn: $adult)
+                    }
                     if !app.signup || app.canEnrollByEmail {
                         VStack(alignment: .leading, spacing: 7) {
                             Text("Email").font(.subheadline.bold())
@@ -57,7 +63,6 @@ struct AccountView: View {
                             }.fieldSurface()
                         }
                         if app.signup {
-                            if app.parentIntent { Toggle("I’m at least 18 and setting up Outclass for learners in my care.", isOn: $adult) }
                             LegalLinks(base: app.api.base)
                         }
                         NextButton(title: app.signup ? "Sign up" : "Log in", busy: app.busy) { submit() }
@@ -89,17 +94,47 @@ struct AccountView: View {
                             Text("Email sign-up is closed on this server. Existing learners can sign in.").font(.footnote)
                         }
                     }
-                    if app.settings?.enrollment.google == true && !(app.draft.needsGuardian && app.signup) {
+                    if app.settings?.enrollment.apple == true && (!app.signup || app.parentIntent || !app.draft.needsGuardian) {
                         Divider()
-                        if app.draft.age != "13_plus" {
-                            Toggle("I’m 13 or older", isOn: $googleAge).tint(.cobalt)
+                        if app.signup && !app.parentIntent && app.draft.age != "13_plus" {
+                            Toggle("I’m 13 or older", isOn: $providerAge).tint(.cobalt)
                         }
-                        Button("Continue with Google") { app.perform { try await app.google() } }
-                            .buttonStyle(.bordered).disabled(app.draft.age != "13_plus" && !googleAge)
+                        VStack(spacing: 12) {
+                            SignInWithAppleButton(app.signup ? .signUp : .signIn) { request in
+                                let nonce = UUID().uuidString + UUID().uuidString
+                                appleNonce = nonce
+                                request.nonce = SHA256.hash(data: Data(nonce.utf8)).map { String(format: "%02x", $0) }.joined()
+                                request.requestedScopes = [.email]
+                            } onCompletion: { result in
+                                let nonce = appleNonce
+                                appleNonce = nil
+                                switch result {
+                                case .success(let authorization):
+                                    guard let nonce, let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
+                                          let data = credential.identityToken, let token = String(data: data, encoding: .utf8)
+                                    else { app.error = "Apple did not return sign-in credentials."; return }
+                                    app.perform { try await app.apple(token: token, nonce: nonce, eligible: providerEligible) }
+                                case .failure(let error):
+                                    if (error as? ASAuthorizationError)?.code != .canceled { app.error = error.localizedDescription }
+                                }
+                            }.signInWithAppleButtonStyle(.black).frame(height: 50).cornerRadius(10)
+                            if app.settings?.enrollment.google == true {
+                                Button { app.perform { try await app.google(eligible: providerEligible) } } label: {
+                                    HStack(spacing: 12) {
+                                        Image("GoogleMark").resizable().frame(width: 20, height: 20)
+                                        Text("Continue with Google").font(.body.weight(.medium))
+                                    }.frame(maxWidth: .infinity, minHeight: 50).background(.white, in: RoundedRectangle(cornerRadius: 10))
+                                        .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(Color.secondaryInk) }
+                                }.buttonStyle(.plain)
+                            }
+                        }.disabled(!providerEligible)
                     }
                 }
             }.padding(24)
         }.scrollDismissesKeyboard(.interactively)
+    }
+    private var providerEligible: Bool {
+        !app.signup || (app.parentIntent ? adult : (app.draft.age == "13_plus" || providerAge) && !app.draft.needsGuardian)
     }
     private var passwordHint: String { app.signup ? "8 or more characters" : "Your password" }
     var valid: Bool { email.contains("@") && !password.isEmpty && (!app.signup || password.count >= 8) && password.count <= 128 && (!app.signup || !app.parentIntent || adult) }
@@ -126,40 +161,52 @@ struct GuardianView: View {
     @State private var pin = ""
     @State private var confirmPin = ""
     @State private var addingLearner = false
-    @State private var adult = false
+    @State private var selectedChild: Bootstrap.Child?
+    @FocusState private var pinFocus: PINEntry?
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 Brand()
                 if app.screen == .parentSetup {
                     PageTitle(title: "Set your guardian PIN.", description: "Use this four-digit PIN to leave a learner’s profile and return to your guardian account.")
-                    SecureField("Four-digit PIN", text: $pin).keyboardType(.numberPad).fieldSurface()
-                    SecureField("Confirm PIN", text: $confirmPin).keyboardType(.numberPad).fieldSurface()
-                    Toggle("I’m at least 18 and setting up Outclass for learners in my care.", isOn: $adult)
+                    PINField(title: "New PIN", digits: $pin, entry: .new, focus: $pinFocus)
+                        .onChange(of: pin) { _, value in if value.count == 4 { pinFocus = .confirmation } }
+                    PINField(title: "Confirm PIN", digits: $confirmPin, entry: .confirmation, focus: $pinFocus)
+                        .onChange(of: confirmPin) { _, value in if value.count == 4 { pinFocus = nil } }
+                    if confirmPin.count == 4 && pin != confirmPin {
+                        Text("The PINs don’t match. Enter the same four digits.").foregroundStyle(.red).font(.callout)
+                    }
+                    if app.settings?.guardianAttested != true {
+                        Text("By opening the guardian dashboard, you confirm you’re at least 18 and setting up Outclass for learners in your care.")
+                            .font(.footnote).foregroundStyle(Color.secondaryInk)
+                    }
                     LegalLinks(base: app.api.base)
                     NextButton(title: "Open guardian dashboard", busy: app.busy) {
                         app.perform {
-                            let url = try await app.api.postForm("onboarding/family", [("pin", pin), ("confirmPin", confirmPin), ("adult", adult ? "on" : "")])
+                            let url = try await app.api.postForm("onboarding/family", [("pin", pin), ("confirmPin", confirmPin), ("adult", "on")])
                             try app.check(url); try await app.refresh(destination: url.lastPathComponent)
                         }
-                    }.disabled(!adult || pin.count != 4 || !pin.allSatisfy { $0.isNumber } || pin != confirmPin)
+                    }.disabled(pin.count != 4 || pin != confirmPin)
                     Button("Sign out") { app.perform { try await app.logout() } }
                 } else if app.screen == .family {
-                    PageTitle(title: "Your learners", description: "Choose a learner to open their skill map on this device.")
+                    PageTitle(title: "Your learners", description: "Choose a learner to see their mastery map and assessment history.")
                     ForEach(app.settings?.children ?? []) { child in
-                        Button {
-                            app.perform {
-                                let url = try await app.api.postForm("guardian/manage", [("action", "switch"), ("childId", child.id)])
-                                try app.check(url); try await app.refresh(destination: url.lastPathComponent)
-                            }
-                        } label: {
-                            Label("\(child.display_name)  ·  \(gradeLabel(child.current_grade))", systemImage: "person.crop.circle").fieldSurface()
-                        }
+                        Button { selectedChild = child } label: {
+                            HStack {
+                                Image(systemName: "person.crop.circle.fill").font(.title2).foregroundStyle(Color.cobalt)
+                                VStack(alignment: .leading) {
+                                    Text(child.display_name).font(.headline)
+                                    Text(gradeLabel(child.current_grade)).font(.subheadline).foregroundStyle(Color.secondaryInk)
+                                }
+                                Spacer()
+                                Image(systemName: "chevron.right").foregroundStyle(Color.secondaryInk)
+                            }.fieldSurface()
+                        }.buttonStyle(.plain)
                     }
+                    if app.settings == nil { Text("Learner profiles are unavailable on this server.").foregroundStyle(Color.secondaryInk) }
                     if let children = app.settings?.children, children.count < 3 {
                         NextButton(title: "Add a learner") { addingLearner = true }
                     }
-                    Link("Manage learner profiles on the website", destination: app.api.base.appendingPathComponent("guardian"))
                     Button("Sign out") { app.perform { try await app.logout() } }
                 } else if app.screen == .waiting {
                     PageTitle(title: "Check with your guardian.", description: "Ask your guardian to open the approval email and finish setup. Then come back here to sign in.")
@@ -191,5 +238,6 @@ struct GuardianView: View {
                 }
             }.padding(24)
         }.sheet(isPresented: $addingLearner) { ManagedLearner().environmentObject(app) }
+        .sheet(item: $selectedChild) { child in ChildInsights(child: child).environmentObject(app) }
     }
 }

@@ -40,6 +40,7 @@ export async function GET() {
   return reply({
     ...common, destination: session.learnerId ? "home" : "setup",
     guardianState: state === "none" ? await readGuardianRequestState(session.accountId) : state,
+    guardianAttested: session.claims.user_metadata?.outclass_guardian_attested === true,
     childMode: session.isChild, name: p?.display_name, goal: p?.daily_bridge_goal ?? 3,
     xp: p?.xp ?? 0, streak: activeStreak(p?.streak_days ?? 0, p?.last_active_date ?? null),
   });

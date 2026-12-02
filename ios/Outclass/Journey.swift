@@ -163,7 +163,9 @@ final class Journey: ObservableObject {
             try await loadHistory()
             screen = .home
         case "guardian": screen = .family
-        case "setup": screen = state.guardianState == "pending" ? .waiting : .setup
+        case "setup":
+            if state.guardianState == "pending" { screen = .waiting }
+            else { screen = state.guardianAttested == true ? .parentSetup : .setup }
         default: screen = ["pending", "approved"].contains(state.guardianState) ? .waiting : .welcome
         }
     }
@@ -226,10 +228,25 @@ final class Journey: ObservableObject {
         if screen == .home { clearDraft() }
     }
 
-    func google() async throws {
+    private func providerFields(eligible: Bool) throws -> [(String, String)] {
+        if signup && !eligible { throw ServiceError("Complete account setup before continuing.") }
+        return [("mode", signup ? "signup" : "login")] + (signup ? [("age", "13_plus")] : [])
+    }
+
+    func apple(token: String, nonce: String, eligible: Bool) async throws {
+        struct Finish: Decodable { let verified: Bool }
+        let fields = try providerFields(eligible: eligible) + [("token", token), ("nonce", nonce)]
+        let finish = try api.decode(Finish.self, await api.request("mobile/apple", form: fields))
+        guard finish.verified else { throw ServiceError("Apple could not verify this sign-in.") }
+        try await authenticated()
+    }
+
+    func google(eligible: Bool) async throws {
         struct Start: Decodable { let url: URL }
         struct Finish: Decodable { let verified: Bool }
-        let start = try api.decode(Start.self, await api.request("mobile/google", form: [("age", "13_plus")]))
+        let fields = try providerFields(eligible: eligible)
+        let start = try api.decode(Start.self, await api.request("mobile/google", form: fields))
+        defer { providerSession = nil }
         let callback: URL = try await withCheckedThrowingContinuation { continuation in
             let session = ASWebAuthenticationSession(url: start.url, callbackURLScheme: "outclass-native") { url, error in
                 if let url { continuation.resume(returning: url) }
@@ -239,7 +256,6 @@ final class Journey: ObservableObject {
             session.presentationContextProvider = presenter
             if !session.start() { continuation.resume(throwing: ServiceError("Unable to open Google sign-in.")) }
         }
-        defer { providerSession = nil }
         guard callback.host == "auth", callback.path == "/complete",
               let code = URLComponents(url: callback, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "code" })?.value
         else { throw ServiceError("Google sign-in was not completed.") }

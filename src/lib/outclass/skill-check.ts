@@ -94,10 +94,11 @@ export async function workedSkillExample(
 }
 
 export async function readCheckResult(db: SupabaseClient<Database>, learner: string, receipt: string): Promise<CheckResult | null> {
-  const { data, error } = await db.from("outclass_progress_events").select("context")
+  const { data, error } = await db.from("outclass_progress_events").select("context,xp_awarded")
     .eq("user_id", learner).eq("event_key", receipt).eq("kind", "quick_verify").maybeSingle();
   if (error) throw error;
-  return checkResultSchema.safeParse(data?.context).data ?? null;
+  const result = checkResultSchema.safeParse(data?.context).data;
+  return data && result ? { ...result, xpAwarded: data.xp_awarded } : null;
 }
 
 export async function recordSkillCheck(

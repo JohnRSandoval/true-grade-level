@@ -18,7 +18,7 @@ export async function GET(request: Request) {
   const nodeId = new URL(request.url).searchParams.get("id");
   if (nodeId === null) {
     const [nodes, states] = await Promise.all([
-      session.database.from("outclass_skill_nodes").select("id,title,subject_id,grade_equivalent").order("grade_equivalent").order("slug"),
+      session.database.from("outclass_skill_nodes").select("id,title,subject_id,grade_equivalent,prerequisite_ids").order("grade_equivalent").order("slug"),
       session.database.from("outclass_user_skill_states").select("skill_node_id,status").eq("user_id", learner),
     ]);
     if (nodes.error || states.error) return reply({ error: "Your skill map could not be loaded." }, 503);

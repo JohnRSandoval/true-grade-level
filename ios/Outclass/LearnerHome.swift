@@ -9,9 +9,8 @@ struct LearnerHome: View {
             NavigationStack {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
-                        Brand()
-                        PageTitle(title: app.settings?.name.map { "Welcome, \($0)." } ?? "Your learning map",
-                                  description: app.records.isEmpty ? "Take a first assessment to see your strengths across subjects." : "Pick up your assessment or measure your progress with a new one.")
+                        Text(app.records.isEmpty ? "Take a first assessment to see your strengths across subjects." : "Pick up your assessment or measure your progress with a new one.")
+                            .foregroundStyle(Color.secondaryInk)
                         SummitArt().frame(height: 180).clipShape(RoundedRectangle(cornerRadius: 20))
                         Text("Assessment length").font(.headline)
                         Picker("Assessment length", selection: $app.desiredMinutes) {
@@ -23,34 +22,28 @@ struct LearnerHome: View {
                             GradeList(grades: latest.grades)
                         }
                     }.padding(22)
-                }.background(Color.paper).refreshable { do { try await app.refresh() } catch { app.error = error.localizedDescription } }
+                }.background(Color.paper)
+                    .navigationTitle(app.settings?.name.map { "Welcome, \($0)." } ?? "Your learning map")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbarBackground(Color.paper, for: .navigationBar).toolbarBackground(.visible, for: .navigationBar)
+                    .refreshable { do { try await app.refresh() } catch { app.error = error.localizedDescription } }
             }.tabItem { Label("Learn", systemImage: "mountain.2.fill") }
 
             if app.settings != nil {
                 SkillsView().tabItem { Label("Skills", systemImage: "point.3.connected.trianglepath.dotted") }
             }
 
-            NavigationStack {
-                List {
-                    if app.records.isEmpty { Text("Your completed assessments will appear here.").foregroundStyle(.secondary) }
-                    ForEach(app.records) { record in
-                        DisclosureGroup {
-                            GradeList(grades: record.grades)
-                            if let a = record.accuracy { Text("\(a.correct) of \(a.answered) answered correctly").font(.footnote) }
-                        } label: {
-                            VStack(alignment: .leading) {
-                                Text("\(record.durationMinutes)-minute skill map").font(.headline)
-                                Text(record.completedAt.prefix(10)).font(.subheadline)
-                            }
-                        }
-                    }
-                    if app.cursor != nil {
-                        Button("Earlier assessments") { app.perform { try await app.loadHistory(more: true) } }
-                    }
-                }.navigationTitle("History")
-            }.tabItem { Label("History", systemImage: "clock.fill") }
+            if app.settings != nil { BadgeShelf().tabItem { Label("Badges", systemImage: "rosette") } }
             NavigationStack {
                 Form {
+                    Section {
+                        NavigationLink("Assessment history") {
+                            List {
+                                HistoryRows(records: app.records)
+                                if app.cursor != nil { Button("Earlier assessments") { app.perform { try await app.loadHistory(more: true) } } }
+                            }.navigationTitle("History")
+                        }
+                    }
                     if let state = app.settings {
                         Section("Learning progress") {
                             LabeledContent("Experience", value: "\(state.xp ?? 0) XP")
@@ -127,7 +120,9 @@ struct DiagnosticView: View {
                     VStack(alignment: .leading, spacing: 16) {
                         if v.completed {
                             PageTitle(title: "Your map is ready.", description: "Here’s where this assessment placed your skills.")
-                            GradeList(grades: v.result?.scores.mapValues(\.grade_equivalent) ?? [:])
+                            let grades = v.result?.scores.mapValues(\.grade_equivalent) ?? [:]
+                            MasteryRadar(grades: grades, subjects: app.subjects)
+                            GradeList(grades: grades)
                             NextButton(title: "Back to learning") { leave() }
                         } else if !v.running || v.breakRemainingMs != nil {
                             PageTitle(title: v.breakRemainingMs != nil ? "Time for a breather." : "Assessment paused.",

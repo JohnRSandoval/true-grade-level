@@ -13,14 +13,14 @@ struct Option: Identifiable, Codable, Hashable {
 }
 
 struct Bootstrap: Decodable {
-    struct Enrollment: Decodable { let publicEmail, google, guardian: Bool }
+    struct Enrollment: Decodable { let publicEmail, google, guardian: Bool; let apple: Bool? }
     struct Child: Decodable, Identifiable { let id, display_name: String; let current_grade: Int }
     let destination: String
     let configured: Bool
     let enrollment: Enrollment
     let subjects: [Option]
     let guardianState, name: String?
-    let childMode: Bool?
+    let childMode, guardianAttested: Bool?
     let children: [Child]?
     let xp, streak, goal: Int?
 }

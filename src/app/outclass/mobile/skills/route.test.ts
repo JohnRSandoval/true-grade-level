@@ -44,8 +44,8 @@ describe("native skill check contract", () => {
     expect(mocks.seal).toHaveBeenCalledWith("child", "receipt", [id]);
   });
   it("reopens the existing web receipt without assigning another check", async () => {
-    mocks.existing.mockResolvedValue({ correctCount: 2 });
-    expect(await (await GET(request())).json()).toMatchObject({ result: { correctCount: 2 }, questions: [] });
+    mocks.existing.mockResolvedValue({ correctCount: 2, xpAwarded: 10 });
+    expect(await (await GET(request())).json()).toMatchObject({ result: { correctCount: 2, xpAwarded: 10 }, questions: [] });
     expect(mocks.items).not.toHaveBeenCalled();
   });
 });

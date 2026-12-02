@@ -26,7 +26,7 @@ export async function POST(request: NextRequest) {
     const { error } = await auth.auth.exchangeCodeForSession(code);
     return Response.json(error ? { error: "Sign-in expired. Please try again." } : { verified: true }, { status: error ? 401 : 200, headers });
   }
-  if (form?.get("age") !== "13_plus") return new Response(null, { status: 400, headers });
+  if (form?.get("mode") !== "login" && form?.get("age") !== "13_plus") return new Response(null, { status: 400, headers });
   const { data, error } = await auth.auth.signInWithOAuth({
     provider: "google", options: { redirectTo: outclassAuthFlowUrl("/mobile/google", origin, host).href, skipBrowserRedirect: true },
   });

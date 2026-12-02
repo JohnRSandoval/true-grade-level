@@ -46,7 +46,7 @@ struct ManagedLearner: View {
                     saving = true
                     Task { await save() }
                 }.disabled(!consent || age.isEmpty || focus.isEmpty || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || name.count > 48)
-            }.disabled(saving).navigationTitle("Add a learner").navigationBarTitleDisplayMode(.inline)
+            }.safeAreaPadding(.bottom, 20).disabled(saving).navigationTitle("Add a learner").navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(saving) } }
                 .interactiveDismissDisabled(saving)
         }

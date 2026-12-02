@@ -1,4 +1,5 @@
 import { ArrowRight } from "lucide-react";
+import { EmailLinkRedirect } from "@/components/outclass/EmailLinkRedirect";
 import { MasteryPreview } from "@/components/outclass/MasteryPreview";
 import { TactileLink } from "@/components/outclass/ui/TactileButton";
 import { getOutclassHost } from "@/lib/outclass/auth";
@@ -9,6 +10,7 @@ export default async function OutclassHome() {
 
   return (
     <main className="oc-landing oc-width">
+      <EmailLinkRedirect setupPath={outclassPath("/auth/setup", brandedHost)} />
       <div className="oc-hero">
         <p className="oc-hero-label">Ungraded learning across six subjects</p>
         <h1>Learn from what<br className="oc-hero-break" /> you <em>already</em> know.</h1>

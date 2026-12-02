@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight, BookOpen, ListChecks, Share2 } from "lucide-react";
 import { LandingPreview, type PreviewProfile } from "@/components/LandingPreview";
 import { Navbar } from "@/components/Navbar";
+import { EmailLinkRedirect } from "@/components/outclass/EmailLinkRedirect";
 import { StartForm } from "@/components/StartForm";
 import { getPublicSkillMap } from "@/lib/pilot-diagnostic";
 import { DOMAIN_ORDER } from "@/lib/domains";
@@ -55,6 +56,7 @@ export default async function HomePage({
 
   return (
     <div className="min-h-screen bg-[#080e1a] text-slate-100">
+      <EmailLinkRedirect setupPath="/outclass/auth/setup" />
       <a href="#landing-main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-blue-200 focus:px-4 focus:py-3 focus:text-slate-950">
         Skip to content
       </a>

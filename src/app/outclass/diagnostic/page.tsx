@@ -46,7 +46,8 @@ export default async function OutclassDiagnostic({ searchParams }: {
         <>
           <ClearOnboardingDraft />
           <DiagnosticRunner key={selected} initial={initial} duration={selected} dashboard={dashboard}
-            diagnosticPath={diagnosticPath} endpoint={outclassPath("/diagnostic/session", brandedHost)} />
+            diagnosticPath={diagnosticPath} endpoint={outclassPath("/diagnostic/session", brandedHost)}
+            brandedHost={brandedHost} />
         </>
       ) : (
         <OutclassCard className="oc-account-card">

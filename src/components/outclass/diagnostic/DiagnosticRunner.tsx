@@ -6,6 +6,7 @@ import { DIAGNOSTIC_LEASE_MS } from "@/lib/outclass/adaptive";
 import type { DiagnosticAction, DiagnosticView } from "@/lib/outclass/diagnostic-contract";
 import { subjectIds } from "@/lib/outclass/generation/schemas";
 import { durationOptions, subjectLabels } from "@/lib/outclass/onboarding";
+import { outclassLoginPath, outclassPath } from "@/lib/outclass/routing";
 import type { OutclassDiagnosticDuration } from "@/lib/outclass/types";
 import { OutclassCard } from "../ui/OutclassCard";
 import { TactileButton, TactileLink } from "../ui/TactileButton";
@@ -19,6 +20,7 @@ interface Props {
   initial: DiagnosticView | null;
   endpoint: string;
   diagnosticPath: string;
+  brandedHost: boolean;
   dashboard: string;
 }
 
@@ -27,7 +29,7 @@ function formatTimer(milliseconds: number) {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
-export function DiagnosticRunner({ duration, initial, endpoint, diagnosticPath, dashboard }: Props) {
+export function DiagnosticRunner({ duration, initial, endpoint, diagnosticPath, brandedHost, dashboard }: Props) {
   const [view, setView] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -65,8 +67,11 @@ export function DiagnosticRunner({ duration, initial, endpoint, diagnosticPath, 
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(request),
       });
-      if (response.redirected) {
-        window.location.assign(response.url);
+      const loginPath = outclassPath("/login", brandedHost);
+      if (response.status === 401 || (response.redirected && new URL(response.url).pathname === loginPath)) {
+        const params = new URLSearchParams({ duration: String(duration) });
+        if (current) params.set("session", current.id);
+        window.location.assign(outclassLoginPath(brandedHost, `/diagnostic?${params}`));
         return;
       }
       const result = await response.json() as { view?: DiagnosticView; error?: string };
@@ -94,7 +99,7 @@ export function DiagnosticRunner({ duration, initial, endpoint, diagnosticPath, 
         void send(queued);
       }
     }
-  }, [diagnosticPath, duration, endpoint]);
+  }, [brandedHost, diagnosticPath, duration, endpoint]);
 
   useEffect(() => {
     if (!view || view.completed || (!view.running && view.breakRemainingMs === null)) return;

@@ -1,0 +1,159 @@
+.studio {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.title {
+  font-family: var(--font-display, system-ui);
+  font-size: 1.2rem;
+  font-weight: 700;
+  margin-bottom: 0.35rem;
+}
+
+.prompt,
+.sample p,
+.hint p,
+.notes p,
+.notes blockquote {
+  white-space: pre-wrap;
+}
+
+.sample {
+  background: #0a1526;
+  border-radius: 0.5rem;
+  padding: 0.8rem 0.95rem;
+}
+
+.sampleLabel,
+.label,
+.noteLabel {
+  font-weight: 650;
+  margin-bottom: 0.2rem;
+}
+
+.sampleLabel,
+.guidance,
+.count {
+  color: #b7c5d8;
+  font-size: 0.85rem;
+}
+
+.hint summary {
+  cursor: pointer;
+  color: #a6cfff;
+  font-weight: 650;
+  width: fit-content;
+  padding-block: 0.25rem;
+}
+
+.hint p {
+  margin-top: 0.35rem;
+}
+
+.form {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.response {
+  width: 100%;
+  min-height: 8rem;
+  padding: 0.75rem;
+  color: inherit;
+  background: #0b1629;
+  border: 1px solid #40526c;
+  border-radius: 0.45rem;
+  resize: vertical;
+}
+
+.response:focus-visible,
+.hint summary:focus-visible {
+  outline: 2px solid #a6cfff;
+  outline-offset: 3px;
+}
+
+.actions,
+.feedbackHeader {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+
+.count span {
+  margin-left: 0.65rem;
+}
+
+.feedback {
+  display: grid;
+  gap: 0.85rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid #344665;
+}
+
+.feedbackHeader h4 {
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.pass,
+.revise {
+  font: 650 1rem/1.2 var(--font-display, system-ui);
+}
+
+.pass {
+  color: #98e5ba;
+}
+
+.revise {
+  color: #ffc890;
+}
+
+.rubric {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.rubric > div,
+.notes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem;
+}
+
+.rubric dd {
+  color: #d3e0f4;
+  font-variant-numeric: tabular-nums;
+}
+
+.notes {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem 1.2rem;
+  color: #d3e0f4;
+}
+
+.notes blockquote {
+  color: #b1d9ff;
+  margin-bottom: 0.35rem;
+}
+
+.noteLabel {
+  color: #f1f6ff;
+}
+
+.continue {
+  justify-self: end;
+}
+
+.error {
+  color: #ffb1b1;
+}
+
+@media (max-width: 520px) {
+  .notes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

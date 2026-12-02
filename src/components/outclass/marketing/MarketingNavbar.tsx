@@ -12,8 +12,8 @@ export function MarketingNavbar() {
           <CircleDot aria-hidden="true" size={23} strokeWidth={2.5} /> Outclass<span>.</span>
         </Link>
         <div className="oc-marketing-links">
-          <Link href={home + "#how-it-works"}>How it works</Link>
-          <Link href={home + "#free-tools"}>Free tools</Link>
+          <a href={home + "#how-it-works"}>How it works</a>
+          <a href={home + "#free-tools"}>Free tools</a>
           <Link href={marketingPath("/blog")}>Blog</Link>
         </div>
         <div className="oc-marketing-actions">

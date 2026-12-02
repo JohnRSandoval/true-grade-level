@@ -41,7 +41,9 @@ export function OutclassFooter() {
               <h2>{group.title}</h2>
               <ul>
                 {group.links.map(link => (
-                  <li key={link.href}><Link href={link.href}>{link.title}</Link></li>
+                  <li key={link.href}>
+                    {link.href.includes("#") ? <a href={link.href}>{link.title}</a> : <Link href={link.href}>{link.title}</Link>}
+                  </li>
                 ))}
               </ul>
             </div>

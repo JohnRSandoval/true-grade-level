@@ -1,4 +1,5 @@
 import type { DailyBridgeGoal } from "./daily-goal";
+import type { BadgeRarity } from "./badges";
 
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
@@ -30,6 +31,7 @@ export type OutclassProfile = {
   imported_subject_priors: Json | null;
   acquisition_source: string | null;
   acquisition_meta: Json | null;
+  showcase_badge_ids: string[] | null;
 };
 
 export type OutclassSubject = { id: OutclassSubjectId; title: string; sort_order: number };
@@ -90,7 +92,7 @@ export type OutclassItem = {
   created_at: string;
 };
 
-export type OutclassAchievement = { id: string; title: string; description: string };
+export type OutclassAchievement = { id: string; title: string; description: string; rarity: BadgeRarity };
 
 export type OutclassUserAchievement = {
   user_id: string;
@@ -101,7 +103,7 @@ export type OutclassUserAchievement = {
 export type OutclassProgressEvent = {
   user_id: string;
   event_key: string;
-  kind: "lesson" | "diagnostic" | "review";
+  kind: "lesson" | "diagnostic" | "review" | "quick_verify";
   occurred_at: string;
   context: Json;
   xp_awarded: number;
@@ -160,7 +162,7 @@ export type Database = {
         Relationship<"outclass_item_bank_skill_node_id_fkey", "skill_node_id", "outclass_skill_nodes">,
         Relationship<"outclass_item_bank_source_strength_node_id_fkey", "source_strength_node_id", "outclass_skill_nodes">,
       ]>;
-      outclass_achievements: Table<OutclassAchievement, keyof OutclassAchievement>;
+      outclass_achievements: Table<OutclassAchievement, "id" | "title" | "description">;
       outclass_user_achievements: Table<OutclassUserAchievement, "user_id" | "achievement_id", [
         Relationship<"outclass_user_achievements_achievement_id_fkey", "achievement_id", "outclass_achievements">,
       ]>;
@@ -188,6 +190,7 @@ export type Database = {
         Returns: string | null;
       };
       outclass_get_public_map: { Args: { snapshot_slug: string }; Returns: Json };
+      outclass_set_showcase_badge: { Args: { learner_id: string; badge_id: string; pinned: boolean }; Returns: string[] };
       outclass_record_acquisition: { Args: { learner_id: string; first_touch: Json }; Returns: undefined };
       outclass_record_progress: {
         Args: { learner_id: string; activity_key: string; activity_kind: string; results: Json; activity_context: Json };

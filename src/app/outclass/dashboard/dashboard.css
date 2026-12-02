@@ -2,19 +2,19 @@
 
 .oc-dashboard {
   display: grid;
-  grid-template-columns: 188px minmax(0, 1fr);
+  grid-template-columns: 240px minmax(0, 1fr);
   min-height: 100dvh;
-  max-width: 1440px;
-  margin-inline: auto;
 }
 
 .oc-app-rail {
   position: sticky;
   top: 0;
   align-self: start;
-  min-height: 100dvh;
+  height: 100dvh;
   padding: 29px 14px 24px;
   background: var(--oc-surface);
+  border-right: 1px solid var(--oc-line);
+  overflow-y: auto;
 }
 
 .oc-app-brand { display: inline-flex; margin: 0 11px 30px; white-space: nowrap; }
@@ -36,15 +36,19 @@
 
 .oc-app-main {
   min-width: 0;
-  width: min(100%, 1100px);
-  padding: 25px clamp(25px, 4vw, 58px) 55px;
 }
+.oc-app-content { width: min(100%, 1024px); margin-inline: auto; padding: 28px 24px 55px; }
 .oc-app-status {
+  position: sticky;
+  top: 0;
+  z-index: 10;
   display: flex;
   justify-content: flex-end;
-  padding-bottom: 18px;
+  min-height: 63px;
+  align-items: center;
+  padding: 12px 24px;
   border-bottom: 1px solid var(--oc-line);
-  margin-bottom: 23px;
+  background: var(--oc-canvas);
 }
 .oc-app-stats { display: flex; flex-wrap: wrap; gap: 9px 22px; }
 .oc-app-stats div { display: flex; align-items: baseline; gap: 8px; min-width: 0; white-space: nowrap; }
@@ -224,15 +228,6 @@
 .oc-badge-tile[data-earned="true"] { background: #17283e; }
 .oc-badge-tile h2 { font-size: .98rem; overflow-wrap: anywhere; }
 .oc-badge-tile p { color: var(--oc-muted); font-size: .81rem; line-height: 1.34; }
-.oc-badge-medal { display: block; width: 52px; height: 55px; }
-.oc-badge-medal[data-tone="gold"] { --medal-rim: #f2b65c; --medal-face: #5e4127; --medal-ribbon: #a96e33; }
-.oc-badge-medal[data-tone="blue"] { --medal-rim: #97c6ff; --medal-face: #294975; --medal-ribbon: #375e9b; }
-.oc-badge-medal[data-tone="mint"] { --medal-rim: #96e4c4; --medal-face: #285645; --medal-ribbon: #397c67; }
-.oc-badge-tile[data-earned="false"] .oc-badge-medal { --medal-rim: #acbbd1; --medal-face: #2a384e; --medal-ribbon: #42516a; }
-.oc-medal-ribbon { fill: var(--medal-ribbon); }
-.oc-medal-rim { fill: var(--medal-rim); }
-.oc-medal-face { fill: var(--medal-face); }
-.oc-badge-medal > svg { color: var(--medal-rim); }
 .oc-badge-earned { display: inline-flex; align-items: center; gap: 5px; color: #a4e9cc; font-size: .76rem; margin-top: auto; padding-top: 6px; }
 .oc-badge-meter { display: flex; align-items: center; width: 100%; gap: 8px; margin-top: auto; padding-top: 7px; }
 .oc-badge-meter progress { appearance: none; min-width: 0; flex: 1; height: 6px; background: #35435b; border: 0; border-radius: 6px; overflow: hidden; }
@@ -267,7 +262,7 @@
 }
 @media (max-width: 767px) {
   .oc-dashboard { display: block; }
-  .oc-app-rail { position: static; min-height: 0; padding: 15px 17px 11px; background: transparent; }
+  .oc-app-rail { position: static; height: auto; padding: 15px 17px 11px; background: transparent; border: 0; overflow: visible; }
   .oc-app-brand { margin: 0; }
   .oc-app-nav {
     position: fixed;
@@ -281,7 +276,7 @@
     box-shadow: 0 -7px 20px #080e1a9c;
   }
   .oc-app-nav a { flex-direction: column; justify-content: center; gap: 4px; padding: 6px; min-height: 53px; font-size: .74rem; }
-  .oc-app-main { padding: 8px 16px calc(87px + env(safe-area-inset-bottom)); }
+  .oc-app-content { padding: 8px 16px calc(87px + env(safe-area-inset-bottom)); }
   .oc-app-status { display: none; }
   .oc-app-panel { gap: 14px; }
   .oc-learn-hero { min-height: 0; }

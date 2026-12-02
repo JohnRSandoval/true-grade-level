@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Activity, CircleDot, Compass, Flame, House, Medal, UserRound, Zap } from "lucide-react";
 import type { MouseEvent, ReactNode } from "react";
 import type { ProgressCelebration } from "@/lib/outclass/achievements";
@@ -36,6 +37,7 @@ export function AppShell({ dashboard, momentum, panels, notice, event }: {
 }) {
   const search = useSearchParams();
   const active = tabs.find(tab => tab.id === search.get("tab"))?.id ?? "learn";
+  const reduce = useReducedMotion();
 
   function openTab(tab: DashboardTab) {
     if (active === tab) return;
@@ -73,8 +75,17 @@ export function AppShell({ dashboard, momentum, panels, notice, event }: {
 
       <main className="oc-app-main" id="outclass-dashboard-content">
         <div className="oc-app-status"><MomentumStats {...momentum} /></div>
-        {notice && <p className="oc-app-notice" role="status">{notice}</p>}
-        {panels[active]}
+        <div className="oc-app-content">
+          {notice && <p className="oc-app-notice" role="status">{notice}</p>}
+          <AnimatePresence initial={false} mode="wait">
+            <motion.div key={active} className="oc-app-tab"
+              initial={reduce ? false : { opacity: .55, y: 4 }} animate={{ opacity: 1, y: 0 }}
+              exit={reduce ? undefined : { opacity: .45, y: -2, transition: { duration: .065 } }}
+              transition={{ duration: reduce ? 0 : .135, ease: "easeOut" }}>
+              {panels[active]}
+            </motion.div>
+          </AnimatePresence>
+        </div>
       </main>
 
       {event && <DashboardRewards key={event.key} event={event} onBadges={() => openTab("badges")} />}

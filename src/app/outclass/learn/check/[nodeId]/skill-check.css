@@ -1,0 +1,21 @@
+.oc-map-check { max-width: 640px; margin: 0 auto; padding: clamp(20px, 5vw, 54px) 20px; }
+.oc-check-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+.oc-check-body { display: grid; gap: 14px; margin-top: 16px; padding: clamp(17px, 4vw, 30px); background: var(--oc-surface); border-radius: 14px; }
+.oc-check-body h1 { font: 700 clamp(1.45rem, 5vw, 2.1rem) / 1.1 var(--font-space-grotesk), system-ui, sans-serif; }
+.oc-check-body h2 { font-size: 1.12rem; font-weight: 700; }
+.oc-check-body > p, .oc-foundation-step > p { color: var(--oc-muted); line-height: 1.5; }
+.oc-check-body .oc-check-kicker { color: var(--oc-blue-light); font-size: .83rem; font-weight: 650; }
+.oc-check-progress { display: grid; gap: 7px; color: var(--oc-muted); font-size: .85rem; }
+.oc-check-actions, .oc-check-answers { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.oc-check-answers { align-items: start; flex-direction: column; }
+.oc-check-answers fieldset { width: 100%; display: grid; min-width: 0; gap: 8px; }
+.oc-check-answers legend { margin-bottom: 10px; font-weight: 700; }
+.oc-check-answers label { display: flex; align-items: flex-start; gap: 9px; min-height: 44px; padding: 11px 12px; background: var(--oc-raised); border-radius: 7px; }
+.oc-check-answers label:has(input:checked) { box-shadow: inset 0 0 0 1px var(--oc-blue-light); }
+.oc-check-answers input { accent-color: var(--oc-cobalt); flex: 0 0 auto; margin-top: 4px; }
+.oc-check-body [role="alert"] { color: #ffc4c4; }
+.oc-foundation-step { border-top: 1px solid var(--oc-line); padding-top: 15px; display: grid; gap: 9px; }
+.oc-practice-example { border-block: 1px solid var(--oc-line); padding-block: 10px; font-size: .9rem; }
+.oc-practice-example summary { color: var(--oc-blue-light); cursor: pointer; font-weight: 650; min-height: 44px; padding-block: 9px; }
+.oc-practice-example p { color: var(--oc-muted); line-height: 1.55; margin-block: 6px; }
+.oc-practice-example strong { display: block; margin-block: 6px; }

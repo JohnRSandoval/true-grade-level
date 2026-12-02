@@ -1,0 +1,43 @@
+.oc-badge-medal { display: block; flex-shrink: 0; width: 52px; height: 55px; }
+:where(.oc-badge-medal, .oc-badge-tile, .oc-badge-showcase li)[data-rarity="bronze"] { --rarity-light: #eaba9d; --rarity-face: #553b30; --rarity-ribbon: #8c5944; }
+:where(.oc-badge-medal, .oc-badge-tile, .oc-badge-showcase li)[data-rarity="silver"] { --rarity-light: #c3d9f5; --rarity-face: #364763; --rarity-ribbon: #6a86ad; }
+:where(.oc-badge-medal, .oc-badge-tile, .oc-badge-showcase li)[data-rarity="gold"] { --rarity-light: #f7d58b; --rarity-face: #55401f; --rarity-ribbon: #9c7934; }
+:where(.oc-badge-medal, .oc-badge-tile, .oc-badge-showcase li)[data-rarity="iridescent"] { --rarity-light: #acf2dc; --rarity-face: #34506d; --rarity-ribbon: #6d75b7; }
+.oc-medal-ribbon { fill: var(--rarity-ribbon); }
+.oc-medal-rim { fill: var(--rarity-light); }
+.oc-medal-face { fill: var(--rarity-face); }
+.oc-badge-medal > svg, .oc-badge-rarity { color: var(--rarity-light); }
+.oc-badge-rarity { font-size: .74rem; font-weight: 670; }
+.oc-badge-tile { outline: 1px solid transparent; outline-offset: -1px; }
+.oc-badge-tile:hover { outline-color: var(--rarity-ribbon); }
+.oc-badge-tile[data-earned="false"] .oc-badge-medal { opacity: .74; }
+.oc-badge-pinning { color: var(--oc-muted); font-size: .84rem; }
+.oc-badge-pinning p:nth-child(2):not(:empty) { margin-top: 7px; color: #b4ead7; }
+.oc-badge-pinning p[data-error]:nth-child(2) { color: #ffd39f; }
+.oc-pin-badge {
+  display: inline-flex; align-items: center; gap: 5px; min-height: 38px; padding: 4px 8px; border-radius: 7px;
+  background: #223754; color: #c6dfff; font-size: .77rem; font-weight: 650;
+}
+.oc-pin-badge[aria-pressed="true"] { background: #264853; color: #b9f1df; }
+.oc-pin-badge:disabled { opacity: .7; }
+.oc-almost-there { display: grid; gap: 11px; }
+.oc-almost-there ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+.oc-almost-there li { min-width: 0; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 7px; padding: 13px; border-radius: 11px; background: #162844; }
+.oc-almost-there li strong { grid-column: 1 / -1; font-size: .89rem; overflow-wrap: anywhere; }
+.oc-almost-there li > span { color: var(--oc-muted); font-size: .75rem; }
+.oc-almost-meter { height: 6px; border-radius: 5px; background: #324967; overflow: hidden; }
+.oc-almost-meter span { display: block; height: 100%; border-radius: inherit; background: #a0ccff; }
+.oc-almost-there a { grid-column: 1 / -1; display: inline-flex; align-items: center; gap: 5px; min-height: 30px; color: #b9d9ff; font-size: .78rem; }
+.oc-almost-there a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.oc-badge-showcase { display: grid; gap: 10px; margin-block: 2px 10px; }
+.oc-badge-showcase > h2 { font-size: 1rem; font-weight: 700; }
+.oc-badge-showcase ul { display: flex; flex-wrap: wrap; gap: 8px; }
+.oc-badge-showcase li { display: flex; gap: 7px; align-items: center; min-width: 0; padding: 5px 8px; background: var(--oc-surface); border-radius: 8px; }
+.oc-badge-showcase .oc-badge-medal { width: 30px; height: 32px; }
+.oc-badge-showcase li > span { display: grid; font-size: .77rem; }
+.oc-badge-showcase small { color: var(--rarity-light); }
+@media (max-width: 560px) { .oc-almost-there ul { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: no-preference) {
+  .oc-badge-tile { transition: outline-color 180ms ease, box-shadow 180ms ease; }
+  .oc-badge-tile:hover { box-shadow: inset 0 1px var(--rarity-light); }
+}

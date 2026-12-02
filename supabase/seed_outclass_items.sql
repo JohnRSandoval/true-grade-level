@@ -166,7 +166,8 @@ select
     'correctIndex', answer_position,
     'explanation', explanation,
     'transferHook', 'Think of another example where you could apply this skill: ' || title || '.',
-    'estimatedSeconds', case when grade_equivalent < 6 then 25 else 35 end
+    'estimatedSeconds', case when grade_equivalent < 6 then 25 else 35 end,
+    'mentalMathOnly', slug in ('math-addition-within-twenty', 'math-equal-groups', 'math-add-like-fractions')
   ),
   false
 from prepared

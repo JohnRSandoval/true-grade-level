@@ -3,6 +3,7 @@ import { ArrowRight } from "lucide-react";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { MasteryHexChart } from "@/components/outclass/MasteryHexChart";
+import { BadgeShowcase } from "@/components/outclass/gamification/BadgeMedal";
 import { TactileLink } from "@/components/outclass/ui/TactileButton";
 import { getOutclassHost } from "@/lib/outclass/auth";
 import { anonymousMapName, mapImagePath, publicPeakLabel } from "@/lib/outclass/public-map";
@@ -48,6 +49,7 @@ export default async function PublicMasteryMap({ params }: ShareProps) {
           <div><dt>Learning velocity</dt><dd>{map.velocity} skills/wk</dd></div>
         </dl>
       </div>
+      <BadgeShowcase badges={map.showcase} />
       <TactileLink href={outclassPath("/onboarding", brandedHost)}>
         Map my 6 subjects <ArrowRight size={17} aria-hidden="true" />
       </TactileLink>

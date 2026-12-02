@@ -81,8 +81,8 @@ function currentStep(lesson: Lesson, run: LessonRunRow, state: RunState): Lesson
   const { widget, concept } = lesson.bridge;
 
   if (run.stage === 1) {
-    const { prompt, options, transferHook } = lesson.anchor;
-    return { kind: "anchor", choice: { prompt, options, hints: [transferHook] } };
+    const { prompt, options, transferHook, mentalMathOnly } = lesson.anchor;
+    return { kind: "anchor", choice: { prompt, options, hints: [transferHook], ...(mentalMathOnly === true && { mentalMathOnly }) } };
   }
   if (run.stage === 2) {
     if (widget.kind === "visual_bridge") return { kind: widget.kind, concept, widget, pairs: visualPairs(widget) };
@@ -101,7 +101,8 @@ function currentStep(lesson: Lesson, run: LessonRunRow, state: RunState): Lesson
       };
     }
     const { prompt, options } = transferChoices(lesson, run.stage - 3);
-    return { kind: "transfer", index: run.stage - 2, choice: { prompt, options, hints: challenge.hints } };
+    return { kind: "transfer", index: run.stage - 2, choice: { prompt, options, hints: challenge.hints,
+      ...(challenge.mentalMathOnly === true && { mentalMathOnly: true }) } };
   }
 
   return {

@@ -1,0 +1,149 @@
+.oc-profile-history,
+.oc-profile-security {
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding: clamp(15px, 3vw, 20px);
+  border-radius: 13px;
+  background: var(--oc-surface);
+}
+.oc-profile-history > p,
+.oc-profile-password > p { margin-top: 12px; color: var(--oc-muted); font-size: .85rem; }
+.oc-history-rows { margin-top: 8px; }
+.oc-history-rows > li + li { border-top: 1px solid var(--oc-line); }
+.oc-history-rows button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr) auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 11px 6px;
+  text-align: left;
+  font-size: .85rem;
+  cursor: pointer;
+  border-radius: 7px;
+}
+.oc-history-rows button:hover { background: var(--oc-raised); }
+.oc-history-rows button > span { display: grid; gap: 2px; min-width: 0; }
+.oc-history-rows time, .oc-history-rows strong { font-weight: 650; }
+.oc-history-rows small { color: var(--oc-muted); font-size: .75rem; }
+.oc-history-rows svg { color: #a9d1ff; }
+.oc-profile-history > .oc-button { margin-top: 12px; }
+.oc-profile-update-error { color: #ffb4a9; font-size: .81rem; }
+.oc-profile-history .oc-profile-update-error { color: #ffb4a9; }
+
+.oc-history-dialog {
+  position: fixed;
+  inset: 0;
+  width: min(720px, 100% - 32px);
+  max-height: min(87dvh, 700px);
+  overflow: auto;
+  margin: auto;
+  padding: clamp(16px, 3vw, 26px);
+  color: var(--oc-text);
+  border: 1px solid var(--oc-line);
+  border-radius: 14px;
+  background: var(--oc-surface);
+  overscroll-behavior: contain;
+}
+.oc-history-dialog::backdrop { background: #03070cc9; }
+.oc-history-dialog > header { display: flex; justify-content: space-between; align-items: start; gap: 10px; }
+.oc-history-dialog h3 { font-size: clamp(1.08rem, 4vw, 1.5rem); line-height: 1.2; }
+.oc-history-dialog header p { margin-top: 5px; color: var(--oc-muted); font-size: .83rem; }
+.oc-history-dialog header button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  min-height: 44px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.oc-history-dialog header button:hover { background: var(--oc-raised); }
+.oc-history-comparison { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: center; gap: 16px; margin-top: 12px; }
+.oc-history-radar { position: relative; width: min(100%, 420px); margin-inline: auto; }
+.oc-history-radar svg { display: block; width: 100%; height: auto; }
+.oc-history-radar > span {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-size: clamp(.65rem, 2.5vw, .75rem);
+  font-weight: 680;
+  color: var(--oc-muted);
+  white-space: nowrap;
+}
+.oc-history-radar-guide { fill: none; stroke: #536583; stroke-width: 1; }
+.oc-history-radar-past polygon { fill: #f2b7591d; stroke: #f7c782; stroke-width: 2; stroke-dasharray: 4 4; }
+.oc-history-radar-current polygon { fill: #82b7ff23; stroke: #91c2ff; stroke-width: 2; }
+.oc-history-radar-past circle { fill: #ffcd8e; }
+.oc-history-radar-current circle { fill: #b2d6ff; }
+.oc-history-legend { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 16px; font-size: .73rem; color: var(--oc-muted); }
+.oc-history-legend > span { display: inline-flex; align-items: center; gap: 5px; }
+.oc-history-legend > span::before { content: ""; width: 15px; border-top: 2px dashed #f7c782; }
+.oc-history-legend > span:last-child::before { border-top: 2px solid #91c2ff; }
+.oc-history-comparison table { width: 100%; table-layout: fixed; text-align: left; font-size: .76rem; }
+.oc-history-comparison th, .oc-history-comparison td { padding: 6px 3px; overflow-wrap: anywhere; border-bottom: 1px solid var(--oc-line); }
+.oc-history-comparison thead th { font-weight: 650; color: var(--oc-muted); }
+.oc-history-comparison tbody th { font-weight: 650; }
+@media (prefers-reduced-motion: no-preference) {
+  .oc-history-dialog[open] { animation: oc-history-open 165ms ease-out; }
+  @keyframes oc-history-open {
+    from { opacity: .25; transform: translateY(7px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}
+
+.oc-profile-name-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; max-width: 525px; margin-top: 14px; }
+.oc-profile-name-form label,
+.oc-profile-password-form label { display: grid; gap: 4px; min-width: 0; color: var(--oc-muted); font-size: .8rem; font-weight: 650; }
+.oc-profile-name-form input,
+.oc-profile-password-form input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 7px 9px;
+  border: 1px solid #4c5b75;
+  border-radius: 8px;
+  background: var(--oc-canvas);
+  color: var(--oc-text);
+  font: inherit;
+  font-size: 1rem;
+}
+.oc-profile-name-form .oc-button { min-height: 44px; }
+.oc-profile-name-form > p { grid-column: 1 / -1; }
+.oc-profile-password { margin-top: 18px; padding-top: 13px; border-top: 1px solid var(--oc-line); }
+.oc-profile-password h3 { font-size: .91rem; }
+.oc-profile-password > .oc-button { margin-top: 6px; }
+.oc-profile-password-form { display: grid; gap: 8px; max-width: 420px; margin-top: 10px; }
+.oc-profile-password-form > div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 5px; }
+.oc-account-confirmation {
+  position: fixed;
+  z-index: 30;
+  right: 18px;
+  bottom: 18px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  max-width: calc(100% - 36px);
+  padding: 8px 9px 8px 12px;
+  border: 1px solid #4c6f69;
+  border-radius: 9px;
+  background: #14283a;
+  color: #f0f7ff;
+  font-size: .88rem;
+  font-weight: 650;
+  box-shadow: 0 4px 12px #07111eac;
+}
+.oc-account-confirmation > svg { color: #9ee7ca; }
+.oc-account-confirmation button { min-width: 44px; min-height: 44px; display: grid; place-items: center; border-radius: 6px; }
+.oc-account-confirmation button:hover { background: #253e55; }
+.oc-account-confirmation button:focus-visible { outline: 2px solid #9dc8ff; outline-offset: 2px; }
+
+@media (max-width: 620px) {
+  .oc-history-comparison { grid-template-columns: 1fr; }
+  .oc-history-dialog { max-height: 90dvh; }
+}
+@media (max-width: 420px) {
+  .oc-profile-name-form { grid-template-columns: minmax(0, 1fr); }
+  .oc-profile-name-form .oc-button { justify-self: start; }
+}
+@media (max-width: 767px) {
+  .oc-account-confirmation { bottom: calc(80px + env(safe-area-inset-bottom)); }
+}

@@ -3,6 +3,7 @@ import { createOutclassAuthClient } from "@/lib/outclass/auth-client";
 import {
   isOutclassHost,
   isOutclassApiPath,
+  isOutclassLegalPath,
   isOutclassMarketingPath,
   isOutclassPath,
   isProtectedOutclassPath,
@@ -23,7 +24,7 @@ export async function middleware(request: NextRequest) {
   const path = stripOutclassPrefix(pathname);
   if (brandedHost && (pathname === "/sitemap.xml" || pathname === "/robots.txt")) return NextResponse.next();
   if (brandedHost && prefixed && (request.method === "GET" || request.method === "HEAD")
-    && (isOutclassMarketingPath(path) || ["/onboarding", "/login"].includes(path))) {
+    && (isOutclassMarketingPath(path) || isOutclassLegalPath(path) || ["/onboarding", "/login"].includes(path))) {
     const canonical = request.nextUrl.clone();
     canonical.pathname = path;
     if (host && /^[a-z0-9.-]+(?::\d{1,5})?$/i.test(host)) canonical.host = host;

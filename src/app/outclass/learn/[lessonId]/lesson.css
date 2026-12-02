@@ -3,7 +3,6 @@
   margin: clamp(1.25rem, 4vw, 2.75rem) auto 4rem;
   color: var(--oc-text);
 }
-.oc-lesson > .oc-inline-link { display: inline-block; margin-bottom: 1rem; }
 .oc-lesson-title { font-size: clamp(1.55rem, 5.2vw, 2.4rem); line-height: 1.15; font-weight: 750; }
 .oc-lesson-source { margin-top: .45rem; color: var(--oc-muted); }
 .oc-lesson-progress { display: grid; gap: .5rem; margin: 1.25rem 0; }

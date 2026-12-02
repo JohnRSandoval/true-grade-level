@@ -1,11 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { motion, useReducedMotion } from "framer-motion";
 import { useState, useTransition } from "react";
 import { dailyBridgeBonusXp, dailyBridgeGoals, type DailyBridgeGoal, type DailyBridgeProgress } from "@/lib/outclass/daily-goal";
 
 export function DailyGoalRing({ progress, endpoint }: { progress: DailyBridgeProgress; endpoint: string }) {
   const router = useRouter();
+  const reduce = useReducedMotion();
   const [saving, setSaving] = useState(false);
   const [refreshing, startTransition] = useTransition();
   const [message, setMessage] = useState("");
@@ -41,8 +43,9 @@ export function DailyGoalRing({ progress, endpoint }: { progress: DailyBridgePro
       <div className="oc-daily-goal-dial" aria-hidden="true">
         <svg viewBox="0 0 104 104">
           <circle cx="52" cy="52" r="45" />
-          <circle className="oc-daily-goal-arc" cx="52" cy="52" r="45" pathLength="100" transform="rotate(-90 52 52)"
-            strokeDasharray="100" strokeDashoffset={100 - fraction * 100} opacity={fraction ? 1 : 0} />
+          <motion.circle className="oc-daily-goal-arc" cx="52" cy="52" r="45" pathLength="100" transform="rotate(-90 52 52)"
+            strokeDasharray="100" initial={false} animate={{ strokeDashoffset: 100 - fraction * 100, opacity: fraction ? 1 : 0 }}
+            transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 185, damping: 23 }} />
         </svg>
         <strong>{completed}</strong>
       </div>

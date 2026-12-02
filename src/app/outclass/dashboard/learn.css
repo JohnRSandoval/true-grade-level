@@ -66,6 +66,33 @@
 .oc-learn-alternate-subject, .oc-learn-alternate-time { display: inline-flex; align-items: center; gap: 6px; }
 .oc-learn-alternate-subject { color: #bdd7f9; font-weight: 650; }
 .oc-learn-alternate-time { grid-area: 1 / 2; white-space: nowrap; }
+.oc-hero-up-next { font-size: .82rem; }
+.oc-learn-subject-filters, .oc-progression-ranges {
+  display: flex; gap: 6px; align-items: center;
+}
+.oc-learn-subject-filters { flex-wrap: wrap; }
+.oc-learn-subject-filters button, .oc-progression-ranges button {
+  min-height: 38px; padding: 6px 11px; border: 1px solid var(--oc-line); border-radius: 8px;
+  color: var(--oc-muted); font-size: .82rem; font-weight: 650;
+}
+.oc-learn-subject-filters button:hover, .oc-progression-ranges button:hover { color: var(--oc-text); }
+.oc-learn-subject-filters button[aria-pressed="true"], .oc-progression-ranges button[aria-pressed="true"] {
+  border-color: #436b9f; color: #e0efff; background: #24426a;
+}
+.oc-learn-filter-empty { color: var(--oc-muted); font-size: .86rem; padding-block: 9px; }
+.oc-learn-filter-empty a { color: #abd3ff; text-decoration: underline; text-underline-offset: .16em; }
+.oc-progression { padding: clamp(12px, 2.8vw, 23px); min-width: 0; border-radius: 15px; background: var(--oc-surface); }
+.oc-progression > header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+.oc-progression-ranges button { min-width: 45px; }
+.oc-progression-legend { display: flex; flex-wrap: wrap; gap: 12px 24px; margin: 11px 0 2px; }
+.oc-progression-legend > div { display: flex; align-items: baseline; gap: 7px; }
+.oc-progression-legend dt, .oc-progression-dates, .oc-progression-note { color: var(--oc-muted); font-size: .78rem; }
+.oc-progression-legend dd { color: #83bfff; font-size: 1.04rem; font-weight: 700; }
+.oc-progression-legend > div:last-child dd { color: #8ae0bd; }
+.oc-progression svg { display: block; width: 100%; height: clamp(100px, 15vw, 170px); }
+.oc-progression-grid { stroke: #2d405b; stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.oc-progression-dates { display: flex; justify-content: space-between; padding-inline: .85rem; }
+.oc-progression-note { margin-top: 8px; }
 
 @media (min-width: 620px) {
   .oc-learn-alternates ul { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
@@ -97,7 +124,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .oc-daily-goal-arc { transition: stroke-dashoffset 360ms ease, stroke 180ms ease; }
+  .oc-daily-goal-arc { transition: stroke 180ms ease; }
   .oc-daily-goal-bar span { transition: width 360ms ease, background-color 180ms ease; }
   .oc-learn-alternate { transition: transform 140ms ease, background-color 140ms ease; }
   .oc-learn-alternate:hover { transform: translateY(-2px); }

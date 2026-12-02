@@ -65,13 +65,15 @@ async function runOnce<T>(db: Db, key: string, work: () => Promise<T | null>): P
 }
 
 function presentQuestion(row: QuestionRow, source: "cache" | "generated" | "fallback") {
-  const { prompt, options, transferHook, estimatedSeconds } = row.payload;
+  const { prompt, options, transferHook, estimatedSeconds, mentalMathOnly } = row.payload;
   return {
     id: row.id,
     skill_node_id: row.skill_node_id,
     difficulty: row.difficulty,
     source,
-    question: publicQuestionSchema.parse({ prompt, options, transferHook, estimatedSeconds }),
+    question: publicQuestionSchema.parse({
+      prompt, options, transferHook, estimatedSeconds, ...(mentalMathOnly === true && { mentalMathOnly }),
+    }),
   };
 }
 

@@ -39,6 +39,10 @@ export function isOutclassMarketingPath(pathname: string): boolean {
   return pathname === "/" || /^\/(?:for-(?:homeschool|gifted|self-taught)|tools\/(?:math-for-coding|esa-guide)|blog(?:\/[a-z0-9-]+)?)$/.test(pathname);
 }
 
+export function isOutclassLegalPath(pathname: string): boolean {
+  return pathname === "/privacy" || pathname === "/terms";
+}
+
 export function outclassPath(path: string, brandedHost: boolean): string {
   return brandedHost ? path : path === "/" ? prefix : prefix + path;
 }

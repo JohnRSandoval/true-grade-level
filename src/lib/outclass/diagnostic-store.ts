@@ -190,6 +190,7 @@ async function renderView(db: Admin, row: OutclassDiagnosticSession, state = sta
     question: item ? {
       id: item.id, subject: item.subject, prompt: item.payload.prompt, options: item.payload.options,
       rising: diagnosticTierRising(recentSubject?.tier, item.tier),
+      ...(item.payload.mentalMathOnly === true && { mentalMathOnly: true }),
     } : null,
     result: completed ? {
       scores: diagnosticScoresSchema.parse(row.subject_scores_json),

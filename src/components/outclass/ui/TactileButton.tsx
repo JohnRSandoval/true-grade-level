@@ -6,7 +6,7 @@ import type { ComponentProps, MouseEventHandler, ReactNode } from "react";
 import { playOutclassSound } from "@/lib/outclass/sound";
 
 const MotionLink = motion.create(Link);
-const press = { y: 3 };
+const press = { y: 2, scale: 0.97 };
 
 type TactileProps = {
   children: ReactNode;
@@ -28,7 +28,7 @@ export function TactileLink({
     <MotionLink
       href={href}
       className={buttonClass(variant, className)}
-      whileTap={variant === "primary" ? press : undefined}
+      whileTap={press}
       onClick={variant === "primary" ? () => void playOutclassSound("tap") : undefined}
     >
       {children}
@@ -36,7 +36,7 @@ export function TactileLink({
   );
 }
 
-type ButtonProps = Pick<ComponentProps<"button">, "type" | "disabled" | "formAction" | "name" | "value">;
+type ButtonProps = Pick<ComponentProps<"button">, "type" | "disabled" | "formAction" | "name" | "value" | "aria-pressed">;
 
 export function TactileButton({
   children,
@@ -50,7 +50,7 @@ export function TactileButton({
       type="button"
       {...props}
       className={buttonClass(variant, className)}
-      whileTap={props.disabled || variant === "secondary" ? undefined : press}
+      whileTap={props.disabled ? undefined : press}
       onClick={(event) => {
         if (variant === "primary") void playOutclassSound("tap");
         onClick?.(event);

@@ -17,7 +17,7 @@ export function OutclassFooter() {
       { title: "Gifted and 2e learners", href: marketingPath("/for-gifted") },
       { title: "Self-taught builders", href: marketingPath("/for-self-taught") },
     ] },
-    { title: "Free tools", links: [
+    { title: "Free tools", id: "free-tools", links: [
       { title: "3-Minute True Grade Level Check", href: trueGradeCheckHref("footer-check") },
       { title: "Math for Coding & AI", href: marketingPath("/tools/math-for-coding") },
       { title: "Homeschool ESA funding guide", href: marketingPath("/tools/esa-guide") },
@@ -37,15 +37,24 @@ export function OutclassFooter() {
         </Link>
         <nav aria-label="Outclass footer" className="oc-public-footer-links">
           {groups.map(group => (
-            <div key={group.title}>
+            <div key={group.title} id={group.id}>
               <h2>{group.title}</h2>
               <ul>
                 {group.links.map(link => (
-                  <li key={link.href}><Link href={link.href}>{link.title}</Link></li>
+                  <li key={link.href}>
+                    {link.href.includes("#") ? <a href={link.href}>{link.title}</a> : <Link href={link.href}>{link.title}</Link>}
+                  </li>
                 ))}
               </ul>
             </div>
           ))}
+        </nav>
+      </div>
+      <div className="oc-public-footer-base oc-width">
+        <small>© 2026 Outclass</small>
+        <nav aria-label="Outclass legal">
+          <Link href={marketingPath("/privacy")}>Privacy</Link>
+          <Link href={marketingPath("/terms")}>Terms</Link>
         </nav>
       </div>
     </footer>

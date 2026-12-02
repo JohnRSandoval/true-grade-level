@@ -9,6 +9,7 @@ import { getPublicMasteryMap } from "@/lib/outclass/public-map-store";
 export const dynamic = "force-dynamic";
 const noStore = { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" };
 const labels = [[250, 80], [425, 174], [425, 294], [250, 388], [75, 294], [75, 174]];
+const metals = { bronze: "#eaba9d", silver: "#c3d9f5", gold: "#f7d58b", iridescent: "#acf2dc" };
 
 export async function GET(request: Request) {
   const query = new URL(request.url).searchParams;
@@ -24,8 +25,8 @@ export async function GET(request: Request) {
       <div style={{ display: "flex", flex: 1, alignItems: "center", justifyContent: "space-between" }}>
         <div style={{ display: "flex", flexDirection: "column", width: 510 }}>
           <div style={{ fontSize: 24, color: "#a7bddb" }}>{anonymousMapName(slug)}</div>
-          <div style={{ display: "flex", fontSize: 59, fontWeight: 700, lineHeight: 1.05, marginTop: 12 }}>6-Axis</div>
-          <div style={{ display: "flex", fontSize: 59, fontWeight: 700, lineHeight: 1.05 }}>Mastery Map</div>
+          <div style={{ display: "flex", fontSize: 56, fontWeight: 700, lineHeight: 1.05, marginTop: 12 }}>6-Axis</div>
+          <div style={{ display: "flex", fontSize: 56, fontWeight: 700, lineHeight: 1.05 }}>Mastery Map</div>
           <div style={{ display: "flex", flexDirection: "column", alignSelf: "flex-start", padding: "11px 17px",
             background: "#123054", borderRadius: 8, marginTop: 26 }}>
             <div style={{ fontSize: 17, color: "#bdcde4" }}>Peak grade delta</div>
@@ -33,6 +34,13 @@ export async function GET(request: Request) {
           </div>
           <div style={{ fontSize: 17, color: "#bdcde4", marginTop: 22 }}>Learning velocity</div>
           <div style={{ fontSize: 27, fontWeight: 700 }}>{`${map.velocity} skills/wk`}</div>
+          {map.showcase.length > 0 && <div style={{ display: "flex", flexDirection: "column", gap: 5, marginTop: 21 }}>
+            <div style={{ fontSize: 17, color: "#bdcde4" }}>Showcase badges</div>
+            {map.showcase.map(badge => <div key={badge.id} style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 18, color: metals[badge.rarity] }}>
+              <div style={{ display: "flex", width: 8, height: 8, borderRadius: 2, backgroundColor: metals[badge.rarity] }} />
+              {badge.title}
+            </div>)}
+          </div>}
         </div>
         <div style={{ display: "flex", width: 500, height: 490, position: "relative", borderRadius: 16, background: "#101c2f" }}>
           <svg width="500" height="348" viewBox="0 0 400 278" style={{ position: "absolute", top: 71, left: 0 }}>

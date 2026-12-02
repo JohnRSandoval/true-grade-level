@@ -59,6 +59,7 @@ export type DiagnosticView = {
     prompt: string;
     options: string[];
     rising: boolean;
+    mentalMathOnly?: boolean;
   } | null;
   result: { scores: SubjectRecord<SubjectEstimate>; velocity: number } | null;
 };

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { badgeRarities } from "./badges";
 import { MAX_OUTCLASS_GRADE } from "./grades";
 import { subjectIds } from "./generation/schemas";
 import { subjectLabels } from "./onboarding";
@@ -11,6 +12,7 @@ export const publicMapSchema = z.object({
     delta: z.number().int().min(-MAX_OUTCLASS_GRADE).max(MAX_OUTCLASS_GRADE),
   }).nullable(),
   velocity: z.number().int().nonnegative(),
+  showcase: z.array(z.object({ id: z.string(), title: z.string(), rarity: z.enum(badgeRarities) })).max(3).default([]),
 });
 
 export function anonymousMapName(slug: string) {

@@ -36,8 +36,9 @@ export function MasteryHexChart({
         {subjectIds.map((subject, index) => {
           if (grades[subject] === null) return null;
           const dot = point(index, ratios[index]);
-          return <motion.circle key={subject} r={selected === subject ? 6 : 4} initial={false}
-            animate={{ cx: dot.x, cy: dot.y }} transition={reduce ? { duration: 0 } : { duration: 0.45 }}
+          return <motion.circle key={subject} initial={false}
+            animate={{ cx: dot.x, cy: dot.y, r: selected === subject ? 6 : 4 }}
+            transition={reduce ? { duration: 0 } : { duration: 0.28, ease: "easeOut" }}
             className={selected === subject ? "oc-mastery-dot active" : "oc-mastery-dot"} />;
         })}
       </svg>

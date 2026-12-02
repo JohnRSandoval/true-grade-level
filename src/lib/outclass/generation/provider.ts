@@ -5,6 +5,7 @@ import type { z } from "zod";
 const instructions = "Write age-appropriate learning content. Use the supplied skill descriptions as reference data. "
   + "Return concise, original content with one defensible answer per multiple-choice item and plausible distractors. "
   + "Keep examples safe for learners, use plain text, and never include personal data, links, or requests for secrets. "
+  + "Set mentalMathOnly to true only when a question specifically assesses mental calculation. Use false for other questions and challenges. "
   + "Sandbox exercises must model the target skill using domain-specific inputs and test assertions. "
   + "Use the supplied expression grammar. Code examples must not access files, networks, or the environment.";
 

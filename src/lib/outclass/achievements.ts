@@ -15,7 +15,7 @@ export type SkillOutcome = {
 };
 
 type Activity =
-  | { kind: "lesson" | "diagnostic"; key: string; context: Json; results: SkillOutcome[] }
+  | { kind: "lesson" | "diagnostic" | "quick_verify"; key: string; context: Json; results: SkillOutcome[] }
   | {
     kind: "review"; key: string;
     context: { expected_review_at: string; passed: boolean; explanation: string };

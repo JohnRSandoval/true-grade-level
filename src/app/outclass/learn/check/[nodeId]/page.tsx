@@ -1,0 +1,46 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { z } from "zod";
+import { SkillCheck } from "@/components/outclass/learn/SkillCheck";
+import { SkillPractice } from "@/components/outclass/learn/SkillPractice";
+import { createOutclassAdminClient } from "@/lib/outclass/admin";
+import { requireOutclassAccount } from "@/lib/outclass/auth";
+import { outclassPath } from "@/lib/outclass/routing";
+import { checkDay, checkReceiptKey, getCheckItems, readCheckResult, workedSkillExample } from "@/lib/outclass/skill-check";
+import { skillCheckPath } from "@/lib/outclass/skill-check-contract";
+import { skillPracticeSteps } from "@/lib/outclass/skill-practice-steps";
+import "./skill-check.css";
+
+export const metadata: Metadata = { title: "Outclass skill check", robots: { index: false, follow: false } };
+
+export default async function SkillCheckPage({ params, searchParams }: {
+  params: Promise<{ nodeId: string }>;
+  searchParams: Promise<{ mode?: string; step?: string }>;
+}) {
+  const nodeId = z.uuid().safeParse((await params).nodeId).data;
+  if (!nodeId) notFound();
+  const query = await searchParams;
+  const path = "/learn/check/" + nodeId;
+  const practice = query.mode === "practice";
+  const { supabase, claims, brandedHost } = await requireOutclassAccount(practice ? path + "?mode=practice" : path);
+  const { data: node, error } = await supabase.from("outclass_skill_nodes")
+    .select("slug,title,subject_id,prerequisite_ids").eq("id", nodeId).maybeSingle();
+  if (error) throw error;
+  if (!node) notFound();
+
+  const steps = skillPracticeSteps(node);
+  const focus = typeof query.step === "string" && /^[0-2]$/.test(query.step) ? Number(query.step) : null;
+  const map = outclassPath("/dashboard?tab=map", brandedHost);
+  const check = skillCheckPath(nodeId, brandedHost);
+  const day = checkDay();
+  const admin = createOutclassAdminClient();
+  const initial = !practice && admin ? await readCheckResult(admin, claims.sub, checkReceiptKey(nodeId, day)) : null;
+  const items = !practice && !initial && admin ? await getCheckItems(admin, claims.sub, nodeId, node.slug, day) : null;
+  const example = practice && admin ? await workedSkillExample(admin, node) : null;
+
+  return <main className="oc-map-check">
+    {practice ? <SkillPractice title={node.title} steps={steps} focus={focus} check={check} map={map} example={example} />
+      : <SkillCheck title={node.title} day={day} questions={items?.map(item => item.question) ?? []} initial={initial}
+        endpoint={outclassPath(path + "/complete", brandedHost)} map={map} practice={skillCheckPath(nodeId, brandedHost, -1)} />}
+  </main>;
+}

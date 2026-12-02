@@ -27,6 +27,7 @@ const questionFields = {
   options: z.array(short).length(4),
   transferHook: copy,
   estimatedSeconds: z.number().int().min(10).max(150),
+  mentalMathOnly: z.boolean().nullable().optional(),
 };
 
 export const publicQuestionSchema = z.strictObject(questionFields);
@@ -110,6 +111,7 @@ export const transferChallengeSchema = z.strictObject({
   prompt: copy,
   hints: z.array(copy).length(2),
   expectedResponse: copy,
+  mentalMathOnly: z.boolean().nullable().optional(),
 });
 
 function lessonSchemaWith<Widget extends z.ZodType>(widget: Widget) {

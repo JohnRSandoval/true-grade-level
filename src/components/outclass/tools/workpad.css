@@ -1,0 +1,195 @@
+.oc-workpad-hud,
+.oc-lesson-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.oc-lesson-toolbar { justify-content: space-between; margin-bottom: 1rem; }
+
+.oc-workpad-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 1px solid var(--oc-line);
+  border-radius: 8px;
+  color: var(--oc-blue-light);
+  font-size: .84rem;
+  font-weight: 600;
+}
+
+.oc-workpad-trigger:hover { background: var(--oc-raised); color: var(--oc-text); }
+.oc-workpad-trigger[hidden],
+.oc-workpad-dialog [role="tabpanel"][hidden] { display: none; }
+
+.oc-workpad-dialog {
+  position: fixed;
+  inset: 0 0 0 auto;
+  margin: 0;
+  padding: 0;
+  width: min(420px, 100vw);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--oc-surface);
+  color: var(--oc-text);
+  color-scheme: dark;
+  border: 0;
+  border-inline-start: 1px solid var(--oc-line);
+  transform: translateX(100%);
+  transition: transform 180ms cubic-bezier(.2,.68,.25,1),
+    display 180ms allow-discrete, overlay 180ms allow-discrete;
+}
+
+.oc-workpad-dialog[open] { transform: translateX(0); }
+
+@starting-style {
+  .oc-workpad-dialog[open] { transform: translateX(100%); }
+}
+
+.oc-workpad-dialog::backdrop {
+  background: rgb(4 9 19 / .56);
+  opacity: 0;
+  transition: opacity 180ms ease, display 180ms allow-discrete, overlay 180ms allow-discrete;
+}
+
+.oc-workpad-dialog[open]::backdrop { opacity: 1; }
+
+@starting-style {
+  .oc-workpad-dialog[open]::backdrop { opacity: 0; }
+}
+
+.oc-workpad-panel { display: grid; gap: 16px; min-height: 100%; padding: 18px 22px 24px; align-content: start; }
+.oc-workpad-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.oc-workpad-header h2 { margin: 0; font-size: 1.24rem; font-weight: 700; }
+.oc-workpad-header button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 8px; color: var(--oc-muted); }
+.oc-workpad-header button:hover { color: var(--oc-text); background: var(--oc-raised); }
+
+.oc-workpad-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  border-bottom: 1px solid var(--oc-line);
+}
+
+.oc-workpad-tabs button {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 6px;
+  border-bottom: 2px solid transparent;
+  color: var(--oc-muted);
+  font-size: .88rem;
+  font-weight: 650;
+}
+
+.oc-workpad-tabs button[aria-selected="true"] { border-bottom-color: var(--oc-blue-light); color: var(--oc-text); }
+.oc-workpad-tabs button:disabled { color: #8f9eb5; cursor: default; }
+.oc-workpad-mental { color: var(--oc-muted); font-size: .86rem; }
+
+.oc-calculator { display: grid; gap: 11px; }
+.oc-calculator-settings { justify-self: end; display: flex; gap: 4px; }
+.oc-calculator-settings button { min-height: 32px; padding: 4px 8px; border-radius: 6px; color: var(--oc-muted); font-size: .8rem; }
+.oc-calculator-settings button[aria-pressed="true"] { background: #243754; color: #cde6ff; }
+.oc-calculator-entry,
+.oc-workpad-note-field { display: grid; gap: 6px; color: var(--oc-muted); font-size: .83rem; }
+
+.oc-calculator-entry input,
+.oc-workpad-notes textarea {
+  min-width: 0;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--oc-line);
+  background: var(--oc-canvas);
+  color: var(--oc-text);
+  font-size: 16px;
+}
+
+.oc-calculator-entry input { min-height: 48px; font-family: ui-monospace, monospace; }
+.oc-calculator-result { min-height: 24px; margin: 0; color: #afdbff; font-size: .87rem; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.oc-calculator-result[data-error="true"] { color: #ffc5bf; }
+.oc-calculator-keypad { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+
+.oc-calculator-keypad button {
+  display: grid;
+  min-height: 43px;
+  min-width: 0;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--oc-raised);
+  color: var(--oc-text);
+  font-size: .88rem;
+  font-weight: 650;
+}
+
+.oc-calculator-keypad button:hover,
+.oc-workpad-sketch-actions button:not(:disabled):hover { background: #243651; }
+.oc-calculator-keypad .oc-workpad-operator { color: #b9dcff; }
+.oc-calculator-keypad .oc-workpad-equals { grid-column: span 2; background: #2558a6; color: #fff; font-size: 1.05rem; }
+.oc-calculator-keypad .oc-workpad-equals:hover { background: #2c67ba; }
+
+.oc-workpad-notes { display: grid; gap: 13px; }
+.oc-workpad-notes textarea { resize: vertical; min-height: 108px; }
+.oc-workpad-pin { display: flex; gap: 9px; align-items: center; min-height: 38px; color: var(--oc-muted); font-size: .84rem; }
+.oc-workpad-pin input { width: 16px; height: 16px; flex: none; accent-color: var(--oc-cobalt); }
+.oc-workpad-sketch { padding-top: 4px; border-top: 1px solid var(--oc-line); }
+.oc-workpad-sketch summary { padding-block: 9px; color: var(--oc-text); cursor: pointer; font-size: .88rem; font-weight: 650; }
+
+.oc-workpad-sketch canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--oc-line);
+  border-radius: 8px;
+  background: var(--oc-canvas);
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.oc-workpad-sketch-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
+.oc-workpad-sketch-actions button { min-height: 39px; border-radius: 7px; background: var(--oc-raised); color: var(--oc-text); padding: 4px 9px; font-size: .82rem; }
+.oc-workpad-sketch-actions button:disabled { color: #8f9eb5; }
+
+@media (min-width: 960px) {
+  .oc-shell:has(.oc-workpad-dialog[open]) :is(.oc-diagnostic, .oc-lesson) {
+    width: min(var(--oc-workpad-content-max), calc(100% - 454px));
+    margin-inline: max(17px, calc((100% - 420px - var(--oc-workpad-content-max)) / 2)) auto;
+  }
+
+  .oc-diagnostic { --oc-workpad-content-max: 850px; }
+  .oc-lesson { --oc-workpad-content-max: 46rem; }
+  .oc-workpad-dialog::backdrop { background: rgb(4 9 19 / .22); }
+}
+
+@media (max-width: 600px) {
+  .oc-workpad-dialog {
+    inset: auto 0 0;
+    width: 100%;
+    height: auto;
+    max-height: 87dvh;
+    border: 0;
+    border-top: 1px solid var(--oc-line);
+    border-radius: 14px 14px 0 0;
+    transform: translateY(100%);
+  }
+
+  .oc-workpad-dialog[open] { transform: translateY(0); }
+  .oc-workpad-panel { gap: 12px; padding: 10px 16px calc(16px + env(safe-area-inset-bottom)); }
+
+  @starting-style {
+    .oc-workpad-dialog[open] { transform: translateY(100%); }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oc-workpad-dialog,
+  .oc-workpad-dialog::backdrop { transition: none; }
+}

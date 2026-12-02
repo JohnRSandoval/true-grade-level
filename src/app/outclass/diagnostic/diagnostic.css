@@ -26,13 +26,14 @@
 
 .oc-diagnostic-hud-top {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 8px;
   margin-bottom: 14px;
 }
 
-.oc-diagnostic-hud-top span {
+.oc-diagnostic-timer {
   color: var(--oc-muted);
   font-variant-numeric: tabular-nums;
 }

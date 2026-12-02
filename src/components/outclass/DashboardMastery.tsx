@@ -1,12 +1,12 @@
 "use client";
 
-import { ArrowRight, Check, Circle, Dot, LockKeyhole, Play, TriangleAlert } from "lucide-react";
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Check, Circle, Dot, Play, TriangleAlert } from "lucide-react";
+import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { MasteryHexChart } from "./MasteryHexChart";
-import { TactileLink } from "./ui/TactileButton";
-import { dashboardLessonPath, type DashboardBridge, type DashboardNode, type SubjectGrades } from "@/lib/outclass/dashboard";
+import { SkillDetailDrawer } from "./SkillDetailDrawer";
+import type { DashboardBridge, DashboardNode, SubjectGrades } from "@/lib/outclass/dashboard";
 import { subjectIds } from "@/lib/outclass/generation/schemas";
-import { formatGradeEquivalent } from "@/lib/outclass/grades";
+import { prerequisiteMastery } from "@/lib/outclass/mastery-graph";
 import { subjectLabels } from "@/lib/outclass/onboarding";
 import { playOutclassSound } from "@/lib/outclass/sound";
 import type { OutclassSkillTier, OutclassSubjectId } from "@/lib/outclass/types";
@@ -19,10 +19,11 @@ const tiers = [
 ] as const;
 const skillStates = {
   mastered: { icon: Check, label: "Mastered" },
+  inferred_mastered: { icon: Check, label: "Inferred mastered" },
   next: { icon: Play, label: "Up next" },
   gap: { icon: TriangleAlert, label: "Micro-gap" },
   in_progress: { icon: Dot, label: "In progress" },
-  unmapped: { icon: LockKeyhole, label: "Unmapped" },
+  unmapped: { icon: Circle, label: "Unmapped" },
 } as const;
 const routePositions = [10, 22, 34, 25, 13, 20, 31, 19];
 
@@ -48,18 +49,17 @@ export function DashboardMastery({ brandedHost, grades, nodes, bridges, initialS
   const [selected, setSelected] = useState<OutclassSubjectId>(first);
   const [tier, setTier] = useState(() => startingTier(nodes, first, bridges, grade));
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const skillFocus = useRef<HTMLDivElement>(null);
+  const evidence = useMemo(() => prerequisiteMastery(nodes), [nodes]);
   const subject = nodes.filter(node => node.subject_id === selected);
   const visible = subject.filter(node => node.tier === tier);
-  const next = bridges.find(bridge => bridge.target.subject_id === selected && bridge.target.tier === tier && bridge.target.status !== "gap");
+  const next = bridges.find(bridge => bridge.target.subject_id === selected && bridge.target.tier === tier
+    && bridge.target.status !== "gap" && evidence.get(bridge.target.id)?.status !== "inferred_mastered");
   const active = selectedId ? visible.find(node => node.id === selectedId) : null;
-  const activeBridge = active ? bridges.find(bridge => bridge.target.id === active.id) : null;
+  const activeBridge = active ? bridges.find(bridge => bridge.target.id === active.id) : undefined;
   const points = visible.map((_, index) => routePositions[index % routePositions.length] + "," + (index + 0.5) * 10).join(" ");
   const mastered = subject.filter(node => node.status === "mastered").length;
 
-  useEffect(() => {
-    if (selectedId) skillFocus.current?.scrollIntoView({ block: "nearest" });
-  }, [selectedId]);
+  const inferred = subject.filter(node => evidence.get(node.id)?.status === "inferred_mastered").length;
 
   return (
     <section className="oc-app-panel oc-map-panel" aria-labelledby="oc-map-heading">
@@ -80,7 +80,8 @@ export function DashboardMastery({ brandedHost, grades, nodes, bridges, initialS
         <section className="oc-skill-path" aria-labelledby="oc-skill-path-heading">
           <header>
             <h2 id="oc-skill-path-heading">{subjectLabels[selected]} skill path</h2>
-            <p aria-live="polite">{mastered} of {subject.length} skills mastered</p>
+            <p aria-live="polite">{mastered} of {subject.length} directly mastered
+              {inferred > 0 && <> · {inferred} inferred</>}</p>
           </header>
           <div className="oc-path-tiers" role="group" aria-label="School tier">
             {tiers.map(option => (
@@ -99,12 +100,14 @@ export function DashboardMastery({ brandedHost, grades, nodes, bridges, initialS
               </svg>
               <ol aria-label={tiers.find(option => option.id === tier)?.label + " skills"}>
                 {visible.map((node, index) => {
-                  const state = node.id === next?.target.id ? "next" : node.status;
+                  const proof = evidence.get(node.id);
+                  const state = node.id === next?.target.id ? "next" : proof?.status ?? node.status;
                   const { icon: Icon, label } = skillStates[state];
+                  const explanation = proof?.status === "inferred_mastered" ? "Evidenced by " + proof.source.title : undefined;
                   return (
                     <li key={node.id} style={{ "--step-x": routePositions[index % routePositions.length] + "%" } as CSSProperties}>
-                      <button type="button" className="oc-skill-step" data-skill-state={state}
-                        aria-pressed={selectedId === node.id} aria-controls="oc-skill-focus"
+                      <button type="button" className="oc-skill-step" data-skill-state={state} title={explanation}
+                        aria-haspopup="dialog" aria-expanded={selectedId === node.id}
                         onClick={() => { setSelectedId(node.id); void playOutclassSound("tap"); }}>
                         <span className="oc-skill-marker"><Icon size={18} aria-hidden="true" /></span>
                         <span className="oc-skill-label"><strong>{node.title}</strong><small>{label}</small></span>
@@ -115,17 +118,8 @@ export function DashboardMastery({ brandedHost, grades, nodes, bridges, initialS
               </ol>
             </div>
           ) : <p className="oc-review-unavailable"><Circle size={14} aria-hidden="true" /> No skills are available in this tier.</p>}
-          <div id="oc-skill-focus" ref={skillFocus} hidden={!active} className="oc-skill-focus">
-            {active && <>
-              <div><strong>{active.title}</strong><span className="oc-grade-chip">{formatGradeEquivalent(active.grade_equivalent)}</span></div>
-              {activeBridge && <>
-                <p>{activeBridge.concept}</p>
-                <TactileLink href={dashboardLessonPath(activeBridge, brandedHost)}>
-                  Practice from {subjectLabels[activeBridge.source.subject_id]} <ArrowRight size={16} aria-hidden="true" />
-                </TactileLink>
-              </>}
-            </>}
-          </div>
+          {active && <SkillDetailDrawer node={active} bridge={activeBridge} brandedHost={brandedHost}
+            evidence={evidence.get(active.id) ?? { status: active.status }} onClose={() => setSelectedId(null)} />}
         </section>
       </div>
     </section>

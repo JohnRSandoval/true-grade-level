@@ -1,16 +1,23 @@
 import type { Metadata } from "next";
 import { AppShell } from "@/components/outclass/AppShell";
 import { DashboardMastery } from "@/components/outclass/DashboardMastery";
-import { LearnPanel, ProfilePanel } from "@/components/outclass/DashboardPanels";
+import { ProfilePanel } from "@/components/outclass/DashboardPanels";
+import { LearnPanel } from "@/components/outclass/LearnPanel";
 import { ShareMapControl } from "@/components/outclass/ShareMapControl";
 import { BadgeShelf } from "@/components/outclass/gamification/BadgeShelf";
+import { BadgeShowcase } from "@/components/outclass/gamification/BadgeMedal";
+import { DiagnosticHistory } from "@/components/outclass/profile/DiagnosticHistory";
+import { AccountSettings } from "@/components/outclass/profile/AccountSettings";
 import { requireOutclassAccount } from "@/lib/outclass/auth";
 import { progressCelebration } from "@/lib/outclass/achievements";
+import { showcaseBadges } from "@/lib/outclass/badges";
 import { defaultDailyBridgeGoal } from "@/lib/outclass/daily-goal";
 import {
-  alternateDashboardBridges, dashboardBadgeProgress, dashboardBridges, dashboardGrades, graphForLearner, peakGradeDelta, projectedGradeGain,
+  dashboardBadgeProgress, dashboardBridges, dashboardGrades, dashboardLessonPath, graphForLearner, peakGradeDelta, projectedGradeGain,
 } from "@/lib/outclass/dashboard";
+import { hasOutclassPassword } from "@/lib/outclass/profile";
 import { activeStreak, rollingMastery } from "@/lib/outclass/progress-metrics";
+import { mixedDailyPath, progressionSeries, utcProgressionStart } from "@/lib/outclass/progression";
 import { dueReview } from "@/lib/outclass/reviews";
 import { outclassPath } from "@/lib/outclass/routing";
 import "./progress.css";
@@ -30,15 +37,16 @@ export default async function OutclassDashboard({
     { user_id: claims.sub },
     { onConflict: "user_id", ignoreDuplicates: true },
   );
-  const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
-  const [profile, recent, due, definitions, owned, receipt, catalog, skills, transfers, diagnostics, daily, publicMap] = await Promise.all([
-    supabase.from("outclass_profiles").select("xp,streak_days,last_active_date,current_grade,school_status,primary_goal,focus_subjects,daily_bridge_goal,parent_email")
+  const now = Date.now();
+  const weekAgo = now - 7 * 86_400_000;
+  const [profile, events, due, definitions, owned, receipt, catalog, skills, transfers, diagnostics, daily, publicMap, pins] = await Promise.all([
+    supabase.from("outclass_profiles").select("xp,streak_days,last_active_date,current_grade,school_status,primary_goal,focus_subjects,daily_bridge_goal,parent_email,display_name")
       .eq("user_id", claims.sub).maybeSingle(),
-    supabase.from("outclass_progress_events").select("upgraded_skills,observed_mastery_seconds")
-      .eq("user_id", claims.sub).gte("occurred_at", weekAgo),
+    supabase.from("outclass_progress_events").select("occurred_at,xp_awarded,upgraded_skills,observed_mastery_seconds")
+      .eq("user_id", claims.sub).gte("occurred_at", utcProgressionStart(now, 30)).order("occurred_at", { ascending: false }),
     dueReview(supabase, claims.sub).catch(() => undefined),
     supabase.from("outclass_achievements").select("*").order("title"),
-    supabase.from("outclass_user_achievements").select("achievement_id").eq("user_id", claims.sub),
+    supabase.from("outclass_user_achievements").select("achievement_id,unlocked_at").eq("user_id", claims.sub),
     typeof progress === "string" && progress.length <= 180 ? supabase.from("outclass_progress_events").select("*")
       .eq("user_id", claims.sub).eq("event_key", progress).maybeSingle() : null,
     supabase.from("outclass_skill_nodes").select("*").order("grade_equivalent").order("slug"),
@@ -48,8 +56,9 @@ export default async function OutclassDashboard({
       .eq("user_id", claims.sub).eq("status", "completed").order("completed_at", { ascending: false }).limit(2),
     supabase.rpc("outclass_daily_bridge_progress").single(),
     supabase.from("outclass_public_maps").select("slug").eq("user_id", claims.sub).maybeSingle(),
+    supabase.from("outclass_profiles").select("showcase_badge_ids").eq("user_id", claims.sub).maybeSingle(),
   ]);
-  const stats = rollingMastery(recent.data ?? []);
+  const stats = rollingMastery((events.data ?? []).filter(event => Date.parse(event.occurred_at) >= weekAgo));
   const review = due === undefined ? undefined
     : due?.outclass_skill_nodes ? { id: due.skill_node_id, title: due.outclass_skill_nodes.title } : null;
   const history = diagnostics.data ?? [];
@@ -62,6 +71,11 @@ export default async function OutclassDashboard({
     completed: daily.data.completed,
     bonusXp: daily.data.bonus_xp,
   } : null;
+  const path = mixedDailyPath(bridges, focus, dailyGoal?.completed ?? 0);
+  const points = events.error ? null : progressionSeries(events.data ?? [], now);
+  const badges = definitions.data ?? [];
+  const earned = owned.data ?? [];
+  const showcase = pins.error ? [] : showcaseBadges(badges, earned, pins.data?.showcase_badge_ids ?? null);
   const grade = profile.data?.current_grade ?? null;
   const canShare = profile.data?.parent_email === null
     && ["high_school", "college", "out_of_school"].includes(profile.data.school_status ?? "")
@@ -82,15 +96,22 @@ export default async function OutclassDashboard({
     <AppShell dashboard={outclassPath("/dashboard", brandedHost)} momentum={momentum} notice={message}
       event={receipt?.data ? progressCelebration(receipt.data) : null}
       panels={{
-        learn: <LearnPanel bridge={bridges[0]} alternates={alternateDashboardBridges(bridges, focus)}
+        learn: <LearnPanel path={path} bridges={bridges} points={points}
           dailyGoal={dailyGoal} review={review} momentum={momentum} brandedHost={brandedHost} />,
         map: <DashboardMastery brandedHost={brandedHost} grades={grades} nodes={nodes} bridges={bridges}
           initialSubject={focus[0]} grade={grade} share={share} />,
-        badges: <BadgeShelf badges={definitions.data ?? []} earned={owned.data?.map(badge => badge.achievement_id) ?? []}
+        badges: <BadgeShelf badges={badges} earned={earned}
+          selected={showcase.map(badge => badge.id)} brandedHost={brandedHost}
+          endpoint={pins.error ? null : outclassPath("/dashboard/showcase", brandedHost)}
+          practice={path[0] ? dashboardLessonPath(path[0], brandedHost) : outclassPath("/dashboard?tab=map", brandedHost)}
           progress={dashboardBadgeProgress(nodes, history, momentum.streak, grade)} />,
         profile: <ProfilePanel settings={profile.data} email={typeof claims.email === "string" ? claims.email : null}
           brandedHost={brandedHost} averageDays={stats.averageDays} peakDelta={peakGradeDelta(grades, grade)}
-          projection={projectedGradeGain(history)} share={share} />,
+          projection={projectedGradeGain(history)} share={share}
+          showcase={<BadgeShowcase badges={showcase} />}
+          history={<DiagnosticHistory currentGrades={grades} brandedHost={brandedHost} />}
+          accountSecurity={<AccountSettings displayName={profile.data?.display_name ?? null}
+            passwordAvailable={hasOutclassPassword(claims.app_metadata)} brandedHost={brandedHost} />} />,
       }} />
   );
 }

@@ -51,6 +51,7 @@ export function seededLesson(
         prompt: `${practice.prompt}\n${options}`,
         hints: [`Recall this idea from ${source.title.toLowerCase()}: ${anchor.explanation}`, concept],
         expectedResponse: `${answer}. ${practice.explanation}`,
+        ...(practice.mentalMathOnly === true && { mentalMathOnly: true }),
       },
       {
         prompt: `Give a different example where you could use “${target.title}.” Explain how you would check your reasoning.`,

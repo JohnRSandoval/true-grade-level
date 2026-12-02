@@ -46,7 +46,7 @@ export const runStateSchema = z.object({
 
 export type RunState = z.infer<typeof runStateSchema>;
 
-type Choice = { prompt: string; options: string[]; hints: string[] };
+type Choice = { prompt: string; options: string[]; hints: string[]; mentalMathOnly?: boolean };
 type Studio = Extract<LessonWidget, { kind: "studio_critique" }>;
 
 export type LessonStep =

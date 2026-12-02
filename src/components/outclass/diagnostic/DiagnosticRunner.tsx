@@ -8,6 +8,7 @@ import { subjectIds } from "@/lib/outclass/generation/schemas";
 import { durationOptions, subjectLabels } from "@/lib/outclass/onboarding";
 import { outclassLoginPath, outclassPath } from "@/lib/outclass/routing";
 import type { OutclassDiagnosticDuration } from "@/lib/outclass/types";
+import { WorkpadDrawer } from "../tools/WorkpadDrawer";
 import { OutclassCard } from "../ui/OutclassCard";
 import { TactileButton, TactileLink } from "../ui/TactileButton";
 import { DiagnosticReveal } from "./DiagnosticReveal";
@@ -153,8 +154,8 @@ export function DiagnosticRunner({ duration, initial, endpoint, diagnosticPath, 
   useEffect(() => {
     if (!item || !running || breakRemaining !== null || busy || remaining <= 0) return;
     const keyboard = (event: KeyboardEvent) => {
-      if (event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
-        || (event.target instanceof HTMLElement && event.target.closest("input,textarea,select,[contenteditable]"))) return;
+      if (event.defaultPrevented || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+        || (event.target instanceof Element && event.target.closest("input,textarea,select,[contenteditable],[data-outclass-workpad]"))) return;
       if (/^[1-4]$/.test(event.key)) {
         event.preventDefault();
         void send({ action: "answer", itemId: item.id, choice: Number(event.key) - 1 });
@@ -194,7 +195,10 @@ export function DiagnosticRunner({ duration, initial, endpoint, diagnosticPath, 
       <div className="oc-diagnostic-hud">
         <div className="oc-diagnostic-hud-top">
           <strong>{showQuestion ? `Question ${Math.min(answered + 1, total)} of ${total}` : `${answered} of ${total} questions completed`}</strong>
-          <span aria-label="Active time remaining">{formatTimer(remaining)} left</span>
+          <div className="oc-workpad-hud">
+            <span className="oc-diagnostic-timer" aria-label="Active time remaining">{formatTimer(remaining)} left</span>
+            {item && <WorkpadDrawer questionKey={item.id} mentalMathOnly={item.mentalMathOnly} available={showQuestion && !timeUp} />}
+          </div>
         </div>
         <div className="oc-diagnostic-segments" aria-label="Subject progress">
           {subjectIds.map(subject => (
@@ -212,12 +216,12 @@ export function DiagnosticRunner({ duration, initial, endpoint, diagnosticPath, 
             <motion.section key={item.id}
               initial={reduced ? false : { opacity: 0, y: 7 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: reduced ? 0 : 0.22 }}>
+              transition={{ duration: reduced ? 0 : 0.14, ease: "easeOut" }}>
               <div className="oc-diagnostic-topic">
                 <span>{subjectLabels[item.subject]}</span>
                 {item.rising && <motion.span className="oc-diagnostic-rising"
                   initial={reduced ? false : { opacity: 0.45 }}
-                  animate={{ opacity: 1 }} transition={{ duration: reduced ? 0 : 0.55 }}>
+                  animate={{ opacity: 1 }} transition={{ duration: reduced ? 0 : 0.14 }}>
                   Difficulty rising ↑
                 </motion.span>}
               </div>

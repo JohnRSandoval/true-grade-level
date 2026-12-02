@@ -3,6 +3,7 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { LessonAction, LessonSubmission, LessonView, RunFeedback } from "@/lib/outclass/lessons/contract";
+import { WorkpadDrawer } from "../tools/WorkpadDrawer";
 import { ProgressBar } from "../ui/ProgressBar";
 import { TactileButton, TactileLink } from "../ui/TactileButton";
 import { CodeSandbox } from "../widgets/CodeSandbox";
@@ -116,9 +117,15 @@ export function LessonRunner({ title, source, dashboard, endpoint, studioEndpoin
 
   return (
     <main className="oc-lesson">
-      <a className="oc-inline-link" href={dashboard}>Back to dashboard</a>
+      <div className="oc-lesson-toolbar">
+        <a className="oc-inline-link" href={dashboard}>Back to dashboard</a>
+        {view && stage < 5 && <WorkpadDrawer key={view.runId} questionKey={String(stage)} canPin
+          mentalMathOnly={step?.kind === "anchor" || step?.kind === "transfer" ? step.choice.mentalMathOnly : undefined} />}
+      </div>
       <h1 className="oc-lesson-title">{title}</h1>
-      <p className="oc-lesson-source">Build on {source}.</p>
+      {stage <= 1 ? <p className="oc-lesson-source oc-lesson-connection">
+        Use your strength in <strong>{source}</strong> to learn <strong>{title}</strong>.
+      </p> : <p className="oc-lesson-source">Build on {source}.</p>}
       <div className="oc-lesson-progress">
         <div><span>{label}</span><span className="oc-nowrap">{view?.xp ?? startingXp} XP</span></div>
         <ProgressBar value={progress} label="Lesson progress" />
@@ -128,8 +135,8 @@ export function LessonRunner({ title, source, dashboard, endpoint, studioEndpoin
       <AnimatePresence initial={false} mode="wait">
         <motion.section key={stage} className="oc-lesson-panel" aria-label={label}
           initial={reduceMotion ? false : { opacity: 0, x: 14 }}
-          animate={{ opacity: 1, x: 0 }} exit={reduceMotion ? undefined : { opacity: 0, x: -14 }}
-          transition={{ duration: reduceMotion ? 0 : 0.17 }}>
+          animate={{ opacity: 1, x: 0 }} exit={reduceMotion ? undefined : { opacity: 0, x: -6, transition: { duration: .055 } }}
+          transition={{ duration: reduceMotion ? 0 : .125, ease: "easeOut" }}>
           <h2 className="sr-only" ref={stepHeading} tabIndex={-1}>{label}</h2>
           {!step && <div className="oc-lesson-widget">
             <p>Start with a quick check, try the interactive bridge, then practice the new skill twice.</p>

@@ -1,0 +1,67 @@
+"use client";
+
+import { ArrowRight, BookOpen, Check, FlaskConical, X } from "lucide-react";
+import { useEffect, useId, useRef } from "react";
+import { dashboardLessonPath, type DashboardBridge, type DashboardNode } from "@/lib/outclass/dashboard";
+import { formatGradeEquivalent } from "@/lib/outclass/grades";
+import type { MapEvidence } from "@/lib/outclass/mastery-graph";
+import { skillCheckPath } from "@/lib/outclass/skill-check-contract";
+import { skillPracticeSteps } from "@/lib/outclass/skill-practice-steps";
+import { TactileLink } from "./ui/TactileButton";
+import "./skill-drawer.css";
+
+export function SkillDetailDrawer({ node, evidence, bridge, brandedHost, onClose }: {
+  node: DashboardNode;
+  evidence: MapEvidence;
+  bridge?: DashboardBridge;
+  brandedHost: boolean;
+  onClose: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const title = useId();
+  const practice = bridge ? dashboardLessonPath(bridge, brandedHost) : skillCheckPath(node.id, brandedHost, -1);
+  const status = evidence.status;
+  const proved = status === "mastered" || status === "inferred_mastered";
+  const detail = status === "inferred_mastered" ? "Evidenced by " + evidence.source.title
+    : status === "mastered" ? "Directly mastered" : status === "gap" ? "Micro-gap"
+      : status === "in_progress" ? "In progress" : "Unmapped";
+
+  useEffect(() => {
+    if (!dialog.current?.open) dialog.current?.showModal();
+  }, []);
+
+  return <dialog id="oc-skill-drawer" ref={dialog} aria-labelledby={title} className="oc-skill-drawer" onClose={onClose}>
+    <div className="oc-skill-drawer-inner">
+      <header>
+        <p>{formatGradeEquivalent(node.grade_equivalent)}</p>
+        <button className="oc-skill-drawer-close" type="button" aria-label="Close skill details" autoFocus
+          onClick={() => dialog.current?.close()}><X size={21} aria-hidden="true" /></button>
+        <h2 id={title}>{node.title}</h2>
+        <p className="oc-skill-evidence" data-evidence={status}>
+          {proved && <Check size={17} aria-hidden="true" />}{detail}
+        </p>
+      </header>
+      <div className="oc-skill-drawer-actions">
+        <TactileLink href={skillCheckPath(node.id, brandedHost)}>
+          <FlaskConical size={17} aria-hidden="true" /> Quick Verify (1 min)
+        </TactileLink>
+        <TactileLink href={practice} variant="secondary">
+          <BookOpen size={17} aria-hidden="true" /> Practice Bridge
+        </TactileLink>
+      </div>
+      {bridge && <p className="oc-skill-drawer-concept">{bridge.concept}</p>}
+      <section className="oc-skill-subskills" aria-label="Skills to practice">
+        <h3>Break down the skill</h3>
+        <ul>
+          {skillPracticeSteps(node).map((step, index) => <li key={step}>
+            <span>{step}</span>
+            <a className="oc-inline-link" href={skillCheckPath(node.id, brandedHost, index)}
+              aria-label={"Practice: " + step}>
+              {status === "gap" ? "Fix this micro-gap" : "Practice this step"} <ArrowRight size={16} aria-hidden="true" />
+            </a>
+          </li>)}
+        </ul>
+      </section>
+    </div>
+  </dialog>;
+}

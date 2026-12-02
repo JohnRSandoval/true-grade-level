@@ -40,14 +40,30 @@ function graphPath(label: string, value: number, min: number, max: number, progr
 }
 
 function BridgeCanvas({ step, value }: { step: Step; value: number }) {
-  const { slider } = step.widget;
+  const { slider, title, instructions } = step.widget;
   const progress = Math.max(0, Math.min(1, (value - slider.min) / (slider.max - slider.min)));
-  const path = graphPath(slider.label, value, slider.min, slider.max, progress);
+  const label = /paint|pigment|hue|color/i.test(slider.label + " " + title) ? "color " + slider.label : slider.label;
+  const ratio = /paint|pigment/i.test(label)
+    ? (instructions + " " + step.concept).match(/(\d+(?:\.\d+)?)\s*:\s*(\d+(?:\.\d+)?)/)
+    : null;
+  const firstShare = Number(ratio?.[1]);
+  const secondShare = Number(ratio?.[2]);
+  const proportions = slider.min >= 0 && firstShare > 0 && secondShare > 0 && Number.isFinite(firstShare + secondShare);
+  const firstAmount = proportions ? value * firstShare / (firstShare + secondShare) : 0;
+  const secondAmount = value - firstAmount;
+  const path = graphPath(label, value, slider.min, slider.max, progress);
   return (
     <svg className="oc-lesson-canvas" viewBox="0 0 240 140" role="img"
-      aria-label={slider.label + " at " + value}>
-      <path className="oc-lesson-gridline" d="M18 20V120H222 M18 70H222 M120 20V120" />
-      {path ? <path d={path} className="oc-lesson-graph" /> : <>
+      aria-label={slider.label + " at " + value + (proportions
+        ? ", pigment amounts " + Math.round(firstAmount * 100) / 100 + " and " + Math.round(secondAmount * 100) / 100 : "")}>
+      {proportions ? <>
+        <path className="oc-lesson-gridline" d="M18 20V120H222" />
+        <rect x="18" y="35" width={Math.max(0, firstAmount / slider.max * 204)} height="28" rx="5" fill="#5fa9ff" />
+        <rect x="18" y="78" width={Math.max(0, secondAmount / slider.max * 204)} height="28" rx="5" fill="#f6ca57" />
+      </> : path ? <>
+        <path className="oc-lesson-gridline" d="M18 20V120H222 M18 70H222 M120 20V120" />
+        <path d={path} className="oc-lesson-graph" />
+      </> : <>
         <rect x="28" y="38" width={50 + 52 * progress} height="60" rx="8" fill="#5fa9ff" />
         <rect x={169 - 38 * progress} y="38" width={43 + 31 * (1 - progress)} height="60" rx="8"
           fill={"hsl(31 90% " + (18 + 54 * progress) + "%)"} />

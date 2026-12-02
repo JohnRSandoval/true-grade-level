@@ -68,6 +68,8 @@ export type OutclassDiagnosticSession = {
   completed_at: string | null;
   responses_json: Json[];
   subject_scores_json: { [key: string]: Json | undefined };
+  runner_revision: number;
+  runner_state: { [key: string]: Json | undefined };
 };
 
 export type OutclassItem = {
@@ -156,6 +158,18 @@ export type Database = {
       outclass_record_progress: {
         Args: { learner_id: string; activity_key: string; activity_kind: string; results: Json; activity_context: Json };
         Returns: Json;
+      };
+      outclass_complete_diagnostic: {
+        Args: {
+          learner_id: string;
+          session_id: string;
+          expected_revision: number;
+          final_state: Json;
+          final_responses: Json;
+          final_scores: Json;
+          skill_results: Json;
+        };
+        Returns: boolean;
       };
     };
     Enums: {

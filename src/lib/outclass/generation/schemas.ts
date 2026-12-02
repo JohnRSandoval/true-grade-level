@@ -78,6 +78,28 @@ function lessonSchemaWith<Widget extends z.ZodType>(widget: Widget) {
   });
 }
 
+const sandboxTestValue = z.union([z.number(), z.boolean()]);
+export const generatedCodeLessonSchema = lessonSchemaWith(z.strictObject({
+  ...widgetHeader,
+  kind: z.literal("code_sandbox"),
+  language: z.literal("javascript"),
+  starterCode: z.literal("result = ___"),
+  testCases: z.array(z.strictObject({ input: sandboxTestValue, expectedOutput: sandboxTestValue })).min(3).max(4),
+}));
+
+export function normalizeGeneratedCodeLesson(value: z.infer<typeof generatedCodeLessonSchema>): Lesson {
+  const { widget } = value.bridge;
+  return {
+    ...value,
+    bridge: { ...value.bridge, widget: {
+      ...widget,
+      testCases: widget.testCases.map(test => ({
+        input: String(test.input), expectedOutput: String(test.expectedOutput),
+      })),
+    } },
+  };
+}
+
 export const lessonSchema = lessonSchemaWith(bridgeWidget);
 const lessonsByWidget = {
   visual_bridge: lessonSchemaWith(visualBridgeSchema),

@@ -5,7 +5,8 @@ import { formatGradeEquivalent } from "../grades";
 import { seededLesson } from "./fallback";
 import { getValidatedGeneration, type GenerationProvider } from "./provider";
 import {
-  isUsableLesson, isUsableQuestion, lessonSchema, lessonSchemaForWidget, publicQuestionSchema, questionBatchSchema, questionSchema,
+  generatedCodeLessonSchema, isUsableLesson, isUsableQuestion, lessonSchema, lessonSchemaForWidget,
+  normalizeGeneratedCodeLesson, publicQuestionSchema, questionBatchSchema, questionSchema,
   type Lesson, type LessonRequest, type Question, type QuestionRequest,
 } from "./schemas";
 
@@ -180,7 +181,7 @@ export async function generateLesson(
       const fresh = await cachedLesson(db, key, widget);
       if (fresh) return fresh;
 
-      const lesson = await getValidatedGeneration(provider, lessonSchemaForWidget(widget), "outclass_lesson", {
+      const input = {
         task: "Create a three-stage lesson with an anchor check, an interactive bridge, and two distinct target challenges. Give two progressively specific hints per challenge.",
         style: "Keep each instruction, hint, or explanation to one short sentence. Use concrete, short examples.",
         source: describeSkill(source),
@@ -188,9 +189,15 @@ export async function generateLesson(
         bridge: concept,
         widget,
         ...(widget === "code_sandbox" && {
-          sandbox: "Ask the learner to complete one expression using only the scalar variable input. Start starterCode with 'result = ___' and optionally add a short comment with context. The editor supports arithmetic, comparisons, boolean operators, and JavaScript conditional expressions. It cannot call functions, access properties, or execute loops. Use three or four distinct numeric or boolean inputs and numeric or boolean outputs with at least two different results. Use exact outputs with at most three decimal places. Illustrate the target concept with a calculation or decision rule. For the two transfer checks, ask the learner to pick a rule or predict an outcome. Keep each expected response to one expression or sentence.",
+          sandbox: "Pick one numeric or true/false calculation within the target skill. Simplify the examples to fit the editor. The only input variable is named input. Give three or four different inputs whose results change with input. For example, when a filtered group always has ten total outcomes and input is its count of successes, ask for the fraction of successes. Then inputs 2, 5, and 8 give 0.2, 0.5, and 0.8. Use the example structure with a rule appropriate to the target. Keep each result to at most three decimal places. Use arithmetic, comparisons, boolean operators, or conditionals. No function calls, randomness, loops, or properties. For each transfer check ask learners to pick a rule or predict an outcome, with one short expected response.",
         }),
-      }, value => isUsableLesson(value, widget));
+      };
+      const lesson = widget === "code_sandbox"
+        ? await getValidatedGeneration(provider, generatedCodeLessonSchema, "outclass_code_lesson", input,
+          value => isUsableLesson(normalizeGeneratedCodeLesson(value), widget))
+          .then(value => value && normalizeGeneratedCodeLesson(value))
+        : await getValidatedGeneration(provider, lessonSchemaForWidget(widget), "outclass_lesson", input,
+          value => isUsableLesson(value, widget));
       if (!lesson) return null;
 
       const { data, error } = await db.from("outclass_item_bank").upsert({

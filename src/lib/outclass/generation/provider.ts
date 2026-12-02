@@ -11,9 +11,9 @@ export function createGenerationProvider() {
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) return null;
   const client = new OpenAI({ apiKey, timeout: 15_000, maxRetries: 0 });
-  const model = process.env.OUTCLASS_OPENAI_MODEL || "gpt-5-mini";
-
   return async <Output>(schema: z.ZodType<Output>, name: string, input: object): Promise<unknown> => {
+    const model = process.env.OUTCLASS_OPENAI_MODEL
+      || (name === "outclass_code_lesson" ? "gpt-4.1-mini" : "gpt-5-mini");
     const response = await client.responses.create({
       model,
       instructions,

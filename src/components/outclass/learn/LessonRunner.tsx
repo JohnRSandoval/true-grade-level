@@ -94,7 +94,7 @@ export function LessonRunner({ title, source, dashboard, endpoint, studioEndpoin
       if (data.view && (response.ok || response.status === 409)) {
         setView(data.view);
         setFeedback(data.feedback ?? data.view.feedback);
-        if (response.status === 409) setSync("Showing the progress saved in another tab.");
+        if (response.status === 409) setSync("The lesson changed. Review the current step to continue.");
       } else {
         setError(data.error ?? "We couldn’t save that step. Try again.");
       }
@@ -147,7 +147,8 @@ export function LessonRunner({ title, source, dashboard, endpoint, studioEndpoin
             </TactileButton>
           </div>}
           {(step?.kind === "anchor" || step?.kind === "transfer") &&
-            <ChoiceCheck choice={step.choice} busy={busy} onChoose={index => void submit({ kind: "choice", index })} />}
+            <ChoiceCheck key={view?.version} choice={step.choice} busy={busy}
+              onChoose={index => void submit({ kind: "choice", index })} />}
           {(step?.kind === "visual_bridge" || step?.kind === "code_sandbox") &&
             <p className="oc-lesson-source mb-4">{step.concept}</p>}
           {step?.kind === "visual_bridge" &&

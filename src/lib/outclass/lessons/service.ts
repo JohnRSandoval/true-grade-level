@@ -3,12 +3,13 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createGenerationProvider } from "../generation/provider";
 import { bridgeConcept } from "../generation/fallback";
-import { generateLesson } from "../generation/service";
+import { generateLesson, replacementTransfer } from "../generation/service";
 import { lessonSchema, type Lesson } from "../generation/schemas";
 import { seededSandbox, seededVisual } from "../generation/simulations";
+import { readTransferChoice } from "../generation/transfer-choice";
 import { verifyStudioPass } from "../studio/service";
 import type { Database } from "../types";
-import { passesAnalogy, transferChoices, visualPairs } from "./checks";
+import { passesAnalogy, visualPairs } from "./checks";
 import { runStateSchema, type LessonStep, type LessonSubmission, type RunFeedback, type RunState } from "./contract";
 import { lessonDatabase, type LessonRunRow } from "./database";
 import type { LessonRoute } from "./route-id";
@@ -100,8 +101,9 @@ function currentStep(lesson: Lesson, run: LessonRunRow, state: RunState): Lesson
         strengthHint: challenge.hints.join(" "), rubric: widget.rubric,
       };
     }
-    const { prompt, options } = transferChoices(lesson, run.stage - 3);
-    return { kind: "transfer", index: run.stage - 2, choice: { prompt, options, hints: challenge.hints,
+    const choice = readTransferChoice(challenge);
+    if (!choice) throw new LessonRunError(503, "This transfer question is temporarily unavailable.");
+    return { kind: "transfer", index: run.stage - 2, choice: { prompt: choice.prompt, options: choice.options, hints: challenge.hints,
       ...(challenge.mentalMathOnly === true && { mentalMathOnly: true }) } };
   }
 
@@ -135,7 +137,38 @@ async function lessonForStage(db: Db, run: LessonRunRow) {
   };
 }
 
+async function ensureTransferQuestion(db: Db, run: LessonRunRow): Promise<LessonRunRow> {
+  if ((run.stage !== 3 && run.stage !== 4) || run.widget === "studio_critique") return run;
+  const lesson = lessonSchema.parse(run.payload_json);
+  const index = run.stage - 3;
+  if (readTransferChoice(lesson.transfer[index])) return run;
+
+  const sibling = lesson.transfer[1 - index];
+  const replacement = await replacementTransfer(db, run.target_node_id, [
+    lesson.anchor.prompt, readTransferChoice(sibling)?.prompt ?? sibling.prompt,
+  ]);
+  if (!replacement || !readTransferChoice(replacement)) {
+    throw new LessonRunError(503, "This transfer question is temporarily unavailable.");
+  }
+  lesson.transfer[index] = replacement;
+
+  // A submission from a browser that still shows the old choices must refresh.
+  const { data, error } = await lessonDatabase(db).from("outclass_lesson_runs")
+    .update({ payload_json: lesson, version: run.version + 1 })
+    .eq("id", run.id).eq("user_id", run.user_id).eq("stage", run.stage).eq("version", run.version)
+    .select("*").maybeSingle();
+  if (error) throw error;
+  if (data) return data;
+  const latest = await readRun(db, run.user_id, run.id, {
+    sourceId: run.source_node_id, targetId: run.target_node_id, widget: run.widget,
+  });
+  if (!latest) throw new LessonRunError(404, "This lesson run is unavailable.");
+  if (latest.version <= run.version) throw new LessonRunError(503, "This transfer question is temporarily unavailable.");
+  return ensureTransferQuestion(db, latest);
+}
+
 export async function showLessonRun(db: Db, userId: string, run: LessonRunRow) {
+  run = await ensureTransferQuestion(db, run);
   const lesson = await lessonForStage(db, run);
   const state = runStateSchema.parse(run.state_json);
   const { data: profile, error } = await db.from("outclass_profiles").select("xp").eq("user_id", userId).maybeSingle();
@@ -175,8 +208,8 @@ async function assess(
     }
   }
   if ((run.stage === 3 || run.stage === 4) && widget.kind !== "studio_critique" && submission.kind === "choice") {
-    const transfer = transferChoices(lesson, run.stage - 3);
-    if (submission.index >= transfer.options.length) return null;
+    const transfer = readTransferChoice(lesson.transfer[run.stage - 3]);
+    if (!transfer || submission.index >= transfer.options.length) return null;
     return { correct: submission.index === transfer.correctIndex, message: transfer.explanation };
   }
   return null;
@@ -185,9 +218,11 @@ async function assess(
 export async function submitLessonRun(
   db: Db, userId: string, route: LessonRoute, runId: string, version: number, submission: LessonSubmission,
 ) {
-  const run = await readRun(db, userId, runId, route);
-  if (!run) throw new LessonRunError(404, "This lesson run is unavailable.");
-  if (run.version !== version || run.stage === 5) return { run, stale: true };
+  const existing = await readRun(db, userId, runId, route);
+  if (!existing) throw new LessonRunError(404, "This lesson run is unavailable.");
+  if (existing.version !== version || existing.stage === 5) return { run: existing, stale: true };
+  const run = await ensureTransferQuestion(db, existing);
+  if (run.version !== version) return { run, stale: true };
 
   const lesson = await lessonForStage(db, run);
   const state = runStateSchema.parse(run.state_json);

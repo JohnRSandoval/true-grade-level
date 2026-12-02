@@ -70,7 +70,7 @@ async function findSession(
   else query = query.eq("status", "in_progress").eq("duration_minutes", lookup.duration);
   const { data, error } = await query.order("started_at", { ascending: false }).limit(1).maybeSingle();
   if (error) throw error;
-  return data;
+  return data && data.duration_minutes !== 3 ? { ...data, duration_minutes: data.duration_minutes } : null;
 }
 
 async function findItem(db: Admin, itemId: string, forSelection = false): Promise<BankItem | null> {
@@ -173,6 +173,7 @@ async function chooseNextItem(
 }
 
 async function renderView(db: Admin, row: OutclassDiagnosticSession, state = stateSchema.parse(row.runner_state)): Promise<DiagnosticView> {
+  if (row.duration_minutes === 3) throw new DiagnosticError(404, "Diagnostic not found.");
   const responses = getAnswers(row);
   const completed = row.status === "completed";
   const [item, profile] = await Promise.all([

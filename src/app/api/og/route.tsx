@@ -1,90 +1,122 @@
 import { ImageResponse } from "next/og";
-import { DOMAIN_META, DOMAIN_ORDER, type DomainId } from "@/lib/domains";
-import { awaitingReveal, getPublicSkillMap, scoreAttempt, toSkillMap } from "@/lib/pilot-diagnostic";
+import { masteryChartCenter, masteryPoint, masteryPolygon } from "@/lib/outclass/mastery-chart";
+import { awaitingReveal, scoreAttempt, toSkillMap } from "@/lib/pilot-diagnostic";
 import { pilotJson } from "@/lib/pilot-http";
 import { getPilotOwner } from "@/lib/pilot-owner";
-import { readOwnedAttempt } from "@/lib/pilot-storage";
+import { ATTEMPT_ID } from "@/lib/pilot-storage";
+import { legacyResultMap, radarValue, resultMapOverlay, sprintResultMap, type ResultMap } from "@/lib/sprint/result-map";
+import { getOwnedCheckAttempt, getPublicCheckResult } from "@/lib/sprint/result-store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const AXES: Record<DomainId, string> = {
-  quantitative_math: "Math",
-  systems_and_cs: "Systems",
-  verbal_and_rhetoric: "Verbal",
-  scientific_reasoning: "Science",
-};
+async function privateMap(id: string): Promise<ResultMap | null> {
+  if (!ATTEMPT_ID.test(id)) return null;
+  const owner = await getPilotOwner();
+  if (!owner) return null;
+  const { legacy, sprint } = await getOwnedCheckAttempt(id, owner);
+  if (sprint) return sprint.completed_at && sprint.result_json ? sprintResultMap(sprint.result_json) : null;
+  if (legacy) return legacy.completed_at && !awaitingReveal(legacy) ? legacyResultMap(toSkillMap(scoreAttempt(legacy))) : null;
+  return null;
+}
 
-function points(scores: Record<DomainId, number>) {
-  return DOMAIN_ORDER.map((domain) => {
-    const angle = DOMAIN_META[domain].axisAngleDeg * Math.PI / 180;
-    const radius = Math.max(12, Math.min(100, scores[domain])) * 1.65;
-    return `${250 + Math.cos(angle) * radius},${244 + Math.sin(angle) * radius}`;
-  }).join(" ");
+function CardRadar({ primary, secondary }: { primary: ResultMap; secondary: ResultMap | null }) {
+  const compared = resultMapOverlay(primary, secondary);
+  const { axes } = compared.axes.length > 0 ? compared : resultMapOverlay(primary, null);
+  const count = axes.length;
+  const showRadar = count >= 3;
+  const numbered = count > 6 || axes.some(axis => axis.title.length > 15);
+  const chartTop = numbered ? 18 : 57;
+  const displayedAxes = axes.slice(0, 15);
+  const first = axes.map(axis => radarValue(axis.primary));
+  const second = axes.map(axis => axis.secondary ? radarValue(axis.secondary) : 0);
+
+  function shape(ratios: number[], fill: string, stroke: string) {
+    if (!ratios.some(Boolean)) return null;
+    const points = masteryPolygon(ratios);
+    return <g>
+      <polygon points={points} fill="none" stroke={stroke} strokeWidth="11" strokeOpacity="0.11" />
+      <polygon points={points} fill={fill} fillOpacity="0.28" stroke={stroke} strokeWidth="3.2" />
+      {ratios.map((ratio, index) => {
+        if (!ratio) return null;
+        const point = masteryPoint(index, ratio, count);
+        return <circle key={axes[index].id} cx={point.x} cy={point.y} r="4" fill={stroke} />;
+      })}
+    </g>;
+  }
+
+  return <div style={{ display: "flex", position: "relative", width: 530, height: 490,
+    borderRadius: 18, border: "1px solid #2c425f", background: "#101d31" }}>
+    {showRadar && <svg width="500" height="348" viewBox="0 0 400 278"
+      style={{ position: "absolute", top: chartTop, left: 15 }}>
+      {[0.33, 0.66, 1].map(level => <polygon key={level} points={masteryPolygon(axes.map(() => level))}
+        fill="none" stroke="#405677" strokeWidth="1.4" />)}
+      {axes.map(({ id }, index) => {
+        const end = masteryPoint(index, 1, count);
+        return <line key={id} x1={masteryChartCenter.x} y1={masteryChartCenter.y} x2={end.x} y2={end.y} stroke="#405677" />;
+      })}
+      {shape(second, "#329f7f", "#79deb9")}
+      {shape(first, "#387fd9", "#82bffa")}
+    </svg>}
+    {showRadar && axes.map(({ id, title }, index) => {
+      const center = masteryPoint(index, 1.4, count);
+      return <div key={id} style={{ position: "absolute", display: "flex", alignItems: "center", justifyContent: "center",
+        left: 15 + center.x * 1.25 - 57, top: chartTop + center.y * 1.25 - 10, width: 114, height: 20,
+        color: "#e5eefc", fontSize: 16, fontWeight: 700 }}>
+        {numbered ? String(index + 1) : title}
+      </div>;
+    })}
+    {(!showRadar || numbered) && <div style={{ display: "flex", flexWrap: "wrap", width: 492,
+      position: "absolute", left: 19, top: showRadar ? 379 : 90 }}>
+      {displayedAxes.map(({ id, title, primary: value }, index) => <div key={id} style={{
+        display: "flex", width: 164, height: 18, alignItems: "center", color: "#d5e4fb", fontSize: 13 }}>
+        {showRadar ? `${index + 1}. ${title.length > 22 ? title.slice(0, 21) + "…" : title}`
+          : [title, value.gradeLabel].filter(Boolean).join(" ")}
+      </div>)}
+      {count > displayedAxes.length && <div style={{ display: "flex", color: "#a9bfdc", fontSize: 13 }}>
+        {`+${count - displayedAxes.length} more subjects`}
+      </div>}
+    </div>}
+  </div>;
 }
 
 export async function GET(request: Request) {
   const query = new URL(request.url).searchParams;
   const ownerId = query.get("private");
   const token = query.get("slug");
-  const other = ownerId ? null : query.get("vs");
-
-  const attempt = ownerId ? await readOwnedAttempt(ownerId, await getPilotOwner()) : null;
-  const primary = ownerId
-    ? attempt?.completed_at && !awaitingReveal(attempt) ? toSkillMap(scoreAttempt(attempt)) : null
-    : await getPublicSkillMap(token ?? "demo-maya");
+  const other = query.get("vs");
+  const [primary, secondary] = await Promise.all([
+    ownerId ? privateMap(ownerId) : getPublicCheckResult(token ?? "demo-maya").then(result => result?.map ?? null),
+    other && other !== token ? getPublicCheckResult(other).then(result => result?.map ?? null) : null,
+  ]);
   if (!primary) return pilotJson({ error: "Skill map not found." }, 404);
 
-  const secondary = other && other !== token ? await getPublicSkillMap(other) : null;
-  const title = secondary ? "Compare skill maps" : token || ownerId ? "True Grade Level skill map" : "Your skills take different shapes";
+  const overlay = resultMapOverlay(primary, secondary);
+  const title = secondary ? "Compare skill maps" : token || ownerId ? "3-minute skill map" : "Your skills take different shapes";
   const caption = secondary
-    ? "Two shapes from the same short check."
-    : `${primary.sampled} questions sampled across four domains.`;
-  const signal = primary.signal ? `Strongest signal · ${DOMAIN_META[primary.signal].shortLabel}` : "Early estimate across four domains";
-
-  const labels = [
-    { domain: "quantitative_math", left: 200, top: 45, centered: true },
-    { domain: "systems_and_cs", left: 425, top: 232, centered: false },
-    { domain: "verbal_and_rhetoric", left: 200, top: 430, centered: true },
-    { domain: "scientific_reasoning", left: 20, top: 232, centered: false },
-  ] as const;
+    ? overlay.axes.length ? `Two maps across ${overlay.axes.length} shared subjects.` : "The maps have no subjects in common."
+    : `${primary.sampled} questions sampled across ${primary.axes.length} subjects.`;
+  const strongest = primary.axes.find(axis => axis.id === primary.signal);
 
   return new ImageResponse((
-    <div style={{
-      display: "flex", width: "100%", height: "100%", background: "#080E1A",
-      color: "#f8fafc", padding: 54, alignItems: "center", justifyContent: "space-between",
-    }}>
-      <div style={{ display: "flex", flexDirection: "column", width: 525, justifyContent: "center" }}>
-        <div style={{ fontSize: 23, fontWeight: 700, color: "#93c5fd" }}>TRUE GRADE LEVEL</div>
-        <div style={{ fontSize: 62, fontWeight: 700, lineHeight: 1.05, marginTop: 24 }}>{title}</div>
-        <div style={{ fontSize: 25, color: "#cbd5e1", marginTop: 20 }}>{caption}</div>
-        <div style={{ fontSize: 21, color: "#a7f3d0", marginTop: 36 }}>
-          {secondary ? "Blue · first map     Green · second map" : signal}
+    <div style={{ display: "flex", flexDirection: "column", width: "100%", height: "100%",
+      background: "#080e1a", color: "#f2f6ff", padding: "42px 52px 34px" }}>
+      <div style={{ display: "flex", flex: 1, alignItems: "center", justifyContent: "space-between" }}>
+        <div style={{ display: "flex", flexDirection: "column", width: 495, justifyContent: "center" }}>
+          <div style={{ display: "flex", fontSize: 27, fontWeight: 700, color: "#9ac6ff" }}>Outclass.</div>
+          <div style={{ display: "flex", fontSize: 57, fontWeight: 700, lineHeight: 1.02, marginTop: 17 }}>{title}</div>
+          <div style={{ display: "flex", fontSize: 23, color: "#bfcee5", marginTop: 20 }}>{caption}</div>
+          {secondary && overlay.axes.length > 0 ? <div style={{ display: "flex", gap: 22, fontSize: 17, fontWeight: 650, marginTop: 24 }}>
+            <span style={{ color: "#82bffa" }}>Blue · First map</span>
+            <span style={{ color: "#79deb9" }}>Mint · Friend’s map</span>
+          </div> : strongest && <div style={{ display: "flex", fontSize: 19, color: "#79deb9", marginTop: 24 }}>
+            {strongest.title + " showed the strongest signal."}
+          </div>}
         </div>
+        <CardRadar primary={primary} secondary={secondary} />
       </div>
-      <div style={{
-        display: "flex", position: "relative", width: 505, height: 490,
-        borderRadius: 24, border: "1px solid #334155", background: "#0f172a",
-      }}>
-        <svg width="500" height="488" viewBox="0 0 500 488">
-          {[36, 68, 100].map((ring) => (
-            <polygon key={ring} points={points({
-              quantitative_math: ring, systems_and_cs: ring,
-              verbal_and_rhetoric: ring, scientific_reasoning: ring,
-            })} fill="none" stroke="#334155" strokeWidth="2" />
-          ))}
-          <line x1="85" y1="244" x2="415" y2="244" stroke="#334155" strokeWidth="2" />
-          <line x1="250" y1="79" x2="250" y2="409" stroke="#334155" strokeWidth="2" />
-          <polygon points={points(primary.scores)} fill="#3b82f6" fillOpacity="0.24" stroke="#60a5fa" strokeWidth="4" />
-          {secondary && <polygon points={points(secondary.scores)} fill="#34d399" fillOpacity="0.18" stroke="#6ee7b7" strokeWidth="4" />}
-        </svg>
-        {labels.map(({ domain, left, top, centered }) => (
-          <div key={domain} style={{
-            display: "flex", position: "absolute", top, left,
-            width: centered ? 100 : 70, justifyContent: centered ? "center" : "flex-start",
-            fontSize: 15, color: "#cbd5e1",
-          }}>{AXES[domain]}</div>
-        ))}
+      <div style={{ display: "flex", height: 36, alignItems: "center", color: "#a9d4ff", fontSize: 21, fontWeight: 600 }}>
+        Free 3-min check by Outclass · Beat my shape →
       </div>
     </div>
   ), {
@@ -92,7 +124,7 @@ export async function GET(request: Request) {
     headers: {
       "Cache-Control": "private, no-store",
       "X-Robots-Tag": "noindex",
-      ...(ownerId ? { "Content-Disposition": 'attachment; filename="true-grade-level-map.png"' } : {}),
+      ...(ownerId || query.get("download") === "1" ? { "Content-Disposition": 'attachment; filename="outclass-3-minute-check.png"' } : {}),
     },
   });
 }

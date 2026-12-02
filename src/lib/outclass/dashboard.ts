@@ -69,8 +69,14 @@ export function diagnosticGrades(session?: Diagnostic, subjects: readonly Subjec
   }));
 }
 
-export function dashboardGrades(nodes: DashboardNode[], session?: Diagnostic, subjects: readonly SubjectOption[] = starterSubjects): SubjectGrades {
+export function dashboardGrades(
+  nodes: DashboardNode[], session?: Diagnostic, subjects: readonly SubjectOption[] = starterSubjects, sprint?: Diagnostic,
+): SubjectGrades {
   const grades = diagnosticGrades(session, subjects);
+  if (sprint) {
+    const sampled = diagnosticGrades(sprint, subjects);
+    for (const { id } of subjects) grades[id] ??= sampled[id];
+  }
   for (const node of nodes) {
     if (node.status === "mastered" && Object.hasOwn(grades, node.subject_id)) {
       grades[node.subject_id] = Math.max(grades[node.subject_id] ?? 0, node.grade_equivalent);

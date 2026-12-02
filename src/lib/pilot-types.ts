@@ -1,6 +1,8 @@
 import type { SubmittedResponseInput } from "./irt";
 import type { DiagnosticMode, DomainId } from "./domains";
 
+export const LEGACY_RESULT_SLUG = /^[a-z0-9][a-z0-9-]{0,13}-[a-f0-9]{6}$/;
+
 export interface PublicSkillMap {
   token: string;
   scores: Record<DomainId, number>;

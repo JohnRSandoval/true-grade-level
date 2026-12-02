@@ -41,7 +41,7 @@ export const metadata: Metadata = {
     template: "%s | True Grade Level",
   },
   description:
-    "Sample your skills across Math, Systems & CS, Verbal, and Science. See an early map of your answers in three minutes.",
+    "See your estimated grade by subject, from Kindergarten through College Yr 6, with a free 3-minute check by Outclass.",
   openGraph: {
     title: "True Grade Level | Three-Minute Skill Check",
     description:
@@ -60,7 +60,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "True Grade Level | Three-Minute Skill Check",
     description:
-      "Try a three-minute adaptive check across four domains and compare skill maps with friends.",
+      "Try the 3-minute adaptive check by Outclass and compare skill maps with friends.",
     images: ["/api/og"],
   },
 };

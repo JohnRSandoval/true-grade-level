@@ -6,13 +6,15 @@ import { DOMAIN_META, DOMAIN_ORDER, type DomainId } from "@/lib/domains";
 import type { resultEvidence } from "@/lib/pilot-diagnostic";
 import type { AnswerReview } from "@/lib/pilot-report";
 import type { LessonProgress, PublicSkillMap } from "@/lib/pilot-types";
+import { legacyResultMap, type ResultMap } from "@/lib/sprint/result-map";
 import { AnswerReportPanel } from "./AnswerReportPanel";
 import { DemoMapControls } from "./DemoMapControls";
 import { PilotMapControls } from "./PilotMapControls";
+import { MasteryRadar } from "./MasteryRadar";
+import { OutclassBridgeCard } from "./OutclassBridgeCard";
+import { SprintShareControls } from "./SprintShareControls";
 import { SpikyRadarChart, type RadarDomainValues, type RadarSeries } from "./SpikyRadarChart";
 import { SubSkillDrawer, type SkillSelection } from "./SubSkillDrawer";
-import { WaitlistSignup } from "./WaitlistSignup";
-import { PilotHandoff } from "./outclass/marketing/PilotHandoff";
 
 type Evidence = ReturnType<typeof resultEvidence>;
 
@@ -29,6 +31,7 @@ function radarValues(map: PublicSkillMap, evidence?: Evidence) {
 interface Props {
   map: PublicSkillMap;
   secondary?: PublicSkillMap | null;
+  mixed?: ResultMap | null;
   exampleEvidence?: Evidence;
   secondaryExampleEvidence?: Evidence;
   owned?: {
@@ -43,12 +46,12 @@ interface Props {
   };
 }
 
-export function ResultDashboard({ map, secondary, exampleEvidence, secondaryExampleEvidence, owned }: Props) {
+export function ResultDashboard({ map, secondary, mixed, exampleEvidence, secondaryExampleEvidence, owned }: Props) {
   const [selection, setSelection] = useState<SkillSelection | null>(null);
   const [selectedSeries, setSelectedSeries] = useState<RadarSeries>("primary");
   const name = owned ? "Your map" : map.demoName || "Shared map";
   const secondaryName = secondary?.demoName || "Friend’s map";
-  const title = secondary && !owned ? "Compare skill maps" : owned ? "Your skill map" : "Shared skill map";
+  const title = (secondary || mixed) && !owned ? "Compare skill maps" : owned ? "Your skill map" : "Shared skill map";
   const totalSkills = owned?.evidence.reduce((total, subject) => total + subject.skills.length, 0) ?? map.sampled;
   const deepDivePath = owned?.canDeepDive ? `/diagnostic?mode=deep&resume=${owned.id}` : null;
   const promoteDeepDive = owned?.canDeepDive && map.sampled === 12 && owned.correctCount >= 10;
@@ -56,6 +59,7 @@ export function ResultDashboard({ map, secondary, exampleEvidence, secondaryExam
   const comparingExamples = Boolean(exampleEvidence && secondaryExampleEvidence);
   const viewingSecondary = comparingExamples && selectedSeries === "secondary";
   const evidence = viewingSecondary ? secondaryExampleEvidence : primaryEvidence;
+  const versus = mixed?.token ?? secondary?.token;
 
   function selectFromChart(domain: DomainId, series: RadarSeries) {
     const nextSeries = comparingExamples ? series : "primary";
@@ -93,7 +97,6 @@ export function ResultDashboard({ map, secondary, exampleEvidence, secondaryExam
                 Share or save your map
               </a>
             )}
-            {owned && <div><PilotHandoff attemptId={owned.id} /></div>}
             {owned && deepDivePath && promoteDeepDive && (
               <div className="mt-5 border-t border-slate-700 pt-4">
                 <p className="max-w-sm text-sm leading-relaxed text-slate-200">
@@ -111,20 +114,23 @@ export function ResultDashboard({ map, secondary, exampleEvidence, secondaryExam
                 Take the check and compare
               </Link>
             )}
-            {exampleEvidence && <DemoMapControls token={map.token} versus={secondary?.token} />}
+            {exampleEvidence && <DemoMapControls token={map.token} versus={versus} />}
+            {!owned && !exampleEvidence && <div className="mt-4">
+              <SprintShareControls token={map.token} versus={versus} />
+            </div>}
           </div>
-          <SpikyRadarChart primaryName={name} primaryScores={radarValues(map, primaryEvidence)}
+          {mixed ? <MasteryRadar primary={legacyResultMap(map, Object.fromEntries(
+            primaryEvidence?.map(row => [row.domain, row.estimatedGrade]) ?? []
+          ))} secondary={mixed} primaryName={name} /> : <SpikyRadarChart primaryName={name} primaryScores={radarValues(map, primaryEvidence)}
             secondaryName={secondary ? secondaryName : undefined}
             secondaryScores={secondary ? radarValues(secondary, secondaryExampleEvidence) : null} animateReveal={Boolean(owned)}
             selectedDomain={selection?.domain} selectedSeries={selectedSeries}
             onSelectDomain={primaryEvidence ? selectFromChart : undefined}
-            showLegend={Boolean(secondary || primaryEvidence)} />
+            showLegend={Boolean(secondary || primaryEvidence)} />}
         </div>
       </section>
 
       {owned && <AnswerReportPanel id={owned.id} review={owned.answerReview} missedCount={map.sampled - owned.correctCount} />}
-      {exampleEvidence && <WaitlistSignup demo={map.token} />}
-
       {comparingExamples && (
         <div role="group" aria-label="Example learner skill breakdown" className="mt-6 flex flex-wrap gap-2 text-sm">
           {(["primary", "secondary"] as const).map((series) => (
@@ -144,6 +150,8 @@ export function ResultDashboard({ map, secondary, exampleEvidence, secondaryExam
           reviewAvailable={!owned || Boolean(owned.answerReview)}
           selection={selection} onSelect={setSelection} />
       )}
+
+      {owned ? <OutclassBridgeCard mode="legacy" slug={owned.id} /> : <OutclassBridgeCard mode="public" />}
 
       {owned && (
         <>
@@ -165,7 +173,7 @@ export function ResultDashboard({ map, secondary, exampleEvidence, secondaryExam
             </Link>
           </section>
           <section id="share-map" aria-label="Share or save your map" className="scroll-mt-20">
-            <PilotMapControls id={owned.id} initialToken={owned.shareToken} initialRecognized={owned.recognized} />
+            <PilotMapControls id={owned.id} initialToken={owned.shareToken} initialRecognized={owned.recognized} versus={versus} />
           </section>
           <div className="mt-8 flex flex-wrap gap-5 text-sm font-semibold">
             {deepDivePath && !promoteDeepDive && (

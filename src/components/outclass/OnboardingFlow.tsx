@@ -48,6 +48,7 @@ const notices: Record<string, string> = {
   guardian_account_failed: "We couldn’t set up a guardian account. Confirm your email and use an account that hasn’t finished learner setup.",
   family_unavailable: "Account setup couldn’t load. Please try again.",
   import_unavailable: "That skill map couldn’t be opened. Use a valid share link or continue without importing.",
+  sprint_unavailable: "We couldn’t reopen this sprint result. Use the browser where you took the check.",
   config: "Signup and sign-in are currently unavailable.",
 };
 
@@ -214,6 +215,7 @@ export function OnboardingFlow({
         <ProgressBar value={draft.step * 25} label="Onboarding progress" />
       </div>
       <OutclassCard className="oc-onboarding-card">
+        {notice === "sprint_unavailable" && <p role="status" className="oc-auth-message">{status}</p>}
         <AnimatePresence mode="wait" initial={false} custom={direction}>
           <motion.section
             key={draft.step}

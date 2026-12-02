@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 import { postPilot, trackPilot } from "@/lib/pilot-client";
 
 export function PilotMapControls({
-  id, initialToken, initialRecognized,
-}: { id: string; initialToken: string | null; initialRecognized?: boolean }) {
+  id, initialToken, initialRecognized, versus,
+}: { id: string; initialToken: string | null; initialRecognized?: boolean; versus?: string }) {
   const [token, setToken] = useState(initialToken);
   const [recognized, setRecognized] = useState(initialRecognized);
   const [status, setStatus] = useState("");
@@ -39,8 +39,8 @@ export function PilotMapControls({
 
   const sharePath = token ? `/r/${token}` : null;
   async function copyLink() {
-    if (!sharePath) return;
-    const url = new URL(sharePath, window.location.origin).href;
+    if (!token) return;
+    const url = new URL("/diagnostic?" + new URLSearchParams({ challenge: token }), window.location.origin).href;
     try {
       await navigator.clipboard.writeText(url);
       trackPilot(id, "link_copy");
@@ -69,9 +69,10 @@ export function PilotMapControls({
             <button type="button" disabled={busy} onClick={() => void setSharing(true)}
               className="btn-secondary rounded-xl px-4 py-2 font-semibold">Create share link</button>
           )}
-          <a href={`/api/og?private=${id}`} download="true-grade-level-map.png"
+          <a href={"/api/og?" + new URLSearchParams({ private: id, ...(versus && { vs: versus }) })}
+            download="outclass-3-minute-check.png"
             onClick={() => trackPilot(id, "card_request")}
-            className="rounded-xl px-3 py-2 text-blue-300 hover:text-blue-200">Save image</a>
+            className="rounded-xl px-3 py-2 text-blue-300 hover:text-blue-200">Save card image</a>
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2 text-sm">

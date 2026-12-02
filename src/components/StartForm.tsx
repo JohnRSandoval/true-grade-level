@@ -20,7 +20,7 @@ export function StartForm({ challengeToken }: { challengeToken?: string }) {
         </a>
       </div>
       <p className="mt-4 text-xs font-medium text-slate-400 sm:text-sm">
-        12 adaptive questions · no account required
+        12–18 adaptive questions · no account required
       </p>
     </div>
   );

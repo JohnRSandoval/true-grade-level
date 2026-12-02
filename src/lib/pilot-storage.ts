@@ -1,6 +1,7 @@
 import path from "node:path";
+import { DOMAIN_ORDER, type DomainId } from "./domains";
 import { mutateLocalPilotData, readLocalPilotData } from "./pilot-local-store";
-import type { PilotAttempt, PilotResultRecord, PublicSkillMap } from "./pilot-types";
+import { LEGACY_RESULT_SLUG, type PilotAttempt, type PilotResultRecord, type PublicSkillMap } from "./pilot-types";
 import { getSupabaseServerClient } from "./supabase";
 
 const TABLE = "pilot_attempts";
@@ -135,6 +136,30 @@ export async function readPublicSnapshot(token: string): Promise<PublicSkillMap 
   }
   return Object.values(await readLocal()).find((attempt) => attempt.share_token === token)
     ?.public_snapshot || null;
+}
+
+export async function readLegacyPublicMap(token: string): Promise<PublicSkillMap | null> {
+  if (!LEGACY_RESULT_SLUG.test(token)) return null;
+  const db = getSupabaseServerClient();
+  if (!db) return null;
+  const { data, error } = await db.from("diagnostic_sessions")
+    .select("slug,total_questions,top_domain,domain_scores").eq("slug", token).maybeSingle();
+  if (error?.code === "42P01" || error?.code === "PGRST205") return null;
+  if (error) throw error;
+  if (!data?.domain_scores || !Number.isInteger(data.total_questions)) return null;
+
+  const scores = {} as Record<DomainId, number>;
+  for (const domain of DOMAIN_ORDER) {
+    const score = data.domain_scores[domain]?.score;
+    if (typeof score !== "number" || !Number.isFinite(score) || score < 0 || score > 100) return null;
+    scores[domain] = score;
+  }
+  return {
+    token: data.slug,
+    sampled: data.total_questions,
+    signal: DOMAIN_ORDER.find(domain => domain === data.top_domain) ?? null,
+    scores,
+  };
 }
 
 export async function updatePilotAttempt(

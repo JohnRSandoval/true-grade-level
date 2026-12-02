@@ -91,6 +91,24 @@
 .oc-admin-section { margin-top: 32px; scroll-margin-top: 16px; min-width: 0; }
 .oc-admin-section > h2 { margin-bottom: 12px; font-size: 1.34rem; font-weight: 680; letter-spacing: -.025em; }
 .oc-admin-count { margin-block: 7px 10px; color: var(--oc-muted); font-size: .82rem; }
+.oc-admin-funnel-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  background: var(--oc-surface);
+  border-block: 1px solid var(--oc-line);
+}
+.oc-admin-funnel-metrics > div { padding: 12px 16px 14px; min-width: 0; }
+.oc-admin-funnel-metrics > div + div { border-inline-start: 1px solid var(--oc-line); }
+.oc-admin-funnel-metrics dt { color: var(--oc-muted); font-size: .82rem; font-weight: 650; }
+.oc-admin-funnel-metrics dd {
+  margin-top: 3px;
+  font-size: clamp(1.26rem, 3vw, 1.9rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.oc-admin-funnel-metrics div:last-child dd { color: var(--oc-blue-light); }
+.oc-admin-funnel-metrics div:last-child dd[data-empty] { color: var(--oc-muted); font-size: .86rem; }
 .oc-admin-empty { border-block: 1px solid var(--oc-line); padding: 18px 0; color: var(--oc-muted); }
 .oc-admin-error, .oc-admin-message {
   padding: 10px 14px;
@@ -180,6 +198,10 @@
 }
 @media (max-width: 660px) {
   .oc-admin { width: calc(100% - 32px); padding-block: 22px 44px; }
+  .oc-admin-funnel-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .oc-admin-funnel-metrics > div { padding: 10px; }
+  .oc-admin-funnel-metrics > div:nth-child(3) { border-inline-start: 0; }
+  .oc-admin-funnel-metrics > div:nth-child(n + 3) { border-top: 1px solid var(--oc-line); }
   .oc-admin-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .oc-admin-metrics > section { padding: 12px 10px; }
   .oc-admin-metrics > section:nth-child(n) { border-left: 0; }

@@ -47,7 +47,7 @@ export async function getCheckItems(db: SupabaseClient<Database>, learner: strin
     : questions.find(item => item.prompt.toLowerCase() !== primary.prompt.toLowerCase());
   if (!secondary) return null;
   return [primary, secondary].map(({ prompt, options, correctIndex, mentalMathOnly }) =>
-    permute(learner + ":" + day, slug, prompt, options, correctIndex, mentalMathOnly));
+    permute(learner + ":" + day, slug, prompt, options, correctIndex, mentalMathOnly ?? undefined));
 }
 
 const foundations: Record<OutclassSubjectId, WorkedSkillExample> = {

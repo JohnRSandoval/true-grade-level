@@ -224,7 +224,11 @@ export function makeSandbox(widget: SandboxWidget): SandboxExercise {
     cases.push({ input, expected: cases[0].expected === "other" ? "match" : "other" });
   }
 
-  return { instructions: widget.instructions, sourceCode: widget.starterCode, cases };
+  const hasCompositeInput = cases.some(test => typeof test.input === "string" && test.input.length > 16);
+  const instructions = hasCompositeInput
+    ? "Use the source example to predict each result. In this editor, input contains the case label and the expression returns the matching result."
+    : widget.instructions;
+  return { instructions, sourceCode: widget.starterCode, cases };
 }
 
 export function sandboxSnippet(exercise: SandboxExercise) {

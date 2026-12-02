@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { seededLesson } from "../generation/fallback";
-import { codeSandboxSchema, visualBridgeSchema, type Question } from "../generation/schemas";
+import { codeSandboxSchema, isUsableLesson, visualBridgeSchema, type Question } from "../generation/schemas";
 import type { OutclassSkillNode } from "../types";
 import { passesAnalogy, transferChoices, visualPairs } from "./checks";
 import { lessonRouteId, readLessonRouteId } from "./route-id";
@@ -40,6 +40,25 @@ describe("Outclass lesson launch and transfer", () => {
     const reasoning = transferChoices(lesson, 1);
     expect(reasoning.options[reasoning.correctIndex]).toBe(lesson.transfer[1].expectedResponse);
     expect(new Set(reasoning.options).size).toBe(reasoning.options.length);
+  });
+
+  it("accepts generated scalar expressions and rejects cached full programs", () => {
+    const cases = [
+      { input: "12", expectedOutput: "3" },
+      { input: "4", expectedOutput: "1" },
+      { input: "20", expectedOutput: "5" },
+    ];
+    const code = codeSandboxSchema.parse({
+      kind: "code_sandbox", title: "Find a quarter", instructions: "Calculate one quarter of input.",
+      language: "javascript", starterCode: "result = ___", testCases: cases,
+    });
+    const current = { ...lesson, bridge: { ...lesson.bridge, widget: code } };
+    expect(isUsableLesson(current, "code_sandbox")).toBe(true);
+    expect(gradeSandbox(makeSandbox(code), { mode: "fill", expression: "input / 4" }).passed).toBe(true);
+    const legacy = { ...code, starterCode: "def calculate(data):\n    pass",
+      testCases: [{ input: "data = [1, 2, 3, 4, 5]; compute the probability", expectedOutput: "0.5" }] };
+    expect(isUsableLesson({ ...lesson, bridge: { ...lesson.bridge, widget: legacy } }, "code_sandbox")).toBe(false);
+    expect(makeSandbox(legacy).instructions).toContain("the case label");
   });
 });
 

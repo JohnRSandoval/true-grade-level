@@ -124,6 +124,7 @@ export function CodeSandbox({
   const [result, setResult] = useState<SandboxResult | null>(null);
   const [runs, setRuns] = useState(0);
   const [hintCount, setHintCount] = useState(0);
+  const scalarExercise = exercise.sourceCode.split("\n")[0].trim() === "result = ___";
   const evidence: SandboxEvidence = mode === "trace" ? { mode, predictions }
     : mode === "bug" ? { mode, line: bugLine ?? 0, expression }
       : { mode, expression };
@@ -176,7 +177,7 @@ export function CodeSandbox({
           <ul className="oc-sandbox-examples">
             {exercise.cases.map((test, index) => <li key={literal(test.input)}><code>{literal(test.input)}</code>
               <span aria-hidden="true"> → </span><code>{literal(test.expected)}</code>
-              {mode === "fill" && <small> case{index + 1} → result{index + 1}</small>}</li>)}
+              {mode === "fill" && !scalarExercise && <small> case{index + 1} → result{index + 1}</small>}</li>)}
           </ul>
           <label className="oc-sandbox-input">
             {mode === "bug" ? "Replacement expression" : "Complete the expression"}
@@ -188,11 +189,13 @@ export function CodeSandbox({
       {hintCount > 0 && <p className="oc-lesson-observation">{mode === "trace"
         ? "The comparison is true only for the case that equals the trigger."
         : mode === "bug" ? "Trace the matches value to the return line. Equality and inequality test opposite cases."
-          : "Use input, trigger, arithmetic, comparisons, or a condition such as input === trigger ? 1 : 0."}</p>}
+          : scalarExercise ? "Use input as a number or true/false value. Combine it with arithmetic or a comparison."
+            : "Use input, trigger, arithmetic, comparisons, or a condition such as input === trigger ? 1 : 0."}</p>}
       {hintCount > 1 && <p className="oc-lesson-observation">{mode === "trace"
         ? "Step to line 3 and compare the two displayed values before entering your prediction."
         : mode === "bug" ? "The matches comparison decides whether to return the first case's output."
-          : "For long values, refer to the examples by name, such as input === case1 ? result1 : result2."}</p>}
+          : scalarExercise ? "Compare inputs and results to find one rule that works for every example."
+            : "For long values, refer to the examples by name, such as input === case1 ? result1 : result2."}</p>}
       {hintCount < 2 && <button type="button" className="oc-lesson-hint" onClick={() => setHintCount(hintCount + 1)}>
         {hintCount ? "Show next hint" : "Show hint"}
       </button>}

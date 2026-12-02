@@ -99,10 +99,24 @@ export function isUsableQuestion(item: Question): boolean {
   return new Set(item.options.map(option => option.toLowerCase())).size === 4;
 }
 
+function sandboxScalar(value: string) {
+  const normalized = value.toLowerCase();
+  return normalized === "true" || normalized === "false" ? normalized : Number(value);
+}
+
 export function isUsableLesson(lesson: Lesson, kind: LessonWidget["kind"]): boolean {
   if (!isUsableQuestion(lesson.anchor) || lesson.bridge.widget.kind !== kind) return false;
   const [first, second] = lesson.transfer;
   if (first.prompt.toLowerCase() === second.prompt.toLowerCase()) return false;
+  if (lesson.bridge.widget.kind === "code_sandbox") {
+    const { starterCode, testCases } = lesson.bridge.widget;
+    const scalar = /^(?:true|false|-?\d{1,6}(?:\.\d{1,3})?)$/i;
+    return starterCode.split("\n")[0].trim() === "result = ___"
+      && testCases.length >= 3
+      && testCases.every(test => scalar.test(test.input) && scalar.test(test.expectedOutput))
+      && new Set(testCases.map(test => sandboxScalar(test.input))).size === testCases.length
+      && new Set(testCases.map(test => sandboxScalar(test.expectedOutput))).size >= 2;
+  }
   if (lesson.bridge.widget.kind !== "visual_bridge") return true;
   const { slider, checkpoints } = lesson.bridge.widget;
   return slider.min < slider.max && slider.step <= slider.max - slider.min

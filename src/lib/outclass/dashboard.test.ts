@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dashboardBridges, dashboardGrades, graphForLearner, peakGradeDelta, projectedGradeGain } from "./dashboard";
+import { alternateDashboardBridges, dashboardBridges, dashboardGrades, graphForLearner, peakGradeDelta, projectedGradeGain } from "./dashboard";
 import type { OutclassSkillNode } from "./types";
 
 function skill(id: string, subject_id: OutclassSkillNode["subject_id"], grade_equivalent: number, prerequisite_ids: string[] = []): OutclassSkillNode {
@@ -45,5 +45,24 @@ describe("learner dashboard", () => {
     expect(projectedGradeGain([later, earlier])).toBe(0.5);
     expect(projectedGradeGain([{ ...later, completed_at: "2026-11-04T00:00:00Z" }, earlier])).toBeNull();
     expect(projectedGradeGain([{ ...later, subject_scores_json: {} }, earlier])).toBeNull();
+  });
+
+  it("chooses distinct focus subjects for alternate bridges and fills from other available gaps", () => {
+    const graph = graphForLearner([
+      skill("source", "reading", 4),
+      skill("hero", "math", 5, ["source"]),
+      skill("favorite1", "writing", 5, ["source"]),
+      skill("favorite2", "writing", 5, ["source"]),
+      skill("outside", "science", 5, ["source"]),
+    ], [
+      { skill_node_id: "source", status: "mastered", mastery_prob: .96 },
+      { skill_node_id: "hero", status: "gap", mastery_prob: .15 },
+    ]);
+    const bridges = dashboardBridges(graph, [], ["math", "writing"]);
+    expect(bridges[0].target.id).toBe("hero");
+    expect(alternateDashboardBridges(bridges, ["math", "writing"]).map(bridge => bridge.target.id))
+      .toEqual(["favorite1", "outside"]);
+    expect(alternateDashboardBridges(bridges.filter(bridge => bridge.target.id !== "outside"), ["writing"])
+      .map(bridge => bridge.target.id)).toEqual(["favorite1", "favorite2"]);
   });
 });

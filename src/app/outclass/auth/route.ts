@@ -4,9 +4,11 @@ import {
   getOutclassAuthOrigin,
   getOutclassHost,
   outclassAuthRedirect,
+  outclassSignedInDestination,
   saveOutclassAuthReturn,
 } from "@/lib/outclass/auth";
 import { outclassEnrollment } from "@/lib/outclass/enrollment";
+import { guardianEmailSchema } from "@/lib/outclass/guardian";
 import { outclassPath, safeOutclassDestination } from "@/lib/outclass/routing";
 
 export async function POST(request: NextRequest) {
@@ -29,31 +31,31 @@ export async function POST(request: NextRequest) {
   }
 
   const next = safeOutclassDestination(form.get("next"));
-  const page = outclassPath(mode === "signup" || mode === "guardian" ? "/onboarding" : "/login", brandedHost);
+  if (mode !== "login" && mode !== "signup" && mode !== "recover") return new Response("Invalid sign-in action", { status: 400 });
+  const page = outclassPath(mode === "signup" ? "/onboarding" : mode === "recover" ? "/auth/recovery" : "/login", brandedHost);
   const notice = (notice: string) => outclassAuthRedirect(page + "?" + new URLSearchParams({ next, notice }));
   if (!supabase) return notice("config");
 
-  const callback = new URL(outclassPath("/auth/callback", brandedHost), origin).toString();
+  const callback = new URL(outclassPath("/auth/callback", brandedHost), origin);
   const enrollment = outclassEnrollment();
-  if (mode === "guardian") {
-    if (!enrollment.guardian) return notice("guardian_unavailable");
-    const address = form.get("email");
-    if (typeof address !== "string" || address.length > 254 || !address.includes("@")) return notice("credentials");
-    const { error } = await supabase.auth.signInWithOtp({
-      email: address.trim(),
-      options: { emailRedirectTo: callback },
-    });
-    if (error) return notice("guardian_failed");
-    await saveOutclassAuthReturn(brandedHost, "/onboarding");
-    return notice("guardian_sent");
+  const email = guardianEmailSchema.safeParse(form.get("email")).data;
+
+  if (mode === "recover") {
+    if (!email) return notice("credentials");
+    if (!enrollment.publicEmail) return notice("email_unavailable");
+    callback.pathname = outclassPath("/auth/email-link", brandedHost);
+    callback.searchParams.set("flow", "recovery");
+    await supabase.auth.resetPasswordForEmail(email, { redirectTo: callback.toString() });
+    return notice("recovery_sent");
   }
   if (mode === "signup" && form.get("age") !== "13_plus") return notice("guardian_required");
 
   if (form.get("provider") === "google") {
+    if (form.get("age") !== "13_plus") return notice("guardian_required");
     if (!enrollment.google) return notice("google");
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: callback },
+      options: { redirectTo: callback.toString() },
     });
     if (error || !data.url) return notice("google");
 
@@ -61,9 +63,8 @@ export async function POST(request: NextRequest) {
     return outclassAuthRedirect(data.url);
   }
 
-  const email = form.get("email");
   const password = form.get("password");
-  if (typeof email !== "string" || !email.trim() || typeof password !== "string" || !password) {
+  if (!email || typeof password !== "string" || !password || password.length > 128) {
     return notice("credentials");
   }
 
@@ -71,10 +72,12 @@ export async function POST(request: NextRequest) {
     if (!enrollment.publicEmail) return notice("email_unavailable");
     if (password.length < 8) return notice("password");
 
+    callback.pathname = outclassPath("/auth/email-link", brandedHost);
+    callback.searchParams.set("flow", "email");
     const { data, error } = await supabase.auth.signUp({
-      email: email.trim(),
+      email,
       password,
-      options: { emailRedirectTo: callback },
+      options: { emailRedirectTo: callback.toString() },
     });
     if (error) return notice("signup");
     if (!data.session) {
@@ -82,9 +85,9 @@ export async function POST(request: NextRequest) {
       return notice("confirm");
     }
   } else {
-    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) return notice("credentials");
   }
 
-  return outclassAuthRedirect(outclassPath(next, brandedHost));
+  return outclassAuthRedirect(outclassPath(await outclassSignedInDestination(supabase, next), brandedHost));
 }

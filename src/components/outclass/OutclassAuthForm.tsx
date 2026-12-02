@@ -11,6 +11,8 @@ const notices: Record<string, string> = {
   credentials: "Check your email and password. If you just signed up, confirm your email first.",
   callback: "We couldn’t verify this sign-in. Try again from this browser.",
   google: "We couldn’t start Google sign-in. Try again or use your email.",
+  guardian_required: "Learners under 13 need guardian approval to get started.",
+  password_updated: "Password updated. Sign in with your new password.",
 };
 
 export type OutclassAuthSearch = Promise<{ next?: string; notice?: string }>;
@@ -58,10 +60,17 @@ export async function OutclassAuthForm({
           </label>
           <TactileButton disabled={!configured} type="submit">Sign in</TactileButton>
         </form>
-        {enrollment.google && <form action={authUrl} method="post" className="oc-auth-form">
+        {enrollment.publicEmail && <p className="oc-account-switch">
+          <Link className="oc-inline-link" href={outclassPath("/auth/recovery", brandedHost)}>Forgot password?</Link>
+        </p>}
+        {enrollment.google && <form action={authUrl} method="post" className="oc-auth-form oc-auth-fields">
           <input type="hidden" name="mode" value="login" />
           <input type="hidden" name="next" value={destination} />
           <input type="hidden" name="provider" value="google" />
+          <label className="oc-auth-age">
+            <input type="checkbox" name="age" value="13_plus" required />
+            <span>I’m 13 or older.</span>
+          </label>
           <TactileButton disabled={!configured} type="submit" variant="secondary">Continue with Google</TactileButton>
         </form>}
         <p className="oc-account-switch">

@@ -3,9 +3,8 @@ import { createOutclassAdminClient } from "@/lib/outclass/admin";
 import {
   getOutclassAuthClient, getOutclassAuthOrigin, getOutclassHost, outclassAuthRedirect,
 } from "@/lib/outclass/auth";
-import { outclassEnrollment } from "@/lib/outclass/enrollment";
 import { getImportedPriors } from "@/lib/outclass/import-priors";
-import { needsGuardian, onboardingSchema, readDuration } from "@/lib/outclass/onboarding";
+import { guardianProfileState, needsGuardian, onboardingSchema, readDuration } from "@/lib/outclass/onboarding";
 import { outclassLoginPath, outclassPath } from "@/lib/outclass/routing";
 
 export async function POST(request: NextRequest) {
@@ -25,6 +24,14 @@ export async function POST(request: NextRequest) {
   const form = await request.formData().catch(() => null);
   if (!form) return notice("invalid_profile");
 
+  const admin = createOutclassAdminClient();
+  if (!admin) return notice("profile_config");
+  const profile = await admin.from("outclass_profiles").select("school_status,parent_email,guardian_verified_at")
+    .eq("user_id", user.id).maybeSingle();
+  if (profile.error) return notice("profile_failed");
+  const guardianState = guardianProfileState(profile.data);
+  if (guardianState === "pending") return notice("guardian_required");
+
   const grade = form.get("currentGrade");
   const input = onboardingSchema.safeParse({
     schoolStatus: form.get("schoolStatus"),
@@ -34,19 +41,14 @@ export async function POST(request: NextRequest) {
     focusSubjects: form.getAll("focusSubjects"),
     duration: readDuration(form.get("duration")),
     importSlug: form.get("importSlug") || null,
-    guardianApproval: form.get("guardianApproval") === "yes",
+    guardianApproval: guardianState === "approved",
   });
   if (!input.success) return notice("invalid_profile");
 
   const data = input.data;
-  const guardian = needsGuardian(data.schoolStatus, data.age);
-  if (guardian && !outclassEnrollment().guardian) return notice("guardian_unavailable");
-  if (guardian && (!user.email || !user.email_confirmed_at)) return notice("guardian_required");
-
-  const admin = createOutclassAdminClient();
-  if (!admin) return notice("profile_config");
+  const guardian = needsGuardian(data.schoolStatus, data.age) || guardianState === "approved";
   let priors: Awaited<ReturnType<typeof getImportedPriors>> = null;
-  if (data.importSlug) {
+  if (data.importSlug && !guardian) {
     priors = await getImportedPriors(data.importSlug).catch(() => null);
     if (!priors) return notice("import_unavailable");
   }
@@ -57,7 +59,6 @@ export async function POST(request: NextRequest) {
     current_grade: data.currentGrade,
     primary_goal: data.primaryGoal,
     focus_subjects: data.focusSubjects,
-    parent_email: guardian ? user.email : null,
     ...(priors && { imported_subject_priors: priors }),
   }, { onConflict: "user_id" });
   if (error) return notice("profile_failed");

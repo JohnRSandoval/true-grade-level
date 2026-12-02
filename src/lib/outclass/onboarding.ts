@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { subjectIds } from "./generation/schemas";
 import { MAX_OUTCLASS_GRADE, MIN_OUTCLASS_GRADE } from "./grades";
+import type { OutclassProfile } from "./types";
 
 export const schoolOptions = [
   { value: "elementary", title: "Elementary", detail: "Grades K–5", grades: [0, 1, 2, 3, 4, 5] },
@@ -82,6 +83,18 @@ export const emptyDraft: OnboardingDraft = {
 
 export function needsGuardian(schoolStatus: OnboardingDraft["schoolStatus"], age: OnboardingDraft["age"]) {
   return schoolStatus === "elementary" || schoolStatus === "middle_school" || age === "under_13";
+}
+
+export type GuardianState = "none" | "pending" | "approved";
+type GuardianProfile = Pick<OutclassProfile, "parent_email" | "guardian_verified_at" | "school_status">;
+
+export function guardianProfileState(profile: GuardianProfile | null): GuardianState {
+  if (profile?.guardian_verified_at && profile.parent_email) return "approved";
+  return profile?.parent_email || (profile && needsGuardian(profile.school_status, null)) ? "pending" : "none";
+}
+
+export function canUseOutclassLearning(profile: GuardianProfile | null) {
+  return !!profile?.school_status && guardianProfileState(profile) !== "pending";
 }
 
 export function readDuration(value: unknown) {

@@ -21,6 +21,21 @@ export function dashboardLessonPath(bridge: DashboardBridge, brandedHost: boolea
   return outclassPath("/learn/" + lessonRouteId(bridge.source.id, bridge.target.id, bridge.widget), brandedHost);
 }
 
+export function alternateDashboardBridges(bridges: DashboardBridge[], focus: OutclassSubjectId[]) {
+  const [hero, ...remaining] = bridges;
+  const seen = new Set(hero ? [hero.target.subject_id] : []);
+  const alternates: DashboardBridge[] = [];
+  const ranked = [...remaining].sort((left, right) =>
+    Number(focus.includes(right.target.subject_id)) - Number(focus.includes(left.target.subject_id)));
+  for (const bridge of ranked) {
+    if (seen.has(bridge.target.subject_id)) continue;
+    alternates.push(bridge);
+    if (alternates.length === 2) return alternates;
+    seen.add(bridge.target.subject_id);
+  }
+  return [...alternates, ...ranked.filter(bridge => !alternates.includes(bridge))].slice(0, 2);
+}
+
 export function dashboardBadgeProgress(nodes: DashboardNode[], sessions: Diagnostic[], streak: number, grade: number | null) {
   const mastered = nodes.filter(node => node.status === "mastered");
   const subjects = new Set(mastered.map(node => node.subject_id)).size;

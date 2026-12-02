@@ -1,3 +1,5 @@
+import type { DailyBridgeGoal } from "./daily-goal";
+
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 export type OutclassSubjectId = "reading" | "writing" | "math" | "science" | "engineering" | "arts";
@@ -17,12 +19,14 @@ export type OutclassProfile = {
   current_grade: number | null;
   primary_goal: OutclassPrimaryGoal | null;
   focus_subjects: OutclassSubjectId[];
+  daily_bridge_goal: DailyBridgeGoal;
   xp: number;
   streak_days: number;
   last_active_date: string | null;
   learning_velocity: number;
   avg_days_to_mastery: number | null;
   parent_email: string | null;
+  guardian_verified_at: string | null;
   imported_subject_priors: Json | null;
 };
 
@@ -99,6 +103,7 @@ export type OutclassProgressEvent = {
   occurred_at: string;
   context: Json;
   xp_awarded: number;
+  daily_goal_bonus_xp: number;
   streak_days: number;
   streak_advanced: boolean;
   upgraded_skills: Json;
@@ -126,6 +131,15 @@ export type Database = {
   public: {
     Tables: {
       outclass_profiles: Table<OutclassProfile, "user_id">;
+      outclass_guardian_requests: Table<{
+        id: string;
+        token_hash: string;
+        learner_id: string | null;
+        parent_email: string;
+        requested_at: string;
+        expires_at: string;
+        approved_at: string | null;
+      }, "id" | "token_hash" | "parent_email">;
       outclass_subjects: Table<OutclassSubject, keyof OutclassSubject>;
       outclass_skill_nodes: Table<
         OutclassSkillNode,
@@ -149,12 +163,29 @@ export type Database = {
         Relationship<"outclass_user_achievements_achievement_id_fkey", "achievement_id", "outclass_achievements">,
       ]>;
       outclass_progress_events: Table<OutclassProgressEvent, "user_id" | "event_key" | "kind" | "xp_awarded" | "streak_days" | "streak_advanced">;
+      outclass_public_maps: Table<{
+        user_id: string; slug: string; grades: Json; peak_delta: Json; velocity: number; published_at: string;
+      }, "user_id" | "grades" | "velocity">;
     };
     Views: Record<never, never>;
     Functions: {
+      outclass_request_guardian_consent: {
+        Args: { request_id: string; request_hash: string; guardian_email: string; existing_learner: string | null };
+        Returns: boolean;
+      };
+      outclass_approve_guardian_consent: {
+        Args: { request_hash: string; guardian_user: string };
+        Returns: boolean;
+      };
       outclass_take_generation_request: { Args: { learner_id: string }; Returns: boolean };
       outclass_claim_generation: { Args: { request_key: string; request_token: string }; Returns: boolean };
       outclass_release_generation: { Args: { request_key: string; request_token: string }; Returns: undefined };
+      outclass_daily_bridge_progress: { Args: Record<never, never>; Returns: { completed: number; bonus_xp: number }[] };
+      outclass_publish_map: {
+        Args: { learner_id: string; skill_grades: Json; best_delta: Json; skills_per_week: number };
+        Returns: string | null;
+      };
+      outclass_get_public_map: { Args: { snapshot_slug: string }; Returns: Json };
       outclass_record_progress: {
         Args: { learner_id: string; activity_key: string; activity_kind: string; results: Json; activity_context: Json };
         Returns: Json;

@@ -21,9 +21,12 @@ const titles = ["Where are you right now?", "What’s your main goal?", "Which s
 
 const notices: Record<string, string> = {
   confirm: "Check your email for a confirmation link. Open it in this browser to resume your choices.",
-  guardian_sent: "A sign-in link was sent to your parent or guardian. You can keep choosing your baseline while you wait.",
+  guardian_sent: "Check the guardian’s inbox for an approval link.",
   guardian_failed: "We couldn’t send the parent link. Check the address and try again.",
-  guardian_required: "A parent or guardian needs to sign in with a confirmed email and approve this setup.",
+  guardian_required: "A parent or guardian must approve this setup.",
+  guardian_different_email: "Enter an address that belongs to your parent or guardian.",
+  guardian_rate_limited: "An approval link was requested recently. Check the inbox or try again later.",
+  guardian_approved: "Guardian approval recorded. You can now finish setting up the learner’s skill map.",
   guardian_unavailable: "Verified parent or guardian enrollment is currently unavailable.",
   email_unavailable: "Email signup is currently unavailable. Existing accounts can still sign in.",
   credentials: "Check the email address and password.",
@@ -76,10 +79,10 @@ function storedImport() {
 }
 
 export function OnboardingFlow({
-  brandedHost, configured, enrollment, email, importCandidate, notice,
+  brandedHost, configured, enrollment, email, guardianState, importCandidate, notice,
 }: {
   brandedHost: boolean; configured: boolean; enrollment: { guardian: boolean; google: boolean; publicEmail: boolean };
-  email: string | null; importCandidate?: string; notice?: string;
+  email: string | null; guardianState: "none" | "pending" | "approved"; importCandidate?: string; notice?: string;
 }) {
   const [draft, setDraft] = useState(emptyDraft);
   const [loaded, setLoaded] = useState(false);
@@ -122,12 +125,42 @@ export function OnboardingFlow({
   const school = schoolOptions.find(option => option.value === draft.schoolStatus);
   const guardian = needsGuardian(draft.schoolStatus, draft.age);
   const authUrl = outclassPath("/auth", brandedHost);
+  const onboarding = outclassPath("/onboarding", brandedHost);
+  const guardianUrl = outclassPath("/onboarding/guardian", brandedHost);
   const saveUrl = outclassPath("/onboarding/save", brandedHost);
   const signIn = outclassPath("/login", brandedHost) + "?next=%2Fonboarding";
   const slug = importCandidate || savedImport;
   const status = notice && Object.hasOwn(notices, notice) ? notices[notice] : undefined;
   const canAdvance = draft.step === 1 ? schoolStageComplete(draft)
     : draft.step === 2 ? !!draft.primaryGoal : subjectChoicesSchema.safeParse(draft.focusSubjects).success;
+
+  if (guardianState === "pending" || (guardianState === "approved" && !email)) {
+    const approved = guardianState === "approved";
+
+    return (
+      <main className="oc-account">
+        <OutclassCard className="oc-account-card">
+          <h1>{approved ? "Guardian approval recorded" : "Waiting for guardian approval"}</h1>
+          <p>{approved
+            ? "Your guardian can finish setup on the device where they opened the approval link."
+            : "Ask your parent or guardian to check their inbox, open the link, and approve access. Learning activities become available after approval."}</p>
+          {status && <p role="status" className="oc-auth-message">{status}</p>}
+          {!approved && <>
+            <TactileButton onClick={() => window.location.assign(onboarding)}>Check approval</TactileButton>
+            {enrollment.guardian && (
+              <details className="oc-auth-form">
+                <summary>Send a new approval link</summary>
+                <form action={guardianUrl} method="post" className="oc-auth-fields">
+                  <label>Parent or guardian email<input name="email" type="email" maxLength={254} required /></label>
+                  <TactileButton type="submit" variant="secondary">Send link</TactileButton>
+                </form>
+              </details>
+            )}
+          </>}
+        </OutclassCard>
+      </main>
+    );
+  }
 
   return (
     <main className="oc-onboarding" data-account={email ? "" : undefined}>
@@ -240,15 +273,15 @@ export function OnboardingFlow({
               )}
               <div className="oc-onboarding-account">
                 {status && <p role="status" className="oc-onboarding-note">{status}</p>}
-                {guardian && !enrollment.guardian ? (
+                {guardian && guardianState !== "approved" && !enrollment.guardian ? (
                   <>
                     <h2>Parent or guardian approval</h2>
                     <p>Verified parent or guardian enrollment is currently unavailable. You can still explore the sample skill map.</p>
                     <Link className="oc-inline-link" href={outclassPath("/", brandedHost) + "#mastery"}>Explore the sample map</Link>
                   </>
-                ) : email ? (
+                ) : email && (!guardian || guardianState === "approved") ? (
                   <form action={saveUrl} method="post" className="oc-auth-fields">
-                    <h2>{guardian ? "Parent or guardian approval" : "Save your profile"}</h2>
+                    <h2>Save your profile</h2>
                     <p>Signed in as {email}.</p>
                     <input type="hidden" name="schoolStatus" value={draft.schoolStatus ?? ""} />
                     <input type="hidden" name="currentGrade" value={draft.currentGrade ?? ""} />
@@ -257,20 +290,12 @@ export function OnboardingFlow({
                     <input type="hidden" name="duration" value={draft.duration} />
                     {draft.focusSubjects.map(subject => <input key={subject} type="hidden" name="focusSubjects" value={subject} />)}
                     {slug && draft.useImport && <input type="hidden" name="importSlug" value={slug} />}
-                    {guardian && (
-                      <label className="oc-onboarding-check">
-                        <input type="checkbox" name="guardianApproval" value="yes" required />
-                        <span>I’m the learner’s parent or guardian. I approve saving their school stage, goals, and subject choices for this account.</span>
-                      </label>
-                    )}
                     <TactileButton type="submit">Save and continue <ArrowRight size={17} aria-hidden="true" /></TactileButton>
                   </form>
                 ) : guardian ? (
-                  <form action={authUrl} method="post" className="oc-auth-fields">
+                  <form action={guardianUrl} method="post" className="oc-auth-fields">
                     <h2>Invite a parent or guardian</h2>
-                    <p>We’ll send a sign-in link to their address. They can open it in this browser to approve setup.</p>
-                    <input type="hidden" name="mode" value="guardian" />
-                    <input type="hidden" name="next" value="/onboarding" />
+                    <p>We’ll email a private approval link to your parent or guardian. They can open it on any device.</p>
                     <label>Parent or guardian email<input name="email" type="email" autoComplete="email" maxLength={254} required /></label>
                     <TactileButton type="submit" disabled={!configured}>Send parent link</TactileButton>
                   </form>

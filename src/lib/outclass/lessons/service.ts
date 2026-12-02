@@ -1,0 +1,197 @@
+import "server-only";
+
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { createGenerationProvider } from "../generation/provider";
+import { generateLesson } from "../generation/service";
+import { lessonSchema, type Lesson } from "../generation/schemas";
+import { verifyStudioPass } from "../studio/service";
+import type { Database } from "../types";
+import { passesAnalogy, transferChoices, visualPairs } from "./checks";
+import { runStateSchema, type LessonStep, type LessonSubmission, type RunFeedback, type RunState } from "./contract";
+import { lessonDatabase, type LessonRunRow } from "./database";
+import type { LessonRoute } from "./route-id";
+import { gradeSandbox, makeSandbox } from "./sandbox";
+
+type Db = SupabaseClient<Database>;
+
+export class LessonRunError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message);
+  }
+}
+
+export async function readLatestRun(db: Db, userId: string, route: LessonRoute, activeOnly = false) {
+  let query = lessonDatabase(db).from("outclass_lesson_runs").select("*")
+    .eq("user_id", userId).eq("source_node_id", route.sourceId)
+    .eq("target_node_id", route.targetId).eq("widget", route.widget);
+  if (activeOnly) query = query.lt("stage", 5);
+  const { data, error } = await query.order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+async function readRun(db: Db, userId: string, runId: string, route: LessonRoute) {
+  const { data, error } = await lessonDatabase(db).from("outclass_lesson_runs").select("*")
+    .eq("id", runId).eq("user_id", userId).eq("source_node_id", route.sourceId)
+    .eq("target_node_id", route.targetId).eq("widget", route.widget).maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+export async function openLessonRun(db: Db, userId: string, route: LessonRoute, restart: boolean) {
+  const existing = await readLatestRun(db, userId, route);
+  if (existing && (!restart || existing.stage < 5 || runStateSchema.parse(existing.state_json).mastery_status === "mastered")) {
+    return existing;
+  }
+
+  const requestSlot = await db.rpc("outclass_take_generation_request", { learner_id: userId });
+  if (requestSlot.error) throw requestSlot.error;
+  if (!requestSlot.data) throw new LessonRunError(429, "Too many requests. Try again shortly.");
+
+  const { data: profile, error: profileError } = await db.from("outclass_profiles").select("current_grade")
+    .eq("user_id", userId).maybeSingle();
+  if (profileError) throw profileError;
+  const generated = await generateLesson(db, userId, {
+    source_strength_node_id: route.sourceId,
+    target_gap_node_id: route.targetId,
+    preferred_widget: route.widget,
+    user_grade: profile?.current_grade ?? null,
+  }, createGenerationProvider());
+
+  const { data, error } = await lessonDatabase(db).from("outclass_lesson_runs").insert({
+    source_node_id: route.sourceId,
+    target_node_id: route.targetId,
+    user_id: userId,
+    widget: route.widget,
+    bank_item_id: generated.id,
+    payload_json: generated.lesson,
+  }).select("*").single();
+
+  if (error?.code === "23505") {
+    const concurrent = await readLatestRun(db, userId, route);
+    if (concurrent) return concurrent;
+  }
+  if (error) throw error;
+  return data;
+}
+
+function currentStep(lesson: Lesson, run: LessonRunRow, state: RunState): LessonStep {
+  const { widget, concept } = lesson.bridge;
+
+  if (run.stage === 1) {
+    const { prompt, options, transferHook } = lesson.anchor;
+    return { kind: "anchor", choice: { prompt, options, hints: [transferHook] } };
+  }
+  if (run.stage === 2) {
+    if (widget.kind === "visual_bridge") return { kind: widget.kind, concept, widget, pairs: visualPairs(widget) };
+    if (widget.kind === "code_sandbox") return { kind: widget.kind, concept, title: widget.title, exercise: makeSandbox(widget) };
+    return {
+      kind: widget.kind, stage: 2, prompt: widget.instructions, sample: widget.sample,
+      strengthHint: concept, rubric: widget.rubric,
+    };
+  }
+  if (run.stage === 3 || run.stage === 4) {
+    const challenge = lesson.transfer[run.stage - 3];
+    if (widget.kind === "studio_critique") {
+      return {
+        kind: widget.kind, stage: run.stage, prompt: challenge.prompt,
+        strengthHint: challenge.hints.join(" "), rubric: widget.rubric,
+      };
+    }
+    const { prompt, options } = transferChoices(lesson, run.stage - 3);
+    return { kind: "transfer", index: run.stage - 2, choice: { prompt, options, hints: challenge.hints } };
+  }
+
+  return {
+    kind: "complete", mastery: state.mastery_prob ?? 0, mastered: state.mastery_status === "mastered",
+    transferResults: state.transfer_results,
+  };
+}
+
+export async function showLessonRun(db: Db, userId: string, run: LessonRunRow) {
+  const lesson = lessonSchema.parse(run.payload_json);
+  const state = runStateSchema.parse(run.state_json);
+  const { data: profile, error } = await db.from("outclass_profiles").select("xp").eq("user_id", userId).maybeSingle();
+  if (error) throw error;
+  return {
+    runId: run.id, stage: run.stage, version: run.version, xp: profile?.xp ?? 0, feedback: state.feedback,
+    step: currentStep(lesson, run, state),
+  };
+}
+
+async function assess(
+  db: Db, userId: string, run: LessonRunRow, lesson: Lesson, submission: LessonSubmission,
+): Promise<RunFeedback | null> {
+  const { widget } = lesson.bridge;
+  if (run.stage === 1 && submission.kind === "choice") {
+    if (submission.index >= lesson.anchor.options.length) return null;
+    return { correct: submission.index === lesson.anchor.correctIndex, message: lesson.anchor.explanation };
+  }
+  if ((run.stage === 2 || run.stage === 3 || run.stage === 4)
+    && widget.kind === "studio_critique" && submission.kind === "studio") {
+    const correct = await verifyStudioPass(db, userId, run.id, run.stage, submission.receiptId);
+    return { correct, message: correct ? "Rubric check passed." : "Pass the rubric check to continue." };
+  }
+  if (run.stage === 2) {
+    if (widget.kind === "visual_bridge" && submission.kind === "visual") {
+      const correct = passesAnalogy(widget, submission.mapping, submission.visited);
+      return { correct, message: correct ? lesson.bridge.concept : "Visit each checkpoint and match each analogy." };
+    }
+    if (widget.kind === "code_sandbox" && submission.kind === "sandbox") {
+      const result = gradeSandbox(makeSandbox(widget), submission.evidence);
+      return {
+        correct: result.passed,
+        message: result.passed ? "Every test case passed." : result.note ?? "Review the tests and try another expression.",
+      };
+    }
+  }
+  if ((run.stage === 3 || run.stage === 4) && widget.kind !== "studio_critique" && submission.kind === "choice") {
+    const transfer = transferChoices(lesson, run.stage - 3);
+    if (submission.index >= transfer.options.length) return null;
+    return { correct: submission.index === transfer.correctIndex, message: transfer.explanation };
+  }
+  return null;
+}
+
+export async function submitLessonRun(
+  db: Db, userId: string, route: LessonRoute, runId: string, version: number, submission: LessonSubmission,
+) {
+  const run = await readRun(db, userId, runId, route);
+  if (!run) throw new LessonRunError(404, "This lesson run is unavailable.");
+  if (run.version !== version || run.stage === 5) return { run, stale: true };
+
+  const lesson = lessonSchema.parse(run.payload_json);
+  const state = runStateSchema.parse(run.state_json);
+  const feedback = await assess(db, userId, run, lesson, submission);
+  if (!feedback) throw new LessonRunError(400, "This submission does not match the current exercise.");
+  if (!feedback.correct && (run.stage === 2 || submission.kind === "studio")) {
+    return { run, stale: false, feedback };
+  }
+
+  const lessonDb = lessonDatabase(db);
+  if (run.stage === 4) {
+    const { data: finished, error } = await lessonDb.rpc("outclass_finish_lesson", {
+      learner_id: userId, run_id: run.id, expected_version: version,
+      passed: feedback.correct, feedback,
+    });
+    if (error) throw error;
+    const latest = await readRun(db, userId, run.id, route);
+    if (!latest) throw new LessonRunError(404, "This lesson run is unavailable.");
+    return { run: latest, stale: !finished };
+  }
+
+  const updatedState: RunState = {
+    ...state,
+    feedback,
+    transfer_results: run.stage === 3 ? [feedback.correct] : state.transfer_results,
+  };
+  const { data: next, error } = await lessonDb.from("outclass_lesson_runs").update({
+    stage: run.stage + 1, version: version + 1, updated_at: new Date().toISOString(), state_json: updatedState,
+  }).eq("id", run.id).eq("user_id", userId).eq("version", version).eq("stage", run.stage).select("*").maybeSingle();
+  if (error) throw error;
+  if (next) return { run: next, stale: false };
+
+  const latest = await readRun(db, userId, run.id, route);
+  if (!latest) throw new LessonRunError(404, "This lesson run is unavailable.");
+  return { run: latest, stale: true };
+}

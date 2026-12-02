@@ -1,0 +1,50 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { LessonRunner } from "@/components/outclass/learn/LessonRunner";
+import { TactileLink } from "@/components/outclass/ui/TactileButton";
+import { createOutclassAdminClient } from "@/lib/outclass/admin";
+import { requireOutclassAccount } from "@/lib/outclass/auth";
+import { readLessonRouteId } from "@/lib/outclass/lessons/route-id";
+import { readLatestRun, showLessonRun } from "@/lib/outclass/lessons/service";
+import { outclassPath } from "@/lib/outclass/routing";
+import "./lesson.css";
+
+export const metadata: Metadata = { title: "Outclass lesson", robots: { index: false, follow: false } };
+
+export default async function LearnPage({ params }: { params: Promise<{ lessonId: string }> }) {
+  const { lessonId } = await params;
+  const route = readLessonRouteId(lessonId);
+  if (!route) notFound();
+
+  const path = "/learn/" + lessonId;
+  const { supabase, claims, brandedHost } = await requireOutclassAccount(path);
+  const dashboard = outclassPath("/dashboard", brandedHost);
+  const db = createOutclassAdminClient();
+  if (!db) {
+    return <main className="oc-account"><h1>Lesson unavailable</h1>
+      <p>Lesson storage is temporarily unavailable.</p>
+      <TactileLink href={dashboard}>Back to dashboard</TactileLink>
+    </main>;
+  }
+
+  const [{ data: skills, error }, latest, { data: profile }] = await Promise.all([
+    supabase.from("outclass_skill_nodes").select("id,title").in("id", [route.sourceId, route.targetId]),
+    readLatestRun(db, claims.sub, route),
+    supabase.from("outclass_profiles").select("xp").eq("user_id", claims.sub).maybeSingle(),
+  ]);
+  if (error) throw error;
+  const target = skills?.find(skill => skill.id === route.targetId);
+  const source = skills?.find(skill => skill.id === route.sourceId);
+  if (!target || !source) notFound();
+  const initial = latest ? await showLessonRun(db, claims.sub, latest) : null;
+
+  return <LessonRunner
+    initial={initial}
+    startingXp={profile?.xp ?? 0}
+    source={source.title}
+    title={target.title}
+    dashboard={dashboard}
+    endpoint={outclassPath(path + "/attempt", brandedHost)}
+    studioEndpoint={brandedHost ? "/api/outclass/grade-response" : "/outclass/api/grade-response"}
+  />;
+}

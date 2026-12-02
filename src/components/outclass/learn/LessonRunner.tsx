@@ -1,0 +1,170 @@
+"use client";
+
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import type { LessonAction, LessonSubmission, LessonView, RunFeedback } from "@/lib/outclass/lessons/contract";
+import { ProgressBar } from "../ui/ProgressBar";
+import { TactileButton, TactileLink } from "../ui/TactileButton";
+import { CodeSandbox } from "../widgets/CodeSandbox";
+import { StudioCritique } from "../widgets/StudioCritique";
+import { VisualBridge } from "../widgets/VisualBridge";
+
+type Choice = { prompt: string; options: string[]; hints: string[] };
+
+function ChoiceCheck({ choice, busy, onChoose }: { choice: Choice; busy: boolean; onChoose: (index: number) => void }) {
+  const [selected, setSelected] = useState<number | null>(null);
+  const [shown, setShown] = useState(0);
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (selected !== null && !busy) onChoose(selected);
+  }
+
+  return (
+    <form className="oc-lesson-choice" onSubmit={submit}>
+      <fieldset>
+        <legend>{choice.prompt}</legend>
+        {choice.options.map((option, index) => (
+          <label key={option}>
+            <input type="radio" name="lesson-choice" checked={selected === index}
+              onChange={() => setSelected(index)} required />
+            <span>{option}</span>
+          </label>
+        ))}
+      </fieldset>
+      {!!choice.hints.length && (
+        <div className="oc-lesson-hints">
+          {choice.hints.slice(0, shown).map((hint, index) => <p key={index}>{hint}</p>)}
+          {shown < choice.hints.length && (
+            <button className="oc-lesson-hint" type="button" onClick={() => setShown(shown + 1)}>
+              {shown === 0 ? "Show hint" : "Show next hint"}
+            </button>
+          )}
+        </div>
+      )}
+      <TactileButton type="submit" disabled={selected === null || busy}>Check my answer</TactileButton>
+    </form>
+  );
+}
+
+type Props = {
+  title: string;
+  source: string;
+  dashboard: string;
+  endpoint: string;
+  studioEndpoint: string;
+  initial: LessonView | null;
+  startingXp: number;
+};
+
+export function LessonRunner({ title, source, dashboard, endpoint, studioEndpoint, initial, startingXp }: Props) {
+  const [view, setView] = useState(initial);
+  const [error, setError] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<RunFeedback | undefined>(initial?.feedback);
+  const [busy, setBusy] = useState(false);
+  const [sync, setSync] = useState<string | null>(null);
+  const pending = useRef(false);
+  const stepHeading = useRef<HTMLHeadingElement>(null);
+  const reduceMotion = useReducedMotion();
+  const stage = view?.stage ?? 0;
+
+  useEffect(() => {
+    if (stage > 0) stepHeading.current?.focus();
+  }, [stage]);
+
+  async function send(action: LessonAction) {
+    if (pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    setError(null);
+    setSync(null);
+
+    try {
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(action),
+      });
+      const data = await response.json().catch(() => ({})) as {
+        view?: LessonView; feedback?: RunFeedback; error?: string;
+      };
+      if (data.view && (response.ok || response.status === 409)) {
+        setView(data.view);
+        setFeedback(data.feedback ?? data.view.feedback);
+        if (response.status === 409) setSync("Showing the progress saved in another tab.");
+      } else {
+        setError(data.error ?? "We couldn’t save that step. Try again.");
+      }
+    } catch {
+      setError("We couldn’t save that step. Check your connection and try again.");
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
+  }
+
+  function submit(submission: LessonSubmission) {
+    if (view) return send({ action: "submit", runId: view.runId, version: view.version, submission });
+  }
+
+  const step = view?.step;
+  const label = stage === 1 ? "Anchor" : stage === 2 ? "Interactive bridge"
+    : stage === 3 || stage === 4 ? "Transfer " + (stage - 2) + " of 2"
+      : stage === 5 ? "Lesson complete" : "Ready to begin";
+  const progress = [0, 0, 25, 50, 75, 100][stage] ?? 0;
+
+  return (
+    <main className="oc-lesson">
+      <a className="oc-inline-link" href={dashboard}>Back to dashboard</a>
+      <h1 className="oc-lesson-title">{title}</h1>
+      <p className="oc-lesson-source">Build on {source}.</p>
+      <div className="oc-lesson-progress">
+        <div><span>{label}</span><span>{view?.xp ?? startingXp} XP</span></div>
+        <ProgressBar value={progress} label="Lesson progress" />
+      </div>
+      {error && <p className="oc-lesson-error" role="alert">{error}</p>}
+      {sync && <p className="oc-lesson-feedback" role="status">{sync}</p>}
+      {feedback && <p className="oc-lesson-feedback" role="status" data-correct={feedback.correct}>{feedback.message}</p>}
+      <AnimatePresence initial={false} mode="wait">
+        <motion.section key={stage} className="oc-lesson-panel" aria-label={label}
+          initial={reduceMotion ? false : { opacity: 0, x: 14 }}
+          animate={{ opacity: 1, x: 0 }} exit={reduceMotion ? undefined : { opacity: 0, x: -14 }}
+          transition={{ duration: reduceMotion ? 0 : 0.17 }}>
+          <h2 className="sr-only" ref={stepHeading} tabIndex={-1}>{label}</h2>
+          {!step && <div className="oc-lesson-widget">
+            <p>Start with a quick check, try the interactive bridge, then practice the new skill twice.</p>
+            <TactileButton disabled={busy} onClick={() => void send({ action: "start" })}>
+              {busy ? "Preparing lesson…" : "Start lesson"}
+            </TactileButton>
+          </div>}
+          {(step?.kind === "anchor" || step?.kind === "transfer") &&
+            <ChoiceCheck choice={step.choice} busy={busy} onChoose={index => void submit({ kind: "choice", index })} />}
+          {step?.kind === "visual_bridge" &&
+            <VisualBridge step={step} busy={busy}
+              onPass={(mapping, visited) => void submit({ kind: "visual", mapping, visited })} />}
+          {step?.kind === "code_sandbox" &&
+            <CodeSandbox exercise={step.exercise} title={step.title} concept={step.concept} busy={busy}
+              onPass={evidence => void submit({ kind: "sandbox", evidence })} />}
+          {step?.kind === "studio_critique" && view &&
+            <StudioCritique lessonId={view.runId} stage={step.stage} prompt={step.prompt} sample={step.sample}
+              strengthHint={step.strengthHint} rubric={step.rubric} endpoint={studioEndpoint}
+              onPassed={receiptId => submit({ kind: "studio", receiptId })} />}
+          {step?.kind === "complete" && view && <div className="oc-lesson-widget">
+            <h2>{step.mastered ? "Skill mastered" : "Progress saved"}</h2>
+            <p>{step.transferResults.filter(Boolean).length} of 2 transfer checks passed.</p>
+            <div className="oc-lesson-actions">
+              <TactileLink href={dashboard + "?" + new URLSearchParams({ progress: "lesson:" + view.runId })}>
+                See progress
+              </TactileLink>
+              {!step.mastered && (
+                <TactileButton variant="secondary" disabled={busy} onClick={() => void send({ action: "start", restart: true })}>
+                  Practice again
+                </TactileButton>
+              )}
+            </div>
+          </div>}
+        </motion.section>
+      </AnimatePresence>
+    </main>
+  );
+}

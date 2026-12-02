@@ -89,6 +89,8 @@ final class Journey: ObservableObject {
     @Published var error: String?
     @Published var info: String?
     @Published var signup = false
+    @Published var emailSignupClosed = false
+    var canEnrollByEmail: Bool { !emailSignupClosed && settings?.enrollment.publicEmail != false }
     @Published var signedIn = false
     @Published var parentIntent = false
     @Published var desiredMinutes = 15
@@ -181,7 +183,7 @@ final class Journey: ObservableObject {
         if draft.step < 4 { draft.step += 1; return }
         if draft.needsGuardian && !(signedIn && (settings == nil || settings?.guardianState == "approved")) { screen = .invite }
         else if signedIn { perform { try await self.saveProfile() } }
-        else { signup = settings?.enrollment.publicEmail == true; screen = .account }
+        else { signup = true; screen = .account }
     }
 
     func saveProfile() async throws {
@@ -201,8 +203,7 @@ final class Journey: ObservableObject {
             ("password", password), ("age", signup && (draft.age == "13_plus" || (parentIntent && adult)) ? "13_plus" : ""),
             ("adult", parentIntent && adult ? "on" : ""), ("next", parentIntent ? "/onboarding?role=guardian" : "/dashboard")])
         if signup && url.notice == "email_unavailable" {
-            signup = false
-            info = "Email enrollment is closed on this Outclass server. If you already have an account, sign in below."
+            emailSignupClosed = true
             return
         }
         if url.notice == "confirm" {

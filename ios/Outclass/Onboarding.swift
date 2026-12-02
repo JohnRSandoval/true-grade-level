@@ -7,14 +7,14 @@ struct WelcomeView: View {
             HStack {
                 Brand()
                 Spacer()
-                Button("Sign in") {
+                Button("Log in") {
                     app.parentIntent = false; app.signup = false; app.screen = .account
                 }.font(.subheadline.bold()).padding(.horizontal, 15).frame(minHeight: 44)
                     .background(.white, in: Capsule()).overlay { Capsule().strokeBorder(Color.rule) }
             }.padding(.horizontal, 24).padding(.top, 6)
             ScrollView {
                 VStack(alignment: .leading, spacing: 23) {
-                    SummitArt().aspectRatio(1.23, contentMode: .fit)
+                    SummitArt().aspectRatio(4.0 / 3.0, contentMode: .fit)
                         .frame(maxWidth: .infinity).clipShape(RoundedRectangle(cornerRadius: 26))
                     VStack(alignment: .leading, spacing: 10) {
                         Text("Find your\nstarting point.").font(.system(.largeTitle, design: .rounded, weight: .heavy))
@@ -27,7 +27,7 @@ struct WelcomeView: View {
             NextButton(title: "Build my skill map") { app.parentIntent = false; app.screen = .setup }
                 .padding(.horizontal, 24).padding(.top, 10)
             Button("I’m setting up for a child") {
-                app.parentIntent = true; app.signup = app.settings?.enrollment.publicEmail == true; app.screen = .account
+                app.parentIntent = true; app.signup = false; app.screen = .account
             }.font(.subheadline.bold()).foregroundStyle(Color.cobalt).frame(minHeight: 48)
         }
     }

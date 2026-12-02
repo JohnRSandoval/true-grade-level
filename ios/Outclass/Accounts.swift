@@ -4,6 +4,7 @@ struct AccountView: View {
     @EnvironmentObject var app: Journey
     @State private var email = ""
     @State private var password = ""
+    @State private var passwordVisible = false
     @State private var googleAge = false
     @State private var adult = false
     @FocusState private var focus: Field?
@@ -24,32 +25,52 @@ struct AccountView: View {
                     NextButton(title: "Finish setup") { app.screen = .setup }
                     Button("Sign out") { app.perform { try await app.logout() } }
                 } else {
-                    PageTitle(title: app.signup ? (app.parentIntent ? "Create a guardian account." : "Save your starting plan.") : "Welcome back.",
+                    PageTitle(title: app.signup ? (app.parentIntent ? "Create a guardian account." : "Create your account.") : (app.parentIntent ? "Guardian login" : "Log in to Outclass."),
                               description: app.signup ? "Create an Outclass account to keep your map and progress across devices."
-                              : "Sign in with the same account you use on the Outclass website.")
-                    VStack(alignment: .leading, spacing: 7) {
-                        Text("Email").font(.subheadline.bold())
-                        TextField("you@example.com", text: $email).textContentType(.username)
-                            .textInputAutocapitalization(.never).keyboardType(.emailAddress).autocorrectionDisabled()
-                            .focused($focus, equals: .email).submitLabel(.next).onSubmit { focus = .password }.fieldSurface()
-                    }
-                    VStack(alignment: .leading, spacing: 7) {
-                        Text("Password").font(.subheadline.bold())
-                        SecureField(app.signup ? "8 or more characters" : "Your password", text: $password)
-                            .textContentType(app.signup ? .newPassword : .password).focused($focus, equals: .password)
-                            .submitLabel(.go).onSubmit { if valid { submit() } }.fieldSurface()
-                    }
-                    if app.signup {
-                        if app.parentIntent { Toggle("I’m at least 18 and setting up Outclass for learners in my care.", isOn: $adult) }
-                        LegalLinks(base: app.api.base)
+                              : (app.parentIntent ? "Log in to set up a learner profile for your child." : "Use the same account you use on the Outclass website."))
+                    if !app.signup || app.canEnrollByEmail {
+                        VStack(alignment: .leading, spacing: 7) {
+                            Text("Email").font(.subheadline.bold())
+                            TextField("you@example.com", text: $email).textContentType(.username)
+                                .textInputAutocapitalization(.never).keyboardType(.emailAddress).autocorrectionDisabled()
+                                .focused($focus, equals: .email).submitLabel(.next).onSubmit { focus = .password }.fieldSurface()
+                        }
+                        VStack(alignment: .leading, spacing: 7) {
+                            Text("Password").font(.subheadline.bold())
+                            HStack {
+                                Group {
+                                    if passwordVisible {
+                                        TextField(passwordHint, text: $password)
+                                            .textContentType(.none).autocorrectionDisabled().textInputAutocapitalization(.never)
+                                    } else {
+                                        SecureField(passwordHint, text: $password)
+                                            .textContentType(app.signup ? .newPassword : .password)
+                                    }
+                                }.focused($focus, equals: .password).submitLabel(.go)
+                                    .onSubmit { if valid { submit() } }
+                                Button {
+                                    passwordVisible.toggle()
+                                } label: {
+                                    Image(systemName: passwordVisible ? "eye.slash" : "eye")
+                                        .frame(minWidth: 32, minHeight: 24)
+                                }.accessibilityLabel(passwordVisible ? "Hide password" : "Show password")
+                            }.fieldSurface()
+                        }
+                        if app.signup {
+                            if app.parentIntent { Toggle("I’m at least 18 and setting up Outclass for learners in my care.", isOn: $adult) }
+                            LegalLinks(base: app.api.base)
+                        }
+                        NextButton(title: app.signup ? "Sign up" : "Log in", busy: app.busy) { submit() }
+                            .disabled(!valid || app.settings?.configured == false)
+                    } else {
+                        Text("Email signup is currently closed. Your setup choices are saved on this device for one hour.")
+                            .font(.callout).fieldSurface()
                     }
                     if let info = app.info { Text(info).font(.callout).foregroundStyle(Color.cobalt) }
-                    NextButton(title: app.signup ? "Create account" : "Sign in", busy: app.busy) { submit() }
-                        .disabled(!valid || app.settings?.configured == false)
                     if app.signup {
-                        Button("Already have an account? Sign in") { app.signup = false; password = "" }
+                        Button("Already have an account? Log in") { app.signup = false; password = "" }
                     } else {
-                        if app.settings?.enrollment.publicEmail != false {
+                        if app.canEnrollByEmail {
                             Button("New to Outclass? Create an account") {
                                 password = ""; app.info = nil
                                 if app.parentIntent || (app.draft.step == 4 && !app.draft.needsGuardian) { app.signup = true }
@@ -80,6 +101,7 @@ struct AccountView: View {
             }.padding(24)
         }.scrollDismissesKeyboard(.interactively)
     }
+    private var passwordHint: String { app.signup ? "8 or more characters" : "Your password" }
     var valid: Bool { email.contains("@") && !password.isEmpty && (!app.signup || password.count >= 8) && password.count <= 128 && (!app.signup || !app.parentIntent || adult) }
     func submit() {
         focus = nil
@@ -147,7 +169,7 @@ struct GuardianView: View {
                             if app.screen == .welcome { app.screen = .account }
                         }
                     }
-                    Button("Sign in to an approved account") { app.signup = false; app.screen = .account }
+                    Button("Log in to an approved account") { app.signup = false; app.screen = .account }
                 } else {
                     PageTitle(title: "Invite your guardian.", description: "We’ll send a private link to your parent or guardian so they can approve your account.")
                     Text("Parent or guardian email").font(.headline)

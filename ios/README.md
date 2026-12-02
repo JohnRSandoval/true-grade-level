@@ -18,12 +18,12 @@ To enable Google, use the web app’s existing Google provider configuration and
 2. Sign in with an existing test account or create one when enrollment is enabled. An existing learner lands on their dashboard. A new learner reviews and saves their plan. Elementary, middle-school and under-13 learners follow the guardian approval flow.
 3. Answer a diagnostic question, leave, and resume the same duration. Completion adds the result to the web and iOS assessment history for that learner.
 4. With the mobile routes deployed, open **Skills**, choose a skill, review the example and submit a check. The existing web completion route records the result.
-5. For a family, choose **I’m setting up for a child**. An eligible guardian can establish a PIN, create learner profiles and enter child mode. Returning to guardian mode requires the guardian PIN.
+5. For a family, choose **I’m setting up for a child**. Log in with a guardian account or choose the account creation link when email enrollment is open. An eligible guardian can establish a PIN, create learner profiles and enter child mode. Returning to guardian mode requires the guardian PIN.
 
 Use the web app for the founder admin portal, public sprint import, generated bridge lesson widgets, public map sharing and badge showcase.
 
 ## Illustration
 
-The bundled welcome illustration is `Outclass/Resources/Summit.jpg`. It was created with the built-in image generator using this prompt.
+The bundled welcome illustration is `Outclass/Assets.xcassets/Summit.imageset/Summit.jpg`. It was created with the built-in image generator using this prompt.
 
 > A tactile isometric miniature mountain skill map for a premium learning app. Layered cobalt and periwinkle folded paper peaks on a pale periwinkle square map tile, a curved dotted climbing trail with three small white waypoints leading to a vivid tangerine pennant on the highest summit. Two tiny dark pine trees, subtle cartographic contour lines. Minimal editorial paper sculpture, soft directional studio light and contact shadows, playful confident silhouette. Center the entire model with generous breathing room on a seamless pale lavender blue background. Landscape 4:3 composition, no letters, no numbers, no text.

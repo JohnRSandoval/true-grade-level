@@ -106,7 +106,9 @@ struct ProgressTrail: View {
 }
 struct SummitArt: View {
     var body: some View {
-        Image("Summit.jpg").resizable().scaledToFill()
+        Color.clear
+            .overlay { Image("Summit").resizable().scaledToFit() }
+            .clipped()
             .accessibilityHidden(true)
     }
 }

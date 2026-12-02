@@ -2,8 +2,9 @@ import "server-only";
 
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { createOutclassAdminClient } from "./admin";
 import { createOutclassAuthClient } from "./auth-client";
-import { canUseOutclassLearning } from "./onboarding";
+import { resolveOutclassFamily } from "./family";
 import {
   isOutclassHost,
   outclassLoginPath,
@@ -92,25 +93,42 @@ export async function getOutclassAuthClient(brandedHost: boolean) {
   });
 }
 
-export async function outclassSignedInDestination(supabase: AuthClient, next: string, knownLearner?: string) {
-  if (next === "/onboarding") return next;
-  const learner = knownLearner ?? (await supabase.auth.getClaims()).data?.claims.sub;
-  if (!learner) return "/onboarding";
-  const profile = await supabase.from("outclass_profiles").select("school_status,parent_email,guardian_verified_at")
-    .eq("user_id", learner).maybeSingle();
-  return canUseOutclassLearning(profile.data) ? next : "/onboarding";
+export async function outclassSignedInDestination(supabase: AuthClient, next: string) {
+  const { data, error } = await supabase.auth.getClaims();
+  const family = !error && data?.claims.sub ? await resolveOutclassFamily(data.claims) : null;
+  const onboarding = next === "/onboarding" || next.startsWith("/onboarding?");
+  if (family?.mode === "guardian") return "/guardian";
+  if (onboarding) return family?.mode === "child" ? "/dashboard" : next;
+  return family?.canLearn ? next : "/onboarding";
+}
+
+export async function getOutclassSession(brandedHost: boolean, token?: string) {
+  const supabase = await getOutclassAuthClient(brandedHost);
+  if (!supabase) return { status: "unavailable" as const };
+  const { data, error } = await supabase.auth.getClaims(token);
+  if (error || !data?.claims.sub) return { status: "signed-out" as const };
+  const family = await resolveOutclassFamily(data.claims);
+  if (!family) return { status: "unavailable" as const };
+  const isChild = family.mode === "child";
+  const database = isChild ? createOutclassAdminClient() : supabase;
+  if (!database) return { status: "unavailable" as const };
+  return {
+    status: "verified" as const,
+    accountId: data.claims.sub,
+    learnerId: family.canLearn ? family.learnerId : null,
+    claims: data.claims,
+    mode: family.mode,
+    isChild,
+    database,
+    supabase,
+  };
 }
 
 export async function requireOutclassAccount(next: string) {
   const brandedHost = await getOutclassHost();
-  const supabase = await getOutclassAuthClient(brandedHost);
-  if (!supabase) redirect(outclassLoginPath(brandedHost, next));
-
-  const { data, error } = await supabase.auth.getClaims();
-  if (error || !data?.claims.sub) redirect(outclassLoginPath(brandedHost, next));
-  if (next !== await outclassSignedInDestination(supabase, next, data.claims.sub)) {
-    redirect(outclassPath("/onboarding", brandedHost));
-  }
-
-  return { supabase, claims: data.claims, brandedHost };
+  const session = await getOutclassSession(brandedHost);
+  if (session.status !== "verified") redirect(outclassLoginPath(brandedHost, next));
+  if (session.mode === "guardian") redirect(outclassPath("/guardian", brandedHost));
+  if (!session.learnerId) redirect(outclassPath("/onboarding", brandedHost));
+  return { ...session, brandedHost, learnerId: session.learnerId };
 }

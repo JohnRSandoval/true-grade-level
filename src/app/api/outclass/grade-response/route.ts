@@ -1,7 +1,6 @@
 import type { NextRequest } from "next/server";
 import { createOutclassAdminClient } from "@/lib/outclass/admin";
-import { getOutclassAuthClient, getOutclassAuthOrigin, getOutclassHost } from "@/lib/outclass/auth";
-import { canUseOutclassLearning } from "@/lib/outclass/onboarding";
+import { getOutclassAuthOrigin, getOutclassHost, getOutclassSession } from "@/lib/outclass/auth";
 import { studioFeedbackSchema, studioRequestSchema } from "@/lib/outclass/studio/contracts";
 import { canUseHostedStudioGrading, gradeStudio } from "@/lib/outclass/studio/grader";
 import { createStudioProvider } from "@/lib/outclass/studio/provider";
@@ -29,11 +28,11 @@ async function gradeRequest(request: NextRequest, deadline: number, signal: Abor
     }
   }
 
-  const auth = await getOutclassAuthClient(await getOutclassHost());
-  if (!auth) return json({ error: "Outclass authentication is unavailable." }, 503);
-  const verified = await auth.auth.getClaims(token);
-  const learner = verified.data?.claims.sub;
-  if (verified.error || !learner) return json({ error: "Sign in to Outclass." }, 401);
+  const session = await getOutclassSession(await getOutclassHost(), token);
+  if (session.status === "unavailable") return json({ error: "Outclass authentication is unavailable." }, 503);
+  if (session.status === "signed-out") return json({ error: "Sign in to Outclass." }, 401);
+  const learner = session.learnerId;
+  if (!learner) return json({ error: "Open a learner profile before opening Studio." }, 403);
 
   const contentType = request.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
   if (contentType !== "application/json") return json({ error: "Use application/json." }, 415);
@@ -48,18 +47,18 @@ async function gradeRequest(request: NextRequest, deadline: number, signal: Abor
   const db = createOutclassAdminClient();
   if (!db) return json({ error: "Studio feedback is temporarily unavailable." }, 503);
 
-  const profile = await db.from("outclass_profiles").select("school_status,parent_email,guardian_verified_at")
-    .eq("user_id", learner).abortSignal(signal).maybeSingle();
-  if (profile.error || !canUseOutclassLearning(profile.data)) return json({ error: "Finish Outclass setup before opening Studio." }, 403);
-
   const permitted = await db.rpc("outclass_take_generation_request", { learner_id: learner }).abortSignal(signal);
   if (permitted.error) throw permitted.error;
   if (!permitted.data) return json({ error: "You’ve reached the feedback limit. Try again in a minute." }, 429, { "Retry-After": "60" });
 
   const { lesson_id: lessonId, stage, response } = input.data;
-  const context = await loadStudioContext(db, learner, lessonId, stage, signal);
+  const [context, profile] = await Promise.all([
+    loadStudioContext(db, learner, lessonId, stage, signal),
+    session.isChild ? null : db.from("outclass_profiles").select("school_status,parent_email")
+      .eq("user_id", learner).abortSignal(signal).maybeSingle(),
+  ]);
   const interval = Math.min(modelBudgetMs, deadline - Date.now() - receiptBudgetMs);
-  const provider = interval > 0 && !profile.error && canUseHostedStudioGrading(profile.data, response)
+  const provider = interval > 0 && profile && !profile.error && canUseHostedStudioGrading(profile.data, response)
     ? createStudioProvider()
     : null;
   const gradeSignal = provider ? AbortSignal.any([signal, AbortSignal.timeout(interval)]) : signal;

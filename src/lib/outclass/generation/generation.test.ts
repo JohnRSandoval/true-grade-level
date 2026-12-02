@@ -36,7 +36,7 @@ function seededItem(id: string, node: OutclassSkillNode, payload_json: Question)
   return {
     id, skill_node_id: node.id, source_strength_node_id: null, item_type: "mcq",
     difficulty: node.irt_difficulty, payload_json, generation_key: "starter:" + node.slug,
-    is_ai_generated: false, created_at: "2026-12-01T00:00:00Z",
+    is_ai_generated: false, flag_count: 0, created_at: "2026-12-01T00:00:00Z",
   };
 }
 
@@ -68,20 +68,36 @@ function testBank() {
       case "outclass_release_generation":
         leases.delete(JSON.parse(String(init?.body)).request_key);
         return new Response(null, { status: 204 });
+      case "outclass_store_lesson_item": {
+        const args = JSON.parse(String(init?.body));
+        const existing = rows.find(row => row.source_strength_node_id === args.source_node
+          && row.skill_node_id === args.target_node && row.item_type === args.lesson_widget
+          && JSON.stringify(row.payload_json) === JSON.stringify(args.lesson_payload));
+        if (existing) return Response.json(existing.flag_count < 3 ? existing.id : null);
+        const id = "lesson-" + rows.length;
+        rows.push({
+          id, source_strength_node_id: args.source_node, skill_node_id: args.target_node, item_type: args.lesson_widget,
+          payload_json: args.lesson_payload, is_ai_generated: args.ai_generated, flag_count: 0,
+          difficulty: target.irt_difficulty, generation_key: id, created_at: "2026-12-01T00:00:00Z",
+        });
+        return Response.json(id);
+      }
       case "outclass_item_bank": {
         if (init?.method === "POST") {
           const payload = JSON.parse(String(init.body));
           const values = Array.isArray(payload) ? payload : [payload];
-          const inserted = values.map(item => ({ ...item, id: "generated-" + rows.length + "-" + item.generation_key }));
+          const inserted = values.filter(item => !rows.some(row => row.generation_key === item.generation_key))
+            .map(item => ({ ...item, flag_count: 0, id: "generated-" + rows.length + "-" + item.generation_key }));
           rows.push(...inserted);
           return Response.json(Array.isArray(payload) ? inserted : inserted[0], { status: 201 });
         }
         return Response.json(rows.filter(row =>
-          (!equals("generation_key") || row.generation_key === equals("generation_key"))
+          (!equals("source_strength_node_id") || row.source_strength_node_id === equals("source_strength_node_id"))
           && (!equals("skill_node_id") || row.skill_node_id === equals("skill_node_id"))
           && (!equals("item_type") || row.item_type === equals("item_type"))
           && (!equals("difficulty") || row.difficulty === Number(equals("difficulty")))
-          && (equals("is_ai_generated") !== "false" || !row.is_ai_generated)
+          && (!equals("is_ai_generated") || row.is_ai_generated === (equals("is_ai_generated") === "true"))
+          && (!filters.flag_count?.startsWith("lt.") || row.flag_count < Number(filters.flag_count.slice(3)))
         ));
       }
       default:
@@ -122,10 +138,26 @@ describe("strength-to-gap generation", () => {
     };
     const lesson = await generateLesson(db, learner, request, provider);
     expect(lesson.source).toBe("fallback");
+    expect(lesson.id).toBeTruthy();
     expect(lessonSchema.parse(lesson.lesson).bridge.widget.kind).toBe(widget);
     expect(lesson.lesson.transfer).toHaveLength(2);
     expect(await generateLesson(db, learner, request, provider)).toEqual(lesson);
     expect(provider).toHaveBeenCalledTimes(1);
+  });
+
+  it("skips a reported cached lesson and keeps an immutable item ID for new content", async () => {
+    const { db, rows } = testBank();
+    const widget = "visual_bridge";
+    const first = seededLesson(source, target, anchor, practice, concept, widget);
+    const replacement = { ...first, anchor: { ...first.anchor, prompt: "How much water goes with three cups of rice?" } };
+    const provider = vi.fn().mockResolvedValueOnce(first).mockResolvedValueOnce(replacement);
+    const request = { source_strength_node_id: source.id, target_gap_node_id: target.id, user_grade: null, preferred_widget: widget } as const;
+    const old = await generateLesson(db, learner, request, provider);
+    rows.find(row => row.id === old.id)!.flag_count = 3;
+    const next = await generateLesson(db, learner, request, provider);
+    expect(next.id).not.toBe(old.id);
+    expect(next.lesson.anchor.prompt).toBe(replacement.anchor.prompt);
+    expect(await generateLesson(db, learner, request, null)).toMatchObject({ id: next.id, source: "cache" });
   });
 
   it("rejects unmastered source nodes", async () => {
@@ -170,6 +202,17 @@ describe("diagnostic question generation", () => {
     expect(fallback.difficulty).toBe(-1.5);
     await expect(generateQuestion(db, { ...request, exclude_item_ids: [fallback.id] }, null))
       .rejects.toMatchObject({ status: 404 });
+  });
+
+  it("skips three reports but keeps a seed with fewer reports eligible", async () => {
+    const { db, rows } = testBank();
+    const other = { ...rows[0], id: "other-seed", flag_count: 2, difficulty: -2 };
+    rows.push(other);
+    rows[0].flag_count = 3;
+    const request = questionRequestSchema.parse({
+      subject_id: "math", skill_node_id: source.id, target_difficulty: -1.5,
+    });
+    expect(await generateQuestion(db, request, null)).toMatchObject({ id: other.id, source: "fallback" });
   });
 
   it("converts both output schemas to strict JSON Schema and stops after one malformed retry", async () => {

@@ -9,6 +9,7 @@ import { durationOptions, subjectLabels } from "@/lib/outclass/onboarding";
 import { outclassLoginPath, outclassPath } from "@/lib/outclass/routing";
 import type { OutclassDiagnosticDuration } from "@/lib/outclass/types";
 import { WorkpadDrawer } from "../tools/WorkpadDrawer";
+import { FlagItemButton } from "../ui/FlagItemButton";
 import { OutclassCard } from "../ui/OutclassCard";
 import { TactileButton, TactileLink } from "../ui/TactileButton";
 import { DiagnosticReveal } from "./DiagnosticReveal";
@@ -143,7 +144,9 @@ export function DiagnosticRunner({ duration, initial, endpoint, diagnosticPath, 
   const answered = view ? subjectIds.reduce((sum, subject) => sum + view.counts[subject], 0) : 0;
 
   useEffect(() => {
-    if (item?.id && running && breakRemaining === null) heading.current?.focus({ preventScroll: true });
+    if (item?.id && running && breakRemaining === null && !document.activeElement?.closest("[data-outclass-item-flag]")) {
+      heading.current?.focus({ preventScroll: true });
+    }
   }, [item?.id, running, breakRemaining]);
 
   useEffect(() => {
@@ -155,7 +158,7 @@ export function DiagnosticRunner({ duration, initial, endpoint, diagnosticPath, 
     if (!item || !running || breakRemaining !== null || busy || remaining <= 0) return;
     const keyboard = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
-        || (event.target instanceof Element && event.target.closest("input,textarea,select,[contenteditable],[data-outclass-workpad]"))) return;
+        || (event.target instanceof Element && event.target.closest("input,textarea,select,[contenteditable],[data-outclass-workpad],[data-outclass-item-flag]"))) return;
       if (/^[1-4]$/.test(event.key)) {
         event.preventDefault();
         void send({ action: "answer", itemId: item.id, choice: Number(event.key) - 1 });
@@ -238,12 +241,16 @@ export function DiagnosticRunner({ duration, initial, endpoint, diagnosticPath, 
                 onClick={() => void send({ action: "answer", itemId: item.id, choice: null })}>Not sure / Skip</button>
             </motion.section>
             <div className="oc-diagnostic-controls oc-diagnostic-footer">
-              <TactileButton variant="secondary" disabled={busy || answered === 0} onClick={() => void send({ action: "back" })}>
-                ← Back
-              </TactileButton>
-              <TactileButton variant="secondary" disabled={busy} onClick={() => void send({ action: "pause" })}>
-                Pause
-              </TactileButton>
+              <div className="oc-diagnostic-controls">
+                <TactileButton variant="secondary" disabled={busy || answered === 0} onClick={() => void send({ action: "back" })}>
+                  ← Back
+                </TactileButton>
+                <TactileButton variant="secondary" disabled={busy} onClick={() => void send({ action: "pause" })}>
+                  Pause
+                </TactileButton>
+              </div>
+              <FlagItemButton key={item.id} target={{ context: "diagnostic", itemId: item.id, activityId: view.id }}
+                endpoint={brandedHost ? "/api/outclass/flag-item" : "/outclass/api/flag-item"} />
             </div>
           </>
         ) : (

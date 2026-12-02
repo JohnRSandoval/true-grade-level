@@ -24,7 +24,7 @@ export default async function OutclassDiagnostic({ searchParams }: {
   if (duration) params.set("duration", String(duration));
   if (sessionId) params.set("session", sessionId);
   const destination = params.size ? `/diagnostic?${params}` : "/diagnostic";
-  const { brandedHost, claims } = await requireOutclassAccount(destination);
+  const { brandedHost, learnerId } = await requireOutclassAccount(destination);
   const diagnosticPath = outclassPath("/diagnostic", brandedHost);
   const dashboard = outclassPath("/dashboard", brandedHost);
   let initial = null;
@@ -32,7 +32,7 @@ export default async function OutclassDiagnostic({ searchParams }: {
 
   if (sessionId || duration) {
     try {
-      initial = await getDiagnosticView(claims.sub, sessionId ? { id: sessionId } : { duration: duration! });
+      initial = await getDiagnosticView(learnerId, sessionId ? { id: sessionId } : { duration: duration! });
     } catch (error) {
       unavailable = error instanceof DiagnosticError ? error.message : "The diagnostic is temporarily unavailable.";
     }

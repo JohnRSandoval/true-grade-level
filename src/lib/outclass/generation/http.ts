@@ -1,8 +1,7 @@
 import type { NextRequest } from "next/server";
 import type { ZodType } from "zod";
-import { getOutclassAuthClient, getOutclassAuthOrigin, getOutclassHost } from "../auth";
+import { getOutclassAuthOrigin, getOutclassHost, getOutclassSession } from "../auth";
 import { createOutclassAdminClient } from "../admin";
-import { learnerHasOutclassAccess } from "../guardian";
 import { createGenerationProvider } from "./provider";
 import { GenerationError } from "./service";
 
@@ -19,11 +18,9 @@ export function generationRoute<Input>(
     const send = (value: unknown, status: number, headers: Record<string, string> = {}) =>
       Response.json(value, { status, headers: { ...headers, "Cache-Control": "private, no-store" } });
 
-    const auth = await getOutclassAuthClient(await getOutclassHost());
     const authorization = request.headers.get("authorization");
     const token = authorization?.match(/^Bearer ([^\s]+)$/i)?.[1];
     if (authorization && !token) return send({ error: "Invalid authorization." }, 401);
-    if (!auth) return send({ error: "Outclass authentication is unavailable." }, 503);
 
     if (!token) {
       const origin = await getOutclassAuthOrigin();
@@ -32,9 +29,11 @@ export function generationRoute<Input>(
       }
     }
 
-    const verified = await auth.auth.getClaims(token);
-    const learner = verified.data?.claims.sub;
-    if (verified.error || !learner) return send({ error: "Sign in to Outclass." }, 401);
+    const session = await getOutclassSession(await getOutclassHost(), token);
+    if (session.status === "unavailable") return send({ error: "Outclass authentication is unavailable." }, 503);
+    if (session.status === "signed-out") return send({ error: "Sign in to Outclass." }, 401);
+    const learner = session.learnerId;
+    if (!learner) return send({ error: "Open a learner profile before generating content." }, 403);
 
     const contentType = request.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
     if (contentType !== "application/json") {
@@ -45,7 +44,6 @@ export function generationRoute<Input>(
 
     const db = createOutclassAdminClient();
     if (!db) return send({ error: "Outclass generation is unavailable." }, 503);
-    if (!(await learnerHasOutclassAccess(learner))) return send({ error: "Finish Outclass setup before generating content." }, 403);
 
     try {
       const permitted = await db.rpc("outclass_take_generation_request", { learner_id: learner });

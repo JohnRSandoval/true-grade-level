@@ -3,6 +3,7 @@ import { badgeRarities } from "./badges";
 import { MAX_OUTCLASS_GRADE } from "./grades";
 import { subjectIds } from "./generation/schemas";
 import { subjectLabels } from "./onboarding";
+import { configuredOutclassUrl, outclassPath } from "./routing";
 
 export const mapSlugSchema = z.uuid();
 export const publicMapSchema = z.object({
@@ -27,4 +28,9 @@ export function publicPeakLabel(peak: z.infer<typeof publicMapSchema>["peakDelta
 
 export function mapImagePath(slug: string, download = false) {
   return "/api/outclass/og?" + new URLSearchParams(download ? { slug, download: "1" } : { slug });
+}
+
+export function mapPublicHref(slug: string, brandedHost: boolean) {
+  const path = "/share/" + encodeURIComponent(slug);
+  return configuredOutclassUrl(path)?.href ?? outclassPath(path, brandedHost);
 }

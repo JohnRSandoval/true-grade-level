@@ -22,8 +22,8 @@ export default async function SkillCheckPage({ params, searchParams }: {
   const query = await searchParams;
   const path = "/learn/check/" + nodeId;
   const practice = query.mode === "practice";
-  const { supabase, claims, brandedHost } = await requireOutclassAccount(practice ? path + "?mode=practice" : path);
-  const { data: node, error } = await supabase.from("outclass_skill_nodes")
+  const { database, learnerId, brandedHost } = await requireOutclassAccount(practice ? path + "?mode=practice" : path);
+  const { data: node, error } = await database.from("outclass_skill_nodes")
     .select("slug,title,subject_id,prerequisite_ids").eq("id", nodeId).maybeSingle();
   if (error) throw error;
   if (!node) notFound();
@@ -34,8 +34,8 @@ export default async function SkillCheckPage({ params, searchParams }: {
   const check = skillCheckPath(nodeId, brandedHost);
   const day = checkDay();
   const admin = createOutclassAdminClient();
-  const initial = !practice && admin ? await readCheckResult(admin, claims.sub, checkReceiptKey(nodeId, day)) : null;
-  const items = !practice && !initial && admin ? await getCheckItems(admin, claims.sub, nodeId, node.slug, day) : null;
+  const initial = !practice && admin ? await readCheckResult(admin, learnerId, checkReceiptKey(nodeId, day)) : null;
+  const items = !practice && !initial && admin ? await getCheckItems(admin, learnerId, nodeId, node.slug, day) : null;
   const example = practice && admin ? await workedSkillExample(admin, node) : null;
 
   return <main className="oc-map-check">

@@ -49,10 +49,13 @@ async function complete({ code, token, recovery }: { code: string | null; token:
     return outclassAuthRedirect(outclassPath("/auth/recovery" + (valid ? "" : "?notice=callback"), brandedHost));
   }
 
+  const onboarding = next === "/onboarding" || next.startsWith("/onboarding?");
   const location = verified && supabase
     ? outclassPath(await outclassSignedInDestination(supabase, next), brandedHost)
-    : outclassPath(next === "/onboarding" ? next : "/login", brandedHost)
-      + "?" + new URLSearchParams({ next, notice: "callback" });
+    : outclassPath(onboarding ? "/onboarding" : "/login", brandedHost)
+      + "?" + new URLSearchParams({
+        next, notice: "callback", ...(next === "/onboarding?role=guardian" && { role: "guardian" }),
+      });
 
   return outclassAuthRedirect(location);
 }

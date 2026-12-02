@@ -1,0 +1,10 @@
+.oc-shell .oc-signup-legal {
+  color: var(--oc-muted);
+  font-size: .82rem;
+  line-height: 1.55;
+}
+.oc-signup-legal a {
+  color: var(--oc-blue-light);
+  text-decoration: underline;
+  text-underline-offset: .18em;
+}

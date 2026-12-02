@@ -1,5 +1,6 @@
 import type { DailyBridgeGoal } from "./daily-goal";
 import type { BadgeRarity } from "./badges";
+import type { ItemFlagReason, ItemFlagTarget } from "./item-flags";
 
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
@@ -32,6 +33,25 @@ export type OutclassProfile = {
   acquisition_source: string | null;
   acquisition_meta: Json | null;
   showcase_badge_ids: string[] | null;
+  account_role: "learner" | "guardian";
+  guardian_pin_hash: string | null;
+};
+
+export type OutclassChildProfile = {
+  id: string;
+  guardian_user_id: string;
+  display_name: string;
+  avatar_color: "mint" | "lavender" | "blue" | "mango";
+  school_status: OutclassSchoolStatus;
+  current_grade: number;
+  primary_goal: OutclassPrimaryGoal;
+  focus_subjects: OutclassSubjectId[];
+  daily_goal_target: DailyBridgeGoal;
+  xp: number;
+  streak_days: number;
+  learning_velocity: number;
+  under_13: boolean;
+  created_at: string;
 };
 
 export type OutclassSubject = { id: OutclassSubjectId; title: string; sort_order: number };
@@ -89,6 +109,21 @@ export type OutclassItem = {
   payload_json: { [key: string]: Json | undefined };
   is_ai_generated: boolean;
   generation_key: string | null;
+  flag_count: number;
+  created_at: string;
+};
+
+export type OutclassItemFlag = {
+  id: string;
+  user_id: string;
+  learner_id: string;
+  item_id: string;
+  skill_node_id: string;
+  context: ItemFlagTarget["context"];
+  activity_id: string;
+  lesson_stage: number | null;
+  reason: ItemFlagReason;
+  note: string | null;
   created_at: string;
 };
 
@@ -135,6 +170,8 @@ export type Database = {
   public: {
     Tables: {
       outclass_profiles: Table<OutclassProfile, "user_id">;
+      outclass_child_profiles: Table<OutclassChildProfile, "id" | "guardian_user_id" | "display_name" | "avatar_color"
+        | "school_status" | "current_grade" | "primary_goal" | "focus_subjects" | "daily_goal_target" | "under_13">;
       outclass_guardian_requests: Table<{
         id: string;
         token_hash: string;
@@ -162,6 +199,10 @@ export type Database = {
         Relationship<"outclass_item_bank_skill_node_id_fkey", "skill_node_id", "outclass_skill_nodes">,
         Relationship<"outclass_item_bank_source_strength_node_id_fkey", "source_strength_node_id", "outclass_skill_nodes">,
       ]>;
+      outclass_item_flags: Table<OutclassItemFlag, "item_id" | "context" | "activity_id" | "reason", [
+        Relationship<"outclass_item_flags_item_id_fkey", "item_id", "outclass_item_bank">,
+        Relationship<"outclass_item_flags_skill_node_id_fkey", "skill_node_id", "outclass_skill_nodes">,
+      ]>;
       outclass_achievements: Table<OutclassAchievement, "id" | "title" | "description">;
       outclass_user_achievements: Table<OutclassUserAchievement, "user_id" | "achievement_id", [
         Relationship<"outclass_user_achievements_achievement_id_fkey", "achievement_id", "outclass_achievements">,
@@ -173,6 +214,27 @@ export type Database = {
     };
     Views: Record<never, never>;
     Functions: {
+      outclass_get_family_context: { Args: { account_id: string; account_session: string }; Returns: Json };
+      outclass_save_guardian_account: {
+        Args: { guardian_id: string; account_session: string; pin_hash: string }; Returns: boolean;
+      };
+      outclass_save_child_profile: {
+        Args: {
+          guardian_id: string; account_session: string; child_id: string | null; name: string; avatar: string;
+          grade: number; goal: OutclassPrimaryGoal; subjects: OutclassSubjectId[]; daily_target: DailyBridgeGoal;
+          child_under_13: boolean; consent_available: boolean; draft_id: string | null;
+        };
+        Returns: string;
+      };
+      outclass_switch_family_child: {
+        Args: { guardian_id: string; account_session: string; child_id: string }; Returns: boolean;
+      };
+      outclass_take_guardian_unlock_attempt: {
+        Args: { guardian_id: string; account_session: string }; Returns: Json;
+      };
+      outclass_unlock_family_session: {
+        Args: { guardian_id: string; account_session: string; token: string }; Returns: boolean;
+      };
       outclass_request_guardian_consent: {
         Args: { request_id: string; request_hash: string; guardian_email: string; existing_learner: string | null };
         Returns: boolean;
@@ -184,7 +246,31 @@ export type Database = {
       outclass_take_generation_request: { Args: { learner_id: string }; Returns: boolean };
       outclass_claim_generation: { Args: { request_key: string; request_token: string }; Returns: boolean };
       outclass_release_generation: { Args: { request_key: string; request_token: string }; Returns: undefined };
+      outclass_report_item: {
+        Args: {
+          reporter_id: string;
+          learner_id: string;
+          bank_item: string;
+          activity: string;
+          report_context: OutclassItemFlag["context"];
+          report_reason: ItemFlagReason;
+          report_note?: string;
+          report_stage?: number;
+        };
+        Returns: boolean;
+      };
+      outclass_store_lesson_item: {
+        Args: {
+          source_node: string;
+          target_node: string;
+          lesson_widget: OutclassWidget;
+          lesson_payload: Json;
+          ai_generated: boolean;
+        };
+        Returns: string | null;
+      };
       outclass_daily_bridge_progress: { Args: Record<never, never>; Returns: { completed: number; bonus_xp: number }[] };
+      outclass_daily_bridge_progress_for: { Args: { learner_id: string }; Returns: { completed: number; bonus_xp: number }[] };
       outclass_publish_map: {
         Args: { learner_id: string; skill_grades: Json; best_delta: Json; skills_per_week: number };
         Returns: string | null;

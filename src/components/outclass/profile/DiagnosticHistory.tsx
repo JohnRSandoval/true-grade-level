@@ -97,8 +97,9 @@ async function fetchHistory(url: string, signal?: AbortSignal): Promise<Diagnost
   return result as DiagnosticHistoryPage;
 }
 
-export function DiagnosticHistory({ brandedHost, currentGrades }: { brandedHost: boolean; currentGrades: SubjectGrades }) {
-  const endpoint = outclassPath("/dashboard/profile/history", brandedHost);
+export function DiagnosticHistory({ brandedHost, currentGrades, endpoint = outclassPath("/dashboard/profile/history", brandedHost), guardian = false }: {
+  brandedHost: boolean; currentGrades: SubjectGrades; endpoint?: string; guardian?: boolean;
+}) {
   const [history, setHistory] = useState<DiagnosticHistoryPage | null>(null);
   const [active, setActive] = useState<DiagnosticHistoryRecord | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -118,7 +119,7 @@ export function DiagnosticHistory({ brandedHost, currentGrades }: { brandedHost:
     setLoadingMore(true);
     setLoadingError("");
     try {
-      const result = await fetchHistory(endpoint + "?" + new URLSearchParams({ completedAt: next.completedAt, id: next.id }));
+      const result = await fetchHistory(endpoint + (endpoint.includes("?") ? "&" : "?") + new URLSearchParams({ completedAt: next.completedAt, id: next.id }));
       setHistory(previous => ({ ...result, sessions: [...(previous?.sessions ?? []), ...result.sessions] }));
     } catch (error) {
       setLoadingError(error instanceof Error ? error.message : "The next set of diagnostics couldn’t load.");
@@ -131,7 +132,7 @@ export function DiagnosticHistory({ brandedHost, currentGrades }: { brandedHost:
     <section className="oc-profile-history" aria-labelledby="oc-profile-history-heading">
       <h2 id="oc-profile-history-heading">Diagnostic history</h2>
       {!history && !loadingError && <p role="status">Loading completed diagnostics…</p>}
-      {history && history.sessions.length === 0 && <p>Complete a baseline diagnostic to see your results here.</p>}
+      {history && history.sessions.length === 0 && <p>{guardian ? "No completed diagnostics yet." : "Complete a baseline diagnostic to see your results here."}</p>}
       {history && history.sessions.length > 0 && (
         <ul className="oc-history-rows">
           {history.sessions.map(session => (

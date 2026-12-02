@@ -142,6 +142,7 @@ export async function showLessonRun(db: Db, userId: string, run: LessonRunRow) {
   if (error) throw error;
   return {
     runId: run.id, stage: run.stage, version: run.version, xp: profile?.xp ?? 0,
+    itemId: run.stage < 5 ? run.bank_item_id ?? undefined : undefined,
     feedback: run.stage === 2 ? undefined : state.feedback,
     step: currentStep(lesson, run, state),
   };

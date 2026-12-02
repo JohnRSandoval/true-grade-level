@@ -3,7 +3,7 @@
 import { Download, Link2, Share2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
-import { mapImagePath } from "@/lib/outclass/public-map";
+import { mapImagePath, mapPublicHref } from "@/lib/outclass/public-map";
 import { outclassPath } from "@/lib/outclass/routing";
 import { TactileButton } from "./ui/TactileButton";
 import "./share-map.css";
@@ -15,7 +15,7 @@ export function ShareMapControl({ initialSlug, brandedHost }: { initialSlug: str
   const [settings, setSettings] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
-  const path = slug ? outclassPath("/share/" + slug, brandedHost) : null;
+  const path = slug ? mapPublicHref(slug, brandedHost) : null;
 
   useEffect(() => setSlug(initialSlug), [initialSlug]);
 

@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, OutclassItem, OutclassSkillNode } from "../types";
 import { formatGradeEquivalent } from "../grades";
+import { itemFlagLimit } from "../item-flags";
 import { bridgeConcept, seededLesson } from "./fallback";
 import { getValidatedGeneration, type GenerationProvider } from "./provider";
 import {
@@ -13,7 +14,7 @@ import { seededVisual } from "./simulations";
 
 type Db = SupabaseClient<Database>;
 type QuestionRow = OutclassItem & { payload: Question };
-type LessonResult = { id: string | null; lesson: Lesson; source: "cache" | "generated" | "fallback" };
+type LessonResult = { id: string; lesson: Lesson; source: "cache" | "generated" | "fallback" };
 
 export class GenerationError extends Error {
   constructor(readonly status: number, message: string) {
@@ -40,10 +41,13 @@ function questionRows(rows: OutclassItem[]): QuestionRow[] {
   });
 }
 
-async function bankQuestions(db: Db, node: string, { band, fallback }: { band?: number; fallback?: boolean }) {
+async function bankQuestions(db: Db, node: string, { band, fallback, includeFlagged }: {
+  band?: number; fallback?: boolean; includeFlagged?: boolean;
+}) {
   let query = db.from("outclass_item_bank").select("*").eq("skill_node_id", node).eq("item_type", "mcq");
   if (band !== undefined) query = query.eq("difficulty", band);
   if (fallback) query = query.eq("is_ai_generated", false);
+  if (!includeFlagged) query = query.lt("flag_count", itemFlagLimit);
 
   const { data, error } = await query.order("id");
   if (error) throw error;
@@ -82,14 +86,14 @@ export async function generateQuestion(db: Db, request: QuestionRequest, provide
   if (node.subject_id !== request.subject_id) throw new GenerationError(400, "Subject does not match the skill node.");
 
   const band = questionDifficultyBand(request.target_difficulty);
-  const unseen = (rows: QuestionRow[]) => rows.filter(row => !request.exclude_item_ids.includes(row.id));
+  const unseen = (rows: QuestionRow[]) => rows.filter(row => row.flag_count < itemFlagLimit && !request.exclude_item_ids.includes(row.id));
   let available = unseen(await bankQuestions(db, node.id, { band }));
   if (available.length >= 3) return presentQuestion(available[0], "cache");
 
   if (provider) {
     const key = `question:${node.id}:${band}`;
     const generated = await runOnce(db, key, async () => {
-      const bank = await bankQuestions(db, node.id, { band });
+      const bank = await bankQuestions(db, node.id, { band, includeFlagged: true });
       const fresh = unseen(bank);
       if (fresh.length >= 3) return presentQuestion(fresh[0], "cache");
 
@@ -147,17 +151,23 @@ function describeSkill(node: OutclassSkillNode) {
   };
 }
 
-async function cachedLesson(db: Db, key: string, widget: LessonRequest["preferred_widget"]): Promise<LessonResult | null> {
-  const { data, error } = await db.from("outclass_item_bank").select("id,payload_json").eq("generation_key", key).maybeSingle();
+async function cachedLesson(db: Db, source: string, target: string, widget: LessonRequest["preferred_widget"]): Promise<LessonResult | null> {
+  const { data, error } = await db.from("outclass_item_bank").select("id,payload_json")
+    .eq("source_strength_node_id", source).eq("skill_node_id", target).eq("item_type", widget)
+    .eq("is_ai_generated", true).lt("flag_count", itemFlagLimit).order("created_at", { ascending: false }).order("id");
   if (error) throw error;
-  const parsed = lessonSchema.safeParse(data?.payload_json);
-  return data && parsed.success && isUsableLesson(parsed.data, widget)
-    ? { id: data.id, lesson: parsed.data, source: "cache" } : null;
+  for (const item of data) {
+    const parsed = lessonSchema.safeParse(item.payload_json);
+    if (parsed.success && isUsableLesson(parsed.data, widget)) {
+      return { id: item.id, lesson: parsed.data, source: "cache" };
+    }
+  }
+  return null;
 }
 
 export async function generateLesson(
   db: Db, learner: string, request: LessonRequest, provider: GenerationProvider | null,
-) {
+): Promise<LessonResult> {
   const [source, target] = await Promise.all([
     skillNode(db, request.source_strength_node_id),
     skillNode(db, request.target_gap_node_id),
@@ -177,12 +187,21 @@ export async function generateLesson(
   const widget = request.preferred_widget;
   const concept = bridgeConcept(source, target, edge.data?.bridge_concept);
   const key = `lesson:${source.id}:${target.id}:${widget}`;
-  const existing = await cachedLesson(db, key, widget);
+  const cache = () => cachedLesson(db, source.id, target.id, widget);
+  const store = async (lesson: Lesson, aiGenerated: boolean) => {
+    const { data, error } = await db.rpc("outclass_store_lesson_item", {
+      source_node: source.id, target_node: target.id, lesson_widget: widget,
+      lesson_payload: lesson, ai_generated: aiGenerated,
+    });
+    if (error) throw error;
+    return data;
+  };
+  const existing = await cache();
   if (existing) return existing;
 
   if (provider) {
     const generated = await runOnce(db, key, async () => {
-      const fresh = await cachedLesson(db, key, widget);
+      const fresh = await cache();
       if (fresh) return fresh;
 
       const input = {
@@ -209,20 +228,11 @@ export async function generateLesson(
       if (!generatedLesson) return null;
       const lesson = { ...generatedLesson, bridge: { ...generatedLesson.bridge, concept } };
 
-      const { data, error } = await db.from("outclass_item_bank").upsert({
-        source_strength_node_id: source.id,
-        skill_node_id: target.id,
-        generation_key: key,
-        item_type: widget,
-        difficulty: target.irt_difficulty,
-        payload_json: lesson,
-        is_ai_generated: true,
-      }, { onConflict: "generation_key" }).select("id").single();
-      if (error) throw error;
-      return { id: data.id, lesson, source: "generated" } as const;
+      const id = await store(lesson, true);
+      return id ? { id, lesson, source: "generated" } as const : null;
     });
     if (generated) return generated;
-    const finished = await cachedLesson(db, key, widget);
+    const finished = await cache();
     if (finished) return finished;
   }
 
@@ -231,5 +241,8 @@ export async function generateLesson(
     bankQuestions(db, target.id, { fallback: true }).then(rows => rows[0]?.payload),
   ]);
   if (!anchor || !practice) throw new GenerationError(503, "A lesson is temporarily unavailable for these skills.");
-  return { id: null, lesson: seededLesson(source, target, anchor, practice, concept, widget), source: "fallback" } as const;
+  const lesson = seededLesson(source, target, anchor, practice, concept, widget);
+  const id = await store(lesson, false);
+  if (!id) throw new GenerationError(503, "A lesson is temporarily unavailable for these skills.");
+  return { id, lesson, source: "fallback" };
 }

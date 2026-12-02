@@ -15,6 +15,7 @@ import {
 import { createGenerationProvider } from "./generation/provider";
 import { isUsableQuestion, questionSchema, subjectIds, type Question } from "./generation/schemas";
 import { generateQuestion } from "./generation/service";
+import { itemFlagLimit } from "./item-flags";
 import type { SkillOutcome } from "./achievements";
 import type {
   OutclassDiagnosticDuration, OutclassDiagnosticSession, OutclassSkillNode, OutclassSubjectId,
@@ -70,10 +71,13 @@ async function findSession(
   return data;
 }
 
-async function findItem(db: Admin, itemId: string): Promise<BankItem | null> {
-  const { data, error } = await db.from("outclass_item_bank")
+async function findItem(db: Admin, itemId: string, forSelection = false): Promise<BankItem | null> {
+  let query = db.from("outclass_item_bank")
     .select("id,skill_node_id,difficulty,payload_json,node:outclass_skill_nodes!outclass_item_bank_skill_node_id_fkey(subject_id,tier,grade_equivalent)")
-    .eq("id", itemId).eq("item_type", "mcq").maybeSingle();
+    .eq("id", itemId).eq("item_type", "mcq");
+  // Already assigned items stay readable for active sessions, Back and scoring.
+  if (forSelection) query = query.lt("flag_count", itemFlagLimit);
+  const { data, error } = await query.maybeSingle();
   if (error) throw error;
   if (!data?.node) return null;
   const parsed = questionSchema.safeParse(data.payload_json);
@@ -112,7 +116,8 @@ async function subjectBank(db: Admin, subject: OutclassSubjectId) {
   const byId = new Map<string, Skill>(skills.map(skill => [skill.id, skill]));
   const { data: items, error } = await db.from("outclass_item_bank")
     .select("id,skill_node_id,difficulty,payload_json")
-    .eq("item_type", "mcq").in("skill_node_id", [...byId.keys()]).order("is_ai_generated").order("id");
+    .eq("item_type", "mcq").in("skill_node_id", [...byId.keys()]).lt("flag_count", itemFlagLimit)
+    .order("is_ai_generated").order("id");
   if (error) throw error;
 
   return {
@@ -152,7 +157,7 @@ async function chooseNextItem(
             subject_id: subject, skill_node_id: target.id, target_difficulty: theta,
             exclude_item_ids: history.map(response => response.item_id),
           }, provider);
-          const item = await findItem(db, generated.id);
+          const item = await findItem(db, generated.id, true);
           if (item && !history.some(response => response.item_id === item.id)) return item;
         } catch {
           // Seed questions stay available when live generation is unavailable.

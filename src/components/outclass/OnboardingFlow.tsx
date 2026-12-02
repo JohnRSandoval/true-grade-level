@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, BookOpen, Braces, Calculator, FlaskConical, Palette, PenLine } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, Braces, Calculator, FlaskConical, Palette, PenLine, ShieldCheck } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -17,6 +17,8 @@ import { ProgressBar } from "./ui/ProgressBar";
 import { TactileButton } from "./ui/TactileButton";
 import { outclassSpring } from "./ui/motion";
 import { AcquisitionInput, CaptureAcquisition } from "./marketing/Acquisition";
+import { GuardianOnboarding } from "./GuardianOnboarding";
+import { SignupLegalNotice } from "./marketing/SignupLegalNotice";
 
 const subjectIcons = { reading: BookOpen, writing: PenLine, math: Calculator, science: FlaskConical, engineering: Braces, arts: Palette };
 const titles = ["Where are you right now?", "What’s your main goal?", "Which subjects matter most?", "Set your baseline"] as const;
@@ -39,6 +41,10 @@ const notices: Record<string, string> = {
   invalid_profile: "Review your choices, then try saving again.",
   profile_config: "Profile setup requires a configured Supabase project.",
   profile_failed: "We couldn’t save your choices. Please try again.",
+  pin_invalid: "Enter the same four digits in both PIN fields.",
+  adult_required: "Confirm that you’re an adult setting up the account for learners in your care.",
+  guardian_account_failed: "We couldn’t set up a guardian account. Confirm your email and use an account that hasn’t finished learner setup.",
+  family_unavailable: "Account setup couldn’t load. Please try again.",
   import_unavailable: "That skill map couldn’t be opened. Use a valid share link or continue without importing.",
   config: "Signup and sign-in are currently unavailable.",
 };
@@ -81,12 +87,14 @@ function storedImport() {
 }
 
 export function OnboardingFlow({
-  brandedHost, configured, enrollment, email, guardianState, importCandidate, notice, preset,
+  brandedHost, configured, enrollment, email, guardianState, importCandidate, notice, preset, initialRole,
 }: {
   brandedHost: boolean; configured: boolean; enrollment: { guardian: boolean; google: boolean; publicEmail: boolean };
   email: string | null; guardianState: "none" | "pending" | "approved"; importCandidate?: string; notice?: string;
   preset: OnboardingPreset;
+  initialRole?: "learner" | "guardian";
 }) {
+  const [role, setRole] = useState<"learner" | "guardian" | null>(initialRole ?? null);
   const [draft, setDraft] = useState(() => withOnboardingPreset(emptyDraft, preset));
   const [loaded, setLoaded] = useState(false);
   const [savedImport, setSavedImport] = useState<string>();
@@ -103,7 +111,9 @@ export function OnboardingFlow({
       useImport: notice === "import_unavailable" ? false : initial.useImport });
     setSavedImport(importCandidate || saved?.importSlug || storedImport());
     setLoaded(true);
-  }, [importCandidate, notice, preset]);
+    if (initialRole) setRole(initialRole);
+    else if (saved?.draft.schoolStatus) setRole(current => current ?? "learner");
+  }, [importCandidate, initialRole, notice, preset]);
 
   useEffect(() => {
     if (!loaded) return;
@@ -164,6 +174,26 @@ export function OnboardingFlow({
       </main>
     );
   }
+
+  if (role === "guardian") return <GuardianOnboarding brandedHost={brandedHost} configured={configured}
+    publicEmail={enrollment.publicEmail} email={email} status={status} onBack={() => setRole(null)} />;
+
+  if (!role) return <main className="oc-onboarding">
+    <CaptureAcquisition />
+    <OutclassCard className="oc-onboarding-card">
+      <h1>How will you use Outclass?</h1>
+      <div className="oc-choice-grid oc-role-choices">
+        <Choice checked={false} onSelect={() => setRole("learner")}>
+          <BookOpen size={23} aria-hidden="true" />
+          <strong>I’m a Learner</strong><span>Build a skill map and find what to learn next.</span>
+        </Choice>
+        <Choice checked={false} onSelect={() => setRole("guardian")}>
+          <ShieldCheck size={23} aria-hidden="true" />
+          <strong>I’m a Parent / Guardian</strong><span>Set up learner profiles and follow their progress.</span>
+        </Choice>
+      </div>
+    </OutclassCard>
+  </main>;
 
   return (
     <main className="oc-onboarding" data-account={email ? "" : undefined}>
@@ -302,6 +332,7 @@ export function OnboardingFlow({
                     <h2>Invite a parent or guardian</h2>
                     <p>We’ll email a private approval link to your parent or guardian. They can open it on any device.</p>
                     <label>Parent or guardian email<input name="email" type="email" autoComplete="email" maxLength={254} required /></label>
+                    <SignupLegalNotice />
                     <TactileButton type="submit" disabled={!configured}>Send parent link</TactileButton>
                   </form>
                 ) : <>
@@ -313,6 +344,7 @@ export function OnboardingFlow({
                     <input type="hidden" name="age" value="13_plus" />
                     <label>Email<input name="email" type="email" autoComplete="email" maxLength={254} required /></label>
                     <label>Password<input name="password" type="password" autoComplete="new-password" minLength={8} required /></label>
+                    <SignupLegalNotice />
                     <TactileButton type="submit" disabled={!configured}>Create account</TactileButton>
                   </form>}
                   {enrollment.google && <form action={authUrl} method="post" className="oc-auth-form">
@@ -320,6 +352,7 @@ export function OnboardingFlow({
                     <input type="hidden" name="next" value="/onboarding" />
                     <input type="hidden" name="age" value="13_plus" />
                     <input type="hidden" name="provider" value="google" />
+                    <SignupLegalNotice />
                     <TactileButton type="submit" variant="secondary" disabled={!configured}>Continue with Google</TactileButton>
                   </form>}
                   {!enrollment.publicEmail && !enrollment.google && <p>{notices.email_unavailable}</p>}
@@ -332,8 +365,8 @@ export function OnboardingFlow({
             </>}
 
             <div className="oc-onboarding-nav">
-              {draft.step > 1 && (
-                <TactileButton variant="secondary" onClick={() => stepTo(draft.step - 1)}>
+              {(draft.step > 1 || guardianState === "none") && (
+                <TactileButton variant="secondary" onClick={() => draft.step > 1 ? stepTo(draft.step - 1) : setRole(null)}>
                   <ArrowLeft size={16} aria-hidden="true" /> Back
                 </TactileButton>
               )}

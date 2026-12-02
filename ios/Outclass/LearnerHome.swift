@@ -152,7 +152,7 @@ struct DiagnosticView: View {
                             }.font(.subheadline).padding(.vertical, 8)
                         }
                     }.padding(.vertical, 12)
-                }.scrollBounceBehavior(.basedOnSize)
+                }.scrollBounceBehavior(.basedOnSize).padding(.bottom, 8)
             }.padding(.horizontal, 20)
             .confirmationDialog("Leave this assessment?", isPresented: $confirmingExit) {
                 Button(v.completed ? "Return to learning" : "Save and leave") { leave() }

@@ -146,7 +146,7 @@ struct ChildInsights: View {
                         }
                     }
                 }
-            }.navigationTitle(child.display_name)
+            }.padding(.bottom, 8).navigationTitle(child.display_name)
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } } }
                 .task(id: child.id) { await load() }
         }

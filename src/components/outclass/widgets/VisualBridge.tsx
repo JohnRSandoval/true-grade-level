@@ -96,7 +96,7 @@ export function VisualBridge({
   const [notice, setNotice] = useState<string | null>(null);
   const [preview, setPreview] = useState<Drag | null>(null);
   const drag = useRef<Drag | null>(null);
-  const suppressClick = useRef(false);
+  const suppressClick = useRef<number | null>(null);
   const options = [...pairs.slice(1), pairs[0]];
   const active = closestPoint(pairs, value);
 
@@ -132,7 +132,7 @@ export function VisualBridge({
     drag.current = null;
     setPreview(null);
     if (!start || Math.hypot(event.clientX - start.x, event.clientY - start.y) < 8) return;
-    suppressClick.current = true;
+    suppressClick.current = start.id;
     const target = document.elementFromPoint(event.clientX, event.clientY)
       ?.closest<HTMLButtonElement>("button[data-bridge-observation]")?.dataset.bridgeObservation;
     if (target !== undefined) match(start.id, Number(target));
@@ -168,15 +168,18 @@ export function VisualBridge({
                 aria-pressed={selected === pair.id} disabled={mapping[pair.id] !== undefined}
                 onPointerDown={event => {
                   if (event.button !== 0 || !event.isTrusted) return;
-                  suppressClick.current = false;
+                  suppressClick.current = null;
                   drag.current = { id: pair.id, x: event.clientX, y: event.clientY };
                   event.currentTarget.setPointerCapture(event.pointerId);
                 }}
                 onPointerMove={pointerMove}
                 onPointerUp={pointerUp}
                 onPointerCancel={() => { drag.current = null; setPreview(null); }}
-                onClick={() => {
-                  if (suppressClick.current) { suppressClick.current = false; return; }
+                onClick={event => {
+                  if (suppressClick.current === pair.id && event.detail > 0) {
+                    suppressClick.current = null;
+                    return;
+                  }
                   setSelected(pair.id);
                 }}>
                 {pair.cue}{mapping[pair.id] !== undefined ? " · matched" : ""}

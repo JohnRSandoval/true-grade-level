@@ -1,0 +1,115 @@
+import { subjectIds } from "./generation/schemas";
+import { MAX_OUTCLASS_GRADE, MIN_OUTCLASS_GRADE } from "./grades";
+import type {
+  Json, OutclassMasteryStatus, OutclassSkillNode, OutclassSubjectId, OutclassTransferEdge, OutclassWidget,
+} from "./types";
+
+type LearnerState = { skill_node_id: string; mastery_prob: number; status: OutclassMasteryStatus };
+type Diagnostic = { completed_at: string | null; subject_scores_json: Record<string, Json | undefined> };
+export type SubjectGrades = Record<OutclassSubjectId, number | null>;
+export type DashboardNode = OutclassSkillNode & { status: OutclassMasteryStatus; masteryProbability: number };
+export type DashboardBridge = {
+  source: DashboardNode;
+  target: DashboardNode;
+  concept: string;
+  widget: OutclassWidget;
+};
+
+export function diagnosticGrades(session?: Diagnostic): SubjectGrades {
+  return Object.fromEntries(subjectIds.map(subject => {
+    const score = session?.subject_scores_json[subject];
+    const grade = score && !Array.isArray(score) && typeof score === "object" ? score.grade_equivalent : null;
+    const valid = typeof grade === "number" && Number.isFinite(grade)
+      && grade >= MIN_OUTCLASS_GRADE && grade <= MAX_OUTCLASS_GRADE;
+    return [subject, valid ? grade : null];
+  })) as SubjectGrades;
+}
+
+export function dashboardGrades(nodes: DashboardNode[], session?: Diagnostic): SubjectGrades {
+  const grades = diagnosticGrades(session);
+  for (const node of nodes) {
+    if (node.status === "mastered") {
+      grades[node.subject_id] = Math.max(grades[node.subject_id] ?? 0, node.grade_equivalent);
+    }
+  }
+  return grades;
+}
+
+export function peakGradeDelta(grades: SubjectGrades, currentGrade: number | null) {
+  if (currentGrade === null) return null;
+  const scored = subjectIds.flatMap(subject => grades[subject] === null ? [] : [{
+    subject, delta: Math.round(grades[subject] - currentGrade),
+  }]);
+  return scored.sort((left, right) => right.delta - left.delta)[0] ?? null;
+}
+
+export function projectedGradeGain(sessions: Diagnostic[]) {
+  const [recent, previous] = sessions;
+  if (!recent?.completed_at || !previous?.completed_at) return null;
+  const elapsedDays = (Date.parse(recent.completed_at) - Date.parse(previous.completed_at)) / 86_400_000;
+  if (!Number.isFinite(elapsedDays) || elapsedDays < 7) return null;
+
+  const currentGrades = diagnosticGrades(recent);
+  const previousGrades = diagnosticGrades(previous);
+  const changes = subjectIds.flatMap(subject => {
+    const current = currentGrades[subject];
+    const past = previousGrades[subject];
+    return current === null || past === null ? [] : [current - past];
+  });
+  if (!changes.length) return null;
+  return Math.round(changes.reduce((sum, value) => sum + value, 0) / changes.length * 7 / elapsedDays * 10) / 10;
+}
+
+export function graphForLearner(nodes: OutclassSkillNode[], states: LearnerState[]) {
+  const bySkill = new Map(states.map(state => [state.skill_node_id, state]));
+  return nodes.map(node => {
+    const state = bySkill.get(node.id);
+    return {
+      ...node,
+      status: state?.status ?? "unmapped",
+      masteryProbability: state?.mastery_prob ?? 0,
+    } satisfies DashboardNode;
+  });
+}
+
+const priority: Record<OutclassMasteryStatus, number> = { gap: 0, in_progress: 1, unmapped: 2, mastered: 3 };
+
+export function dashboardBridges(nodes: DashboardNode[], edges: OutclassTransferEdge[], focus: OutclassSubjectId[]) {
+  const byId = new Map(nodes.map(node => [node.id, node]));
+  const candidates: DashboardBridge[] = [];
+  for (const edge of edges) {
+    const source = byId.get(edge.source_node_id);
+    const target = byId.get(edge.target_node_id);
+    if (source?.status === "mastered" && target && target.status !== "mastered") {
+      candidates.push({ source, target, concept: edge.bridge_concept, widget: edge.recommended_widget });
+    }
+  }
+
+  // A prerequisite can support a same-subject bridge when there is no mastered transfer edge.
+  const explicitTargets = new Set(candidates.map(bridge => bridge.target.id));
+  for (const target of nodes) {
+    if (target.status === "mastered" || explicitTargets.has(target.id)) continue;
+    const source = target.prerequisite_ids.map(id => byId.get(id))
+      .filter((node): node is DashboardNode => node?.status === "mastered")
+      .sort((left, right) => right.grade_equivalent - left.grade_equivalent)[0];
+    if (source) candidates.push({
+      source, target, widget: "visual_bridge",
+      concept: `Apply what you know about “${source.title}” to practice “${target.title}.”`,
+    });
+  }
+
+  const sorted = candidates.sort((left, right) =>
+    priority[left.target.status] - priority[right.target.status]
+    || Number(focus.includes(right.target.subject_id)) - Number(focus.includes(left.target.subject_id))
+    || Number(right.source.subject_id !== right.target.subject_id) - Number(left.source.subject_id !== left.target.subject_id)
+    || Math.abs(left.target.grade_equivalent - left.source.grade_equivalent)
+       - Math.abs(right.target.grade_equivalent - right.source.grade_equivalent)
+    || left.target.masteryProbability - right.target.masteryProbability
+    || left.target.slug.localeCompare(right.target.slug)
+    || left.source.slug.localeCompare(right.source.slug));
+  const byTarget = new Map<string, DashboardBridge>();
+  for (const bridge of sorted) {
+    if (!byTarget.has(bridge.target.id)) byTarget.set(bridge.target.id, bridge);
+  }
+  return [...byTarget.values()];
+}

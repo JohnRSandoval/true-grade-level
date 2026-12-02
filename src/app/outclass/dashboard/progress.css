@@ -22,6 +22,14 @@
 .oc-progress-stats dd { display: flex; align-items: center; gap: 4px; font-size: 1.22rem; font-weight: 700; }
 .oc-progress-stats svg, .oc-upgrade-numbers svg { color: var(--oc-amber); }
 .oc-progress-card .oc-time-to-mastery { margin-bottom: 0; font-size: 0.82rem; }
+.oc-momentum { margin-top: 15px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .oc-streak-flame { animation: oc-streak-flicker 800ms ease-in-out 2 alternate; transform-origin: center bottom; }
+  @keyframes oc-streak-flicker {
+    to { transform: scale(1.13) rotate(-4deg); }
+  }
+}
 
 .oc-badge-drawer summary {
   display: flex;

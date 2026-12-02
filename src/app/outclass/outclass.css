@@ -353,6 +353,8 @@
 }
 
 .oc-auth-fields .oc-button { margin-top: 3px; }
+.oc-auth-fields .oc-auth-age { display: flex; align-items: center; gap: 8px; }
+.oc-auth-fields .oc-auth-age input { width: 1rem; min-height: 1rem; height: 1rem; accent-color: var(--oc-cobalt); }
 .oc-auth-form .oc-button { width: 100%; }
 .oc-account .oc-account-switch { margin-block: 18px 0; }
 .oc-account .oc-account-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }

@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { createOutclassAdminClient } from "@/lib/outclass/admin";
 import { getOutclassAuthClient, getOutclassAuthOrigin, getOutclassHost } from "@/lib/outclass/auth";
+import { canUseOutclassLearning } from "@/lib/outclass/onboarding";
 import { studioFeedbackSchema, studioRequestSchema } from "@/lib/outclass/studio/contracts";
 import { canUseHostedStudioGrading, gradeStudio } from "@/lib/outclass/studio/grader";
 import { createStudioProvider } from "@/lib/outclass/studio/provider";
@@ -47,15 +48,16 @@ async function gradeRequest(request: NextRequest, deadline: number, signal: Abor
   const db = createOutclassAdminClient();
   if (!db) return json({ error: "Studio feedback is temporarily unavailable." }, 503);
 
+  const profile = await db.from("outclass_profiles").select("school_status,parent_email,guardian_verified_at")
+    .eq("user_id", learner).abortSignal(signal).maybeSingle();
+  if (profile.error || !canUseOutclassLearning(profile.data)) return json({ error: "Finish Outclass setup before opening Studio." }, 403);
+
   const permitted = await db.rpc("outclass_take_generation_request", { learner_id: learner }).abortSignal(signal);
   if (permitted.error) throw permitted.error;
   if (!permitted.data) return json({ error: "You’ve reached the feedback limit. Try again in a minute." }, 429, { "Retry-After": "60" });
 
   const { lesson_id: lessonId, stage, response } = input.data;
-  const [context, profile] = await Promise.all([
-    loadStudioContext(db, learner, lessonId, stage, signal),
-    db.from("outclass_profiles").select("school_status,parent_email").eq("user_id", learner).abortSignal(signal).maybeSingle(),
-  ]);
+  const context = await loadStudioContext(db, learner, lessonId, stage, signal);
   const interval = Math.min(modelBudgetMs, deadline - Date.now() - receiptBudgetMs);
   const provider = interval > 0 && !profile.error && canUseHostedStudioGrading(profile.data, response)
     ? createStudioProvider()

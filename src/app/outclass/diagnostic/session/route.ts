@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { getOutclassAuthClient, getOutclassAuthOrigin, getOutclassHost } from "@/lib/outclass/auth";
 import { diagnosticActionSchema } from "@/lib/outclass/diagnostic-contract";
 import { DiagnosticError, performDiagnosticAction } from "@/lib/outclass/diagnostic-store";
+import { learnerHasOutclassAccess } from "@/lib/outclass/guardian";
 
 export const maxDuration = 45;
 
@@ -22,6 +23,7 @@ export async function POST(request: NextRequest) {
 
   const input = diagnosticActionSchema.safeParse(await request.json().catch(() => null));
   if (!input.success) return respond({ error: "Invalid diagnostic action." }, 400);
+  if (!(await learnerHasOutclassAccess(learner))) return respond({ error: "Finish Outclass setup before starting your diagnostic." }, 403);
 
   try {
     return respond({ view: await performDiagnosticAction(learner, input.data) });

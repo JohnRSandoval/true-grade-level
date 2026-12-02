@@ -1,0 +1,20 @@
+.oc-public-map { width: min(calc(100% - 32px), 840px); margin: 0 auto; padding: clamp(30px, 6vw, 74px) 0 48px; }
+.oc-public-map h1 { font-size: clamp(1.9rem, 6vw, 3.6rem); font-weight: 760; line-height: 1.1; }
+.oc-public-map-owner { color: var(--oc-blue-light); font-weight: 650; margin-bottom: 6px; }
+.oc-public-map-card {
+  display: grid;
+  align-items: center;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr);
+  margin: 20px 0;
+  padding: clamp(16px, 4vw, 30px);
+  border-radius: 14px;
+  background: var(--oc-surface);
+}
+.oc-public-map-card dl { display: grid; gap: 16px; }
+.oc-public-map-card dt { color: var(--oc-muted); font-size: .87rem; }
+.oc-public-map-card dd { margin: 0; font-size: clamp(1rem, 3vw, 1.3rem); font-weight: 700; }
+@media (max-width: 640px) {
+  .oc-public-map-card { grid-template-columns: minmax(0, 1fr); }
+  .oc-public-map-card dl { border-top: 1px solid var(--oc-line); padding-top: 14px; }
+}

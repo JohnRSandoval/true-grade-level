@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import type { ZodType } from "zod";
 import { getOutclassAuthClient, getOutclassAuthOrigin, getOutclassHost } from "../auth";
 import { createOutclassAdminClient } from "../admin";
+import { learnerHasOutclassAccess } from "../guardian";
 import { createGenerationProvider } from "./provider";
 import { GenerationError } from "./service";
 
@@ -44,6 +45,7 @@ export function generationRoute<Input>(
 
     const db = createOutclassAdminClient();
     if (!db) return send({ error: "Outclass generation is unavailable." }, 503);
+    if (!(await learnerHasOutclassAccess(learner))) return send({ error: "Finish Outclass setup before generating content." }, 403);
 
     try {
       const permitted = await db.rpc("outclass_take_generation_request", { learner_id: learner });

@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowRight, Check, Circle, Dot, LockKeyhole, Play, TriangleAlert } from "lucide-react";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { MasteryHexChart } from "./MasteryHexChart";
 import { TactileLink } from "./ui/TactileButton";
 import { dashboardLessonPath, type DashboardBridge, type DashboardNode, type SubjectGrades } from "@/lib/outclass/dashboard";
@@ -35,13 +35,14 @@ function startingTier(nodes: DashboardNode[], subject: OutclassSubjectId, bridge
   return tiers.find(tier => nodes.some(node => node.subject_id === subject && node.tier === tier.id))?.id ?? "elementary";
 }
 
-export function DashboardMastery({ brandedHost, grades, nodes, bridges, initialSubject, grade }: {
+export function DashboardMastery({ brandedHost, grades, nodes, bridges, initialSubject, grade, share }: {
   brandedHost: boolean;
   grades: SubjectGrades;
   nodes: DashboardNode[];
   bridges: DashboardBridge[];
   initialSubject?: OutclassSubjectId;
   grade: number | null;
+  share?: ReactNode;
 }) {
   const first = initialSubject ?? bridges[0]?.target.subject_id ?? subjectIds[0];
   const [selected, setSelected] = useState<OutclassSubjectId>(first);
@@ -63,6 +64,7 @@ export function DashboardMastery({ brandedHost, grades, nodes, bridges, initialS
   return (
     <section className="oc-app-panel oc-map-panel" aria-labelledby="oc-map-heading">
       <h1 id="oc-map-heading">Map</h1>
+      {share}
       <div className="oc-mastery-layout">
         <section className="oc-mastery-card" aria-labelledby="oc-mastery-heading">
           <h2 id="oc-mastery-heading">Mastery graph</h2>

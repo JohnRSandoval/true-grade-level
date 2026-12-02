@@ -1,0 +1,104 @@
+.oc-learn-feature { display: grid; gap: 16px; }
+.oc-learn-hero { min-width: 0; }
+
+.oc-daily-goal {
+  --oc-daily-accent: var(--oc-blue-light);
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 15px 17px;
+  border: 1px solid var(--oc-line);
+  border-radius: 14px;
+  background: var(--oc-surface);
+}
+.oc-daily-goal[data-reached="true"] { --oc-daily-accent: #a1e9ce; }
+.oc-daily-goal-dial { display: none; }
+.oc-daily-goal h2 { grid-area: 1 / 1; }
+.oc-daily-goal-choices {
+  grid-area: 1 / 2;
+  display: flex;
+  gap: 4px;
+  border: 1px solid var(--oc-line);
+  border-radius: 8px;
+  padding: 3px;
+}
+.oc-daily-goal-choices button {
+  min-width: 38px;
+  min-height: 38px;
+  padding-inline: 8px;
+  border-radius: 5px;
+  color: var(--oc-muted);
+  font-size: .81rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 680;
+}
+.oc-daily-goal-choices button:hover { color: var(--oc-text); }
+.oc-daily-goal-choices button[aria-pressed="true"] { color: #e3eeff; background: #294572; }
+.oc-daily-goal-choices button:disabled { cursor: wait; }
+.oc-daily-goal-progress { grid-area: 2 / 1; font-weight: 660; font-size: .86rem; line-height: 1.2; }
+.oc-daily-goal-bonus { grid-area: 2 / 2; color: var(--oc-daily-accent); font-size: .76rem; text-align: right; }
+.oc-daily-goal-bar { grid-area: 3 / 1 / 3 / -1; border-radius: 5px; background: #2c3d56; }
+.oc-daily-goal-bar span { display: block; height: 5px; border-radius: inherit; background: var(--oc-daily-accent); }
+.oc-daily-goal-error { grid-column: 1 / -1; color: #f4cea0; font-size: .8rem; }
+
+.oc-learn-alternates { min-width: 0; display: grid; gap: 10px; }
+.oc-learn-alternates ul { display: grid; gap: 9px; }
+.oc-learn-alternates li { min-width: 0; display: flex; }
+.oc-learn-alternate {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px 12px;
+  width: 100%;
+  padding: 13px 15px;
+  border-radius: 11px;
+  border: 1px solid var(--oc-line);
+  background: var(--oc-surface);
+  color: var(--oc-muted);
+  text-decoration: none;
+  font-size: .81rem;
+  line-height: 1.3;
+}
+.oc-learn-alternate:hover { background: var(--oc-raised); }
+.oc-learn-alternate strong { grid-area: 2 / 1 / 2 / -1; color: var(--oc-text); font-size: .99rem; line-height: 1.22; }
+.oc-learn-alternate span:not(.oc-learn-alternate-subject, .oc-learn-alternate-time) { grid-column: 1 / -1; }
+.oc-learn-alternate-subject, .oc-learn-alternate-time { display: inline-flex; align-items: center; gap: 6px; }
+.oc-learn-alternate-subject { color: #bdd7f9; font-weight: 650; }
+.oc-learn-alternate-time { grid-area: 1 / 2; white-space: nowrap; }
+
+@media (min-width: 620px) {
+  .oc-learn-alternates ul { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .oc-learn-alternate { padding: 17px; }
+}
+
+@media (min-width: 1024px) {
+  .oc-learn-feature { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .oc-learn-feature .oc-learn-hero { grid-column: span 8; }
+  .oc-learn-feature > .oc-learn-hero:only-child { grid-column: 1 / -1; }
+  .oc-daily-goal {
+    grid-column: span 4;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    padding: 19px;
+    text-align: center;
+  }
+  .oc-daily-goal-dial { display: grid; place-items: center; width: 111px; aspect-ratio: 1; margin-block: 4px 1px; }
+  .oc-daily-goal-dial svg, .oc-daily-goal-dial strong { grid-area: 1 / 1; }
+  .oc-daily-goal-dial svg { display: block; width: 100%; }
+  .oc-daily-goal-dial circle { fill: none; stroke: #2c3d56; stroke-width: 7; }
+  .oc-daily-goal-dial .oc-daily-goal-arc { stroke: var(--oc-daily-accent); stroke-linecap: round; }
+  .oc-daily-goal-dial strong { font-size: 2.1rem; line-height: 1; font-variant-numeric: tabular-nums; }
+  .oc-daily-goal-bar { display: none; }
+  .oc-daily-goal-bonus { text-align: center; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .oc-daily-goal-arc { transition: stroke-dashoffset 360ms ease, stroke 180ms ease; }
+  .oc-daily-goal-bar span { transition: width 360ms ease, background-color 180ms ease; }
+  .oc-learn-alternate { transition: transform 140ms ease, background-color 140ms ease; }
+  .oc-learn-alternate:hover { transform: translateY(-2px); }
+}

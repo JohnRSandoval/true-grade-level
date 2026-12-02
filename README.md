@@ -47,19 +47,36 @@ Open `http://localhost:3000/outclass` to try the public mastery preview. To test
 
 For account access, apply the Outclass migrations in numeric order, then run [the starter graph seed](supabase/seed_outclass.sql) in the same Supabase project. The seed is safe to re-run and preserves node IDs. Set `NEXT_PUBLIC_OUTCLASS_SUPABASE_PUBLISHABLE_KEY` to the project’s public key. Set `NEXT_PUBLIC_OUTCLASS_SUPABASE_URL` when Outclass uses a separate project. It otherwise uses `NEXT_PUBLIC_SUPABASE_URL`.
 
-Enable email/password in Supabase Auth. For public email signup, configure custom SMTP or a Send Email Hook in Supabase, keep email confirmation enabled, and set `OUTCLASS_PUBLIC_EMAIL_ENABLED=true`. For Google sign-in, configure the provider in Supabase and set `OUTCLASS_GOOGLE_AUTH_ENABLED=true`. In the Auth redirect allowlist add the exact callback URLs you serve, such as `http://localhost:3000/outclass/auth/callback` for local path-based access and `https://outclass.example.com/auth/callback` for a custom host. Set the authorized Google redirect URI to the Supabase project’s `/auth/v1/callback`. Email confirmation completes the PKCE flow in the browser that started signup.
+For public email signup, configure [custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp) on the Outclass Supabase project with a verified sender and email confirmation enabled. Disable email provider click tracking and install these [Auth email templates](https://supabase.com/docs/guides/auth/auth-email-templates). Set `OUTCLASS_PUBLIC_EMAIL_ENABLED=true` after verifying a signup and recovery message reach an external test inbox.
+
+| Supabase template | Subject | HTML |
+| --- | --- | --- |
+| Confirm signup | Confirm your Outclass email | [Confirmation](supabase/templates/outclass-confirmation.html) |
+| Reset password | Reset your Outclass password | [Recovery](supabase/templates/outclass-recovery.html) |
+| Magic link | Review an Outclass guardian approval request | [Guardian approval](supabase/templates/outclass-guardian.html) |
+
+Set the Supabase Site URL to the canonical HTTPS site. Add these redirect URL suffixes for each served host and mount. The shared host uses `https://true-grade-level.vercel.app/outclass` as its base, while a custom hostname uses `https://outclass.example.com`.
+
+- `/auth/callback`
+- `/auth/email-link?flow=email`
+- `/auth/email-link?flow=recovery`
+- `/onboarding/guardian/verify?consent=*`
+
+For Google sign-in, register a web OAuth client whose authorized redirect URI is the Supabase project’s `/auth/v1/callback`. Enable the Google provider in Supabase with that client and set `OUTCLASS_GOOGLE_AUTH_ENABLED=true` after a test sign-in succeeds. Confirm both a new account's onboarding redirect and a returning account's dashboard redirect.
 
 The signed-in account shell creates a profile on first visit. Learners can read their own progress and edit their display name through RLS. Trusted server operations save onboarding choices, write mastery, diagnostic, and achievement data, and access the private item bank.
 
 ### Outclass onboarding and generation
 
-Apply migrations through `012_outclass_three_subjects_badge.sql`, run `supabase/seed_outclass.sql`, then run `supabase/seed_outclass_items.sql`. This covers the skill graph through College Year 6, diagnostic progress, lesson runs, Studio rubric receipts, and badge awards. Set `OUTCLASS_SUPABASE_SECRET_KEY` on the server if Outclass uses a dedicated project. A shared project can reuse the pilot's server-side key. Set `OPENAI_API_KEY` for dynamic generation and Studio grading. The seed supplies a fallback question for each starter skill and supports lessons if OpenAI is unavailable. Starter difficulty values are initial estimates pending response calibration.
+Apply the Outclass migrations, run `supabase/seed_outclass.sql`, then run `supabase/seed_outclass_items.sql`. This covers the skill graph through College Year 6, diagnostic progress, lesson runs, Studio rubric receipts, and badge awards. Set `OUTCLASS_SUPABASE_SECRET_KEY` on the server if Outclass uses a dedicated project. A shared project can reuse the pilot's server-side key. Set `OPENAI_API_KEY` for dynamic generation and Studio grading. The seed supplies a fallback question for each starter skill and supports lessons if OpenAI is unavailable. Starter difficulty values are initial estimates pending response calibration.
 
 The generation API accepts a verified Supabase bearer token at `/api/outclass/generate-question` and `/api/outclass/generate-lesson`. For same-origin browser calls on the shared True Grade Level host, use `/outclass/api/generate-question` and `/outclass/api/generate-lesson` so the browser sends the scoped Outclass cookie. A branded Outclass host uses `/api/outclass/*` for same-origin calls. The question response contains only learner-facing fields. The grading key stays in the server-side bank.
 
 Onboarding lets users opt into importing an owned or explicitly shared True Grade Level result through `?import=<slug>` or the `true-grade-level-result-slug` local storage key. The profile stores four normalized subject priors for the diagnostic runner. The import does not award skill mastery.
 
-Schooling covers kindergarten through Grade 12 and College Years 1–6. Profiles encode kindergarten as 0, College Years 1–6 as 13–18, and out of school as a null grade. With local Supabase, the prototype guardian flow uses a confirmed guardian email and explicit approval. Hosted guardian enrollment requires a verified consent process. The browser-only draft resumes on the original browser and expires after one hour. The selected duration opens the adaptive diagnostic.
+Schooling covers kindergarten through Grade 12 and College Years 1–6. Profiles encode kindergarten as 0, College Years 1–6 as 13–18, and out of school as a null grade. The browser-only draft resumes on the original browser and expires after one hour. The selected duration opens the adaptive diagnostic.
+
+Guardian-managed enrollment asks for the guardian’s address before creating a learner profile. The guardian opens a short-lived email link and explicitly approves. Learning and profile setup wait for approval, and public maps are unavailable for guardian-managed accounts. To test the flow with local Supabase, configure the listed redirects and templates in `supabase/config.toml` using `auth.email.template.confirmation`, `auth.email.template.recovery`, and `auth.email.template.magic_link`, then use local Inbucket. Hosted guardian enrollment has its own `OUTCLASS_GUARDIAN_EMAIL_ENABLED` flag. Confirm the operator’s required child privacy notice and consent process before enabling it for public use.
 
 Outclass progress writes use server-scored outcomes and a stable event key per completed activity. The dashboard reports mastery recorded in the past seven days. Streaks follow UTC calendar days. A new mastery schedules review after one day. Successful reviews extend the interval to 3, 7, and 21 days. A missed review restarts at one day.
 

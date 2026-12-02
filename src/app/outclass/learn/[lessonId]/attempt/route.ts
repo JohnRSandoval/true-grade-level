@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { createOutclassAdminClient } from "@/lib/outclass/admin";
 import { getOutclassAuthClient, getOutclassAuthOrigin, getOutclassHost } from "@/lib/outclass/auth";
 import { GenerationError } from "@/lib/outclass/generation/service";
+import { learnerHasOutclassAccess } from "@/lib/outclass/guardian";
 import { lessonActionSchema } from "@/lib/outclass/lessons/contract";
 import { readLessonRouteId } from "@/lib/outclass/lessons/route-id";
 import { LessonRunError, openLessonRun, showLessonRun, submitLessonRun } from "@/lib/outclass/lessons/service";
@@ -36,6 +37,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   const db = createOutclassAdminClient();
   if (!db) return reply({ error: "Lesson storage is unavailable." }, 503);
+  if (!(await learnerHasOutclassAccess(learner))) return reply({ error: "Finish Outclass setup before starting a lesson." }, 403);
 
   try {
     if (input.data.action === "start") {

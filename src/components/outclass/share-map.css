@@ -1,0 +1,9 @@
+.oc-share-control { margin-block: 0 14px; }
+.oc-share-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.oc-share-actions .oc-inline-link { display: inline-flex; gap: 5px; align-items: center; min-height: 42px; font-size: .85rem; }
+.oc-share-actions .oc-button { min-height: 42px; padding: 8px 12px; font-size: .85rem; }
+.oc-share-settings { border-top: 1px solid var(--oc-line); padding-top: 10px; margin-top: 12px; }
+.oc-share-settings p, .oc-share-notice { color: var(--oc-muted); font-size: .84rem; }
+.oc-share-settings p { margin: 0 0 8px; }
+.oc-share-notice:not(:empty) { margin-top: 8px; }
+.oc-share-notice:empty { position: absolute; }

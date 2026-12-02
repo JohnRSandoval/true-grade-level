@@ -52,7 +52,9 @@ beforeEach(() => {
   mocks.getOrigin.mockResolvedValue("https://outclass.example.test");
   mocks.getClaims.mockResolvedValue({ data: { claims: { sub: "learner" } } });
   mocks.takeRateLimit.mockResolvedValue({ data: true });
-  mocks.getProfile.mockResolvedValue({ data: { school_status: "middle_school", parent_email: null } });
+  mocks.getProfile.mockResolvedValue({ data: {
+    school_status: "middle_school", parent_email: "guardian@example.test", guardian_verified_at: "2026-12-01T12:00:00Z",
+  } });
   mocks.createProvider.mockReturnValue(null);
   mocks.insertReceipt.mockResolvedValue(receiptId);
   mocks.loadContext.mockResolvedValue({
@@ -67,6 +69,17 @@ beforeEach(() => {
 });
 
 describe("Studio grading endpoint", () => {
+  it("blocks a pending learner before loading or sending their writing", async () => {
+    mocks.getProfile.mockResolvedValue({ data: {
+      school_status: "middle_school", parent_email: "guardian@example.test", guardian_verified_at: null,
+    } });
+    const result = await POST(request({ lesson_id: lessonId, stage: 2, response }));
+    expect(result.status).toBe(403);
+    expect(mocks.loadContext).not.toHaveBeenCalled();
+    expect(mocks.createProvider).not.toHaveBeenCalled();
+    expect(mocks.insertReceipt).not.toHaveBeenCalled();
+  });
+
   it("grades the active stage for the verified learner and issues a server receipt", async () => {
     const result = await POST(request({ lesson_id: lessonId, stage: 2, response }));
     expect(result.status).toBe(200);

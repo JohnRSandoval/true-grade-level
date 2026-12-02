@@ -56,8 +56,26 @@
 }
 .oc-lesson-mapper { display: grid; grid-template-columns: minmax(6.7rem, .7fr) minmax(0, 1.3fr); gap: .5rem; align-items: start; }
 .oc-lesson-mapper > div { display: grid; min-width: 0; gap: .46rem; }
-.oc-lesson-source { touch-action: none; }
-.oc-lesson-mapper button:disabled { color: #b7e4cb; border-color: #408769; background: #153a32; }
+.oc-lesson-mapper .oc-lesson-source { touch-action: none; cursor: grab; }
+.oc-lesson-mapper .oc-lesson-source:active { cursor: grabbing; }
+.oc-lesson-mapper button:disabled {
+  color: #b7e4cb; border-color: #408769; background: #153a32; cursor: default;
+  animation: oc-lesson-snap .22s ease-out;
+}
+.oc-lesson-drag-preview {
+  position: fixed; z-index: 10; pointer-events: none; transform: translate(-50%, -50%);
+  width: max-content; max-width: min(11rem, 60vw); padding: .42rem .62rem; overflow-wrap: anywhere;
+  border: 1px solid #79c1ff; border-radius: 8px; background: #223f64; color: #f1f7ff;
+  box-shadow: 0 5px 16px #050b16ad;
+}
+@keyframes oc-lesson-snap {
+  0% { transform: scale(.95); }
+  62% { transform: scale(1.025); }
+  100% { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .oc-lesson-mapper button:disabled { animation: none; }
+}
 .oc-sandbox-code, .oc-sandbox-lines { background: #0a1427; border-radius: 8px; padding: .6rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .oc-sandbox-code mark { background: #325b87; color: white; }
 .oc-sandbox-lines { display: grid; gap: .23rem; list-style: decimal inside; }

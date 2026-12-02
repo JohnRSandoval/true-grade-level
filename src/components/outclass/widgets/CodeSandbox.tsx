@@ -122,6 +122,7 @@ export function CodeSandbox({
   const [bugLine, setBugLine] = useState<number | null>(null);
   const [predictions, setPredictions] = useState<string[]>(exercise.cases.map(() => ""));
   const [result, setResult] = useState<SandboxResult | null>(null);
+  const [runs, setRuns] = useState(0);
   const [hintCount, setHintCount] = useState(0);
   const evidence: SandboxEvidence = mode === "trace" ? { mode, predictions }
     : mode === "bug" ? { mode, line: bugLine ?? 0, expression }
@@ -195,10 +196,13 @@ export function CodeSandbox({
       {hintCount < 2 && <button type="button" className="oc-lesson-hint" onClick={() => setHintCount(hintCount + 1)}>
         {hintCount ? "Show next hint" : "Show hint"}
       </button>}
-      {result && <TestResults result={result} />}
+      {result && <TestResults key={runs} result={result} />}
       <div className="oc-lesson-actions">
         <TactileButton variant="secondary" disabled={!ready || busy}
-          onClick={() => setResult(gradeSandbox(exercise, evidence))}>Run test cases</TactileButton>
+          onClick={() => {
+            setResult(gradeSandbox(exercise, evidence));
+            setRuns(previous => previous + 1);
+          }}>Run test cases</TactileButton>
         <TactileButton disabled={!result?.passed || busy}
           onClick={() => onPass(evidence)}>Continue to transfer</TactileButton>
       </div>

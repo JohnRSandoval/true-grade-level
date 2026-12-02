@@ -1,6 +1,5 @@
 "use client";
 
-import { motion } from "framer-motion";
 import { useRef, useState, type PointerEvent } from "react";
 import type { VisualPair } from "@/lib/outclass/lessons/checks";
 import type { LessonStep } from "@/lib/outclass/lessons/contract";
@@ -20,7 +19,10 @@ function graphPath(label: string, value: number, min: number, max: number, progr
   }
   if (/vertex/i.test(label)) {
     const vertex = 55 + progress * 130;
-    return "M18 20 Q" + vertex + " 178 222 20";
+    const start = 105 - Math.pow((18 - vertex) / 24, 2);
+    const end = 105 - Math.pow((222 - vertex) / 24, 2);
+    const middle = 105 - Math.pow((120 - vertex) / 24, 2);
+    return "M18 " + start + " Q120 " + (2 * middle - (start + end) / 2) + " 222 " + end;
   }
   if (/frequency|wave|oscillat/i.test(label)) {
     const cycles = Math.min(8, Math.abs(value));
@@ -76,6 +78,7 @@ export function VisualBridge({
   const [visited, setVisited] = useState<number[]>([closestPoint(pairs, widget.slider.initial).id]);
   const [mapping, setMapping] = useState<Record<number, number>>({});
   const [notice, setNotice] = useState<string | null>(null);
+  const [preview, setPreview] = useState<Drag | null>(null);
   const drag = useRef<Drag | null>(null);
   const suppressClick = useRef(false);
   const options = [...pairs.slice(1), pairs[0]];
@@ -101,14 +104,23 @@ export function VisualBridge({
     setNotice("Matched " + pairs[source].cue + ".");
   }
 
+  function pointerMove(event: PointerEvent<HTMLButtonElement>) {
+    const start = drag.current;
+    if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) >= 8) {
+      setPreview({ id: start.id, x: event.clientX, y: event.clientY });
+    }
+  }
+
   function pointerUp(event: PointerEvent<HTMLButtonElement>) {
     const start = drag.current;
     drag.current = null;
+    setPreview(null);
     if (!start || Math.hypot(event.clientX - start.x, event.clientY - start.y) < 8) return;
     suppressClick.current = true;
     const target = document.elementFromPoint(event.clientX, event.clientY)
       ?.closest<HTMLButtonElement>("button[data-bridge-observation]")?.dataset.bridgeObservation;
     if (target !== undefined) match(start.id, Number(target));
+    else setNotice("Drop the checkpoint on an observation.");
   }
 
   const complete = pairs.every(pair => mapping[pair.id] === pair.id && visited.includes(pair.id));
@@ -136,22 +148,23 @@ export function VisualBridge({
         <div className="oc-lesson-mapper">
           <div aria-label="Checkpoints to match">
             {pairs.map(pair => (
-              <motion.button type="button" key={pair.id} className="oc-lesson-source"
+              <button type="button" key={pair.id} className="oc-lesson-source"
                 aria-pressed={selected === pair.id} disabled={mapping[pair.id] !== undefined}
-                whileTap={{ scale: 0.97 }}
                 onPointerDown={event => {
+                  if (event.button !== 0 || !event.isTrusted) return;
                   suppressClick.current = false;
                   drag.current = { id: pair.id, x: event.clientX, y: event.clientY };
                   event.currentTarget.setPointerCapture(event.pointerId);
                 }}
+                onPointerMove={pointerMove}
                 onPointerUp={pointerUp}
-                onPointerCancel={() => { drag.current = null; }}
+                onPointerCancel={() => { drag.current = null; setPreview(null); }}
                 onClick={() => {
                   if (suppressClick.current) { suppressClick.current = false; return; }
                   setSelected(pair.id);
                 }}>
                 {pair.cue}{mapping[pair.id] !== undefined ? " · matched" : ""}
-              </motion.button>
+              </button>
             ))}
           </div>
           <div aria-label="Observations">
@@ -164,6 +177,8 @@ export function VisualBridge({
             ))}
           </div>
         </div>
+        {preview && <span className="oc-lesson-drag-preview" aria-hidden="true"
+          style={{ left: preview.x, top: preview.y }}>{pairs[preview.id].cue}</span>}
         {notice && <p role="status" className="oc-lesson-muted">{notice}</p>}
       </section>
       <TactileButton disabled={!complete || busy}

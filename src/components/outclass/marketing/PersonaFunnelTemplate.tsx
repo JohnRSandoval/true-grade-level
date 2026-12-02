@@ -18,7 +18,7 @@ export function PersonaFunnelTemplate({ persona }: { persona: OutclassPersona })
           <p className="oc-persona-audience">{content.audience}</p>
           <h1 id="oc-persona-title">{content.headline}</h1>
           <p className="oc-persona-copy">{content.intro}</p>
-          <TactileLink href={start}>Map my six subjects <ArrowRight size={17} aria-hidden="true" /></TactileLink>
+          <TactileLink href={start}>Map my skills <ArrowRight size={17} aria-hidden="true" /></TactileLink>
         </div>
         <figure className="oc-persona-example">
           <figcaption>
@@ -64,7 +64,7 @@ export function PersonaFunnelTemplate({ persona }: { persona: OutclassPersona })
 
       <section className="oc-persona-next" aria-labelledby="oc-persona-next">
         <h2 id="oc-persona-next">Find your next skill.</h2>
-        <TactileLink href={start}>Map my six subjects <ArrowRight size={17} aria-hidden="true" /></TactileLink>
+        <TactileLink href={start}>Map my skills <ArrowRight size={17} aria-hidden="true" /></TactileLink>
       </section>
     </main>
   );

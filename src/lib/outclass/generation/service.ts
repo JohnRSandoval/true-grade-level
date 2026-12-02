@@ -2,7 +2,6 @@ import { createHash, randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, OutclassItem, OutclassSkillNode } from "../types";
 import { formatGradeEquivalent } from "../grades";
-import { itemFlagLimit } from "../item-flags";
 import { bridgeConcept, seededLesson } from "./fallback";
 import { getValidatedGeneration, type GenerationProvider } from "./provider";
 import {
@@ -41,13 +40,13 @@ function questionRows(rows: OutclassItem[]): QuestionRow[] {
   });
 }
 
-async function bankQuestions(db: Db, node: string, { band, fallback, includeFlagged }: {
-  band?: number; fallback?: boolean; includeFlagged?: boolean;
+async function bankQuestions(db: Db, node: string, { band, fallback, includeUnavailable }: {
+  band?: number; fallback?: boolean; includeUnavailable?: boolean;
 }) {
   let query = db.from("outclass_item_bank").select("*").eq("skill_node_id", node).eq("item_type", "mcq");
   if (band !== undefined) query = query.eq("difficulty", band);
   if (fallback) query = query.eq("is_ai_generated", false);
-  if (!includeFlagged) query = query.lt("flag_count", itemFlagLimit);
+  if (!includeUnavailable) query = query.eq("is_selectable", true);
 
   const { data, error } = await query.order("id");
   if (error) throw error;
@@ -86,14 +85,14 @@ export async function generateQuestion(db: Db, request: QuestionRequest, provide
   if (node.subject_id !== request.subject_id) throw new GenerationError(400, "Subject does not match the skill node.");
 
   const band = questionDifficultyBand(request.target_difficulty);
-  const unseen = (rows: QuestionRow[]) => rows.filter(row => row.flag_count < itemFlagLimit && !request.exclude_item_ids.includes(row.id));
+  const unseen = (rows: QuestionRow[]) => rows.filter(row => row.is_selectable && !request.exclude_item_ids.includes(row.id));
   let available = unseen(await bankQuestions(db, node.id, { band }));
   if (available.length >= 3) return presentQuestion(available[0], "cache");
 
   if (provider) {
     const key = `question:${node.id}:${band}`;
     const generated = await runOnce(db, key, async () => {
-      const bank = await bankQuestions(db, node.id, { band, includeFlagged: true });
+      const bank = await bankQuestions(db, node.id, { band, includeUnavailable: true });
       const fresh = unseen(bank);
       if (fresh.length >= 3) return presentQuestion(fresh[0], "cache");
 
@@ -154,7 +153,7 @@ function describeSkill(node: OutclassSkillNode) {
 async function cachedLesson(db: Db, source: string, target: string, widget: LessonRequest["preferred_widget"]): Promise<LessonResult | null> {
   const { data, error } = await db.from("outclass_item_bank").select("id,payload_json")
     .eq("source_strength_node_id", source).eq("skill_node_id", target).eq("item_type", widget)
-    .eq("is_ai_generated", true).lt("flag_count", itemFlagLimit).order("created_at", { ascending: false }).order("id");
+    .eq("is_ai_generated", true).eq("is_selectable", true).order("created_at", { ascending: false }).order("id");
   if (error) throw error;
   for (const item of data) {
     const parsed = lessonSchema.safeParse(item.payload_json);

@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   durationOptions, emptyDraft, goalOptions, importSlugSchema, needsGuardian, savedOnboardingSchema,
-  outclassDraftKey, schoolOptions, subjectChoicesSchema, subjectLabels, withOnboardingPreset,
+  outclassDraftKey, schoolOptions, subjectChoicesSchema, withOnboardingPreset,
   type OnboardingDraft, type OnboardingPreset,
 } from "@/lib/outclass/onboarding";
 import { outclassPath } from "@/lib/outclass/routing";
@@ -19,6 +19,8 @@ import { outclassSpring } from "./ui/motion";
 import { AcquisitionInput, CaptureAcquisition } from "./marketing/Acquisition";
 import { GuardianOnboarding } from "./GuardianOnboarding";
 import { SignupLegalNotice } from "./marketing/SignupLegalNotice";
+import type { SubjectOption } from "@/lib/outclass/subjects";
+import type { OutclassSubjectId } from "@/lib/outclass/types";
 
 const subjectIcons = { reading: BookOpen, writing: PenLine, math: Calculator, science: FlaskConical, engineering: Braces, arts: Palette };
 const titles = ["Where are you right now?", "What’s your main goal?", "Which subjects matter most?", "Set your baseline"] as const;
@@ -86,16 +88,25 @@ function storedImport() {
   }
 }
 
+function onboardingDraft(draft: OnboardingDraft, preset: OnboardingPreset, subjects: readonly SubjectOption<OutclassSubjectId>[]) {
+  const available = new Set(subjects.map(({ id }) => id));
+  return withOnboardingPreset(
+    { ...draft, focusSubjects: draft.focusSubjects.filter(id => available.has(id)) },
+    { ...preset, focusSubjects: preset.focusSubjects?.filter(id => available.has(id)) },
+  );
+}
+
 export function OnboardingFlow({
-  brandedHost, configured, enrollment, email, guardianState, importCandidate, notice, preset, initialRole,
+  brandedHost, configured, enrollment, email, guardianState, importCandidate, notice, preset, initialRole, subjects,
 }: {
   brandedHost: boolean; configured: boolean; enrollment: { guardian: boolean; google: boolean; publicEmail: boolean };
   email: string | null; guardianState: "none" | "pending" | "approved"; importCandidate?: string; notice?: string;
   preset: OnboardingPreset;
   initialRole?: "learner" | "guardian";
+  subjects: readonly SubjectOption<OutclassSubjectId>[];
 }) {
   const [role, setRole] = useState<"learner" | "guardian" | null>(initialRole ?? null);
-  const [draft, setDraft] = useState(() => withOnboardingPreset(emptyDraft, preset));
+  const [draft, setDraft] = useState(() => onboardingDraft(emptyDraft, preset, subjects));
   const [loaded, setLoaded] = useState(false);
   const [savedImport, setSavedImport] = useState<string>();
   const [direction, setDirection] = useState(1);
@@ -104,7 +115,7 @@ export function OnboardingFlow({
 
   useEffect(() => {
     const saved = restoreDraft();
-    const initial = withOnboardingPreset(saved?.draft ?? emptyDraft, preset);
+    const initial = onboardingDraft(saved?.draft ?? emptyDraft, preset, subjects);
     const furthestStep = !schoolStageComplete(initial) ? 1 : !initial.primaryGoal ? 2
       : !subjectChoicesSchema.safeParse(initial.focusSubjects).success ? 3 : 4;
     setDraft({ ...initial, step: Math.min(furthestStep, initial.step),
@@ -113,7 +124,7 @@ export function OnboardingFlow({
     setLoaded(true);
     if (initialRole) setRole(initialRole);
     else if (saved?.draft.schoolStatus) setRole(current => current ?? "learner");
-  }, [importCandidate, initialRole, notice, preset]);
+  }, [importCandidate, initialRole, notice, preset, subjects]);
 
   useEffect(() => {
     if (!loaded) return;
@@ -269,10 +280,10 @@ export function OnboardingFlow({
             </>}
 
             {draft.step === 3 && <>
-              <p>Pick one to three subjects. Outclass maps all six and gives your focus subjects more attention.</p>
+              <p>Pick one to three subjects. Your baseline gives your focus subjects more attention.</p>
+              {subjects.length === 0 && <p role="status">Focus subjects are unavailable right now.</p>}
               <div className="oc-choice-grid oc-subject-grid" role="group" aria-label="Focus subjects">
-                {Object.entries(subjectLabels).map(([key, label]) => {
-                  const subject = key as keyof typeof subjectLabels;
+                {subjects.map(({ id: subject, title: label }) => {
                   const selected = draft.focusSubjects.includes(subject);
                   const Icon = subjectIcons[subject];
                   return (

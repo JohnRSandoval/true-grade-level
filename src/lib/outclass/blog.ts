@@ -64,7 +64,7 @@ export const blogPosts: readonly BlogPost[] = [
         ],
       },
       {
-        heading: "Sample the six subjects with short tasks",
+        heading: "Sample several subjects with short tasks",
         paragraphs: [
           "Read the directions aloud when the skill you want to see is math or science. For a reading check, ask your child to point to a sentence that supports their answer. Keep the prompt, the response, and the support provided together.",
         ],
@@ -92,7 +92,7 @@ export const blogPosts: readonly BlogPost[] = [
       {
         heading: "Start with a free check",
         paragraphs: [
-          "The quick True Grade Level check offers an initial snapshot. Bring any surprising result back to real work you’ve seen. Outclass is the longer path if you want to map six subjects together and choose lessons from the skills your learner can already use.",
+          "The quick True Grade Level check offers an initial snapshot. Bring any surprising result back to real work you’ve seen. Outclass is the longer path if you want to map skills across subjects and choose lessons from the skills your learner can already use.",
         ],
       },
     ],
@@ -309,7 +309,7 @@ export const blogPosts: readonly BlogPost[] = [
         heading: "Keep the evidence with the map",
         paragraphs: [
           "A portfolio entry can include the task and link to the benchmark, the artifact, and a short note about independent work and references used. Date it so you can update the record as your skills change. A skill estimate describes specific capabilities from sampled work. Formal credit and credentials come from the institutions that award them.",
-          "Outclass maps sampled skills across six subjects and makes it possible to share an anonymous snapshot. Keep the portfolio evidence nearby for readers who want to understand what you did.",
+          "Outclass maps sampled skills across subjects and makes it possible to share an anonymous snapshot. Keep the portfolio evidence nearby for readers who want to understand what you did.",
         ],
       },
     ],

@@ -8,6 +8,7 @@ import { outclassEnrollment } from "@/lib/outclass/enrollment";
 import { verifyGuardianPin } from "@/lib/outclass/family";
 import { guardianOnboardingDestination, guardianPinSchema, readManagedLearnerForm } from "@/lib/outclass/family-forms";
 import { outclassLoginPath, outclassPath } from "@/lib/outclass/routing";
+import { getOutclassSubjects } from "@/lib/outclass/subject-store";
 
 const unlockResponse = z.discriminatedUnion("status", [
   z.object({ status: z.literal("attempt"), pin_hash: z.string(), lock_token: z.uuid() }),
@@ -76,6 +77,8 @@ export async function POST(request: NextRequest) {
 
   const child = readManagedLearnerForm(form);
   if (!child || form.get("consent") !== "on") return notice("invalid_profile", child?.childId);
+  const subjects = await getOutclassSubjects();
+  if (child.subjects.some(id => !subjects.some(subject => subject.id === id))) return notice("invalid_profile", child.childId);
   const result = await db.rpc("outclass_save_child_profile", {
     ...account, child_id: child.childId, name: child.name, avatar: child.avatar, grade: child.grade,
     goal: child.goal, subjects: child.subjects, daily_target: child.dailyTarget, child_under_13: child.age === "under_13",

@@ -1,14 +1,14 @@
-import { subjectIds } from "./generation/schemas";
 import { MAX_OUTCLASS_GRADE, MIN_OUTCLASS_GRADE } from "./grades";
 import { lessonRouteId } from "./lessons/route-id";
 import { outclassPath } from "./routing";
+import { assessmentSubjects, starterSubjects, type SubjectOption } from "./subjects";
 import type {
   Json, OutclassMasteryStatus, OutclassSkillNode, OutclassSubjectId, OutclassTransferEdge, OutclassWidget,
 } from "./types";
 
 type LearnerState = { skill_node_id: string; mastery_prob: number; status: OutclassMasteryStatus };
 type Diagnostic = { completed_at: string | null; subject_scores_json: Record<string, Json | undefined> };
-export type SubjectGrades = Record<OutclassSubjectId, number | null>;
+export type SubjectGrades = Record<string, number | null>;
 export type DashboardNode = OutclassSkillNode & { status: OutclassMasteryStatus; masteryProbability: number };
 export type DashboardBridge = {
   source: DashboardNode;
@@ -36,38 +36,43 @@ export function alternateDashboardBridges(bridges: DashboardBridge[], focus: Out
   return [...alternates, ...ranked.filter(bridge => !alternates.includes(bridge))].slice(0, 2);
 }
 
-export function dashboardBadgeProgress(nodes: DashboardNode[], sessions: Diagnostic[], streak: number, grade: number | null) {
+export function dashboardBadgeProgress(
+  nodes: DashboardNode[], sessions: Diagnostic[], streak: number, grade: number | null,
+  catalog: readonly SubjectOption[] = starterSubjects,
+) {
   const mastered = nodes.filter(node => node.status === "mastered");
-  const subjects = new Set(mastered.map(node => node.subject_id)).size;
-  const diagnosticResults = sessions.map(session => Object.values(diagnosticGrades(session)).filter(value => value !== null));
+  const core = assessmentSubjects(catalog);
+  const coreIds = new Set(core.map(subject => subject.id));
+  const subjects = new Set(mastered.map(node => node.subject_id).filter(id => coreIds.has(id))).size;
+  const diagnosticResults = sessions.map(session => Object.values(diagnosticGrades(session, core)).filter(value => value !== null));
   const mapped = Math.max(0, ...diagnosticResults.map(result => result.length));
   const gradeLeap = grade === null ? 0 : Math.floor(Math.max(0, ...diagnosticResults.flat().map(result => result - grade)));
   return {
     "first-mastery": { value: mastered.length, target: 1 },
     "five-skills": { value: mastered.length, target: 5 },
     "three-subjects": { value: subjects, target: 3 },
-    "six-subjects": { value: subjects, target: 6 },
+    ...(core.length > 0 && { "six-subjects": { value: subjects, target: core.length } }),
     "three-day-streak": { value: streak, target: 3 },
     "seven-day-streak": { value: streak, target: 7 },
-    "polymath-explorer": { value: mapped, target: 6 },
+    ...(core.length > 0 && { "polymath-explorer": { value: mapped, target: core.length } }),
     "grade-leap": { value: gradeLeap, target: 2 },
   };
 }
 
-export function diagnosticGrades(session?: Diagnostic): SubjectGrades {
-  return Object.fromEntries(subjectIds.map(subject => {
+export function diagnosticGrades(session?: Diagnostic, subjects: readonly SubjectOption[] = starterSubjects): SubjectGrades {
+  return Object.fromEntries(subjects.map(({ id: subject }) => {
     const score = session?.subject_scores_json[subject];
     const grade = score && !Array.isArray(score) && typeof score === "object" ? score.grade_equivalent : null;
     const valid = typeof grade === "number" && Number.isFinite(grade)
       && grade >= MIN_OUTCLASS_GRADE && grade <= MAX_OUTCLASS_GRADE;
     return [subject, valid ? grade : null];
-  })) as SubjectGrades;
+  }));
 }
 
-export function dashboardGrades(nodes: DashboardNode[], session?: Diagnostic): SubjectGrades {
-  const grades = diagnosticGrades(session);
+export function dashboardGrades(nodes: DashboardNode[], session?: Diagnostic, subjects: readonly SubjectOption[] = starterSubjects): SubjectGrades {
+  const grades = diagnosticGrades(session, subjects);
   for (const node of nodes) {
-    if (node.status === "mastered") {
+    if (node.status === "mastered" && Object.hasOwn(grades, node.subject_id)) {
       grades[node.subject_id] = Math.max(grades[node.subject_id] ?? 0, node.grade_equivalent);
     }
   }
@@ -76,21 +81,21 @@ export function dashboardGrades(nodes: DashboardNode[], session?: Diagnostic): S
 
 export function peakGradeDelta(grades: SubjectGrades, currentGrade: number | null) {
   if (currentGrade === null) return null;
-  const scored = subjectIds.flatMap(subject => grades[subject] === null ? [] : [{
-    subject, delta: Math.round(grades[subject] - currentGrade),
+  const scored = Object.entries(grades).flatMap(([subject, grade]) => grade === null ? [] : [{
+    subject, delta: Math.round(grade - currentGrade),
   }]);
   return scored.sort((left, right) => right.delta - left.delta)[0] ?? null;
 }
 
-export function projectedGradeGain(sessions: Diagnostic[]) {
+export function projectedGradeGain(sessions: Diagnostic[], subjects: readonly SubjectOption[] = starterSubjects) {
   const [recent, previous] = sessions;
   if (!recent?.completed_at || !previous?.completed_at) return null;
   const elapsedDays = (Date.parse(recent.completed_at) - Date.parse(previous.completed_at)) / 86_400_000;
   if (!Number.isFinite(elapsedDays) || elapsedDays < 7) return null;
 
-  const currentGrades = diagnosticGrades(recent);
-  const previousGrades = diagnosticGrades(previous);
-  const changes = subjectIds.flatMap(subject => {
+  const currentGrades = diagnosticGrades(recent, subjects);
+  const previousGrades = diagnosticGrades(previous, subjects);
+  const changes = subjects.flatMap(({ id: subject }) => {
     const current = currentGrades[subject];
     const past = previousGrades[subject];
     return current === null || past === null ? [] : [current - past];

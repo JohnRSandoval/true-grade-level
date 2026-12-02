@@ -4,10 +4,10 @@ import { motion, useReducedMotion } from "framer-motion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DIAGNOSTIC_LEASE_MS } from "@/lib/outclass/adaptive";
 import type { DiagnosticAction, DiagnosticView } from "@/lib/outclass/diagnostic-contract";
-import { subjectIds } from "@/lib/outclass/generation/schemas";
-import { durationOptions, subjectLabels } from "@/lib/outclass/onboarding";
+import { durationOptions } from "@/lib/outclass/onboarding";
 import { outclassLoginPath, outclassPath } from "@/lib/outclass/routing";
-import type { OutclassDiagnosticDuration } from "@/lib/outclass/types";
+import { outclassSubjectTitle, starterSubjects, type SubjectOption } from "@/lib/outclass/subjects";
+import type { OutclassDiagnosticDuration, OutclassSubjectId } from "@/lib/outclass/types";
 import { WorkpadDrawer } from "../tools/WorkpadDrawer";
 import { FlagItemButton } from "../ui/FlagItemButton";
 import { OutclassCard } from "../ui/OutclassCard";
@@ -24,6 +24,7 @@ interface Props {
   diagnosticPath: string;
   brandedHost: boolean;
   dashboard: string;
+  subjects: readonly SubjectOption<OutclassSubjectId>[];
 }
 
 function formatTimer(milliseconds: number) {
@@ -31,7 +32,7 @@ function formatTimer(milliseconds: number) {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
-export function DiagnosticRunner({ duration, initial, endpoint, diagnosticPath, brandedHost, dashboard }: Props) {
+export function DiagnosticRunner({ duration, initial, endpoint, diagnosticPath, brandedHost, dashboard, subjects }: Props) {
   const [view, setView] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -141,7 +142,10 @@ export function DiagnosticRunner({ duration, initial, endpoint, diagnosticPath, 
     ? null : Math.max(0, view.breakRemainingMs - elapsed);
   const remaining = view ? view.remainingMs - (view.running ? Math.min(elapsed, DIAGNOSTIC_LEASE_MS) : 0) : 0;
   const timeUp = remaining <= 0;
-  const answered = view ? subjectIds.reduce((sum, subject) => sum + view.counts[subject], 0) : 0;
+  const catalogIds = new Set(subjects.map(({ id }) => id));
+  const active = view ? [...subjects, ...starterSubjects.filter(({ id }) => !catalogIds.has(id))]
+    .filter(({ id }) => view.budget[id] > 0) : subjects;
+  const answered = view ? active.reduce((sum, { id }) => sum + view.counts[id], 0) : 0;
 
   useEffect(() => {
     if (item?.id && running && breakRemaining === null && !document.activeElement?.closest("[data-outclass-item-flag]")) {
@@ -171,14 +175,14 @@ export function DiagnosticRunner({ duration, initial, endpoint, diagnosticPath, 
     return () => window.removeEventListener("keydown", keyboard);
   }, [answered, breakRemaining, busy, item, remaining, running, send]);
 
-  if (view?.completed && view.result) return <DiagnosticReveal view={view} dashboard={dashboard} />;
+  if (view?.completed && view.result) return <DiagnosticReveal view={view} dashboard={dashboard} subjects={active} />;
 
   const profile = durationOptions.find(option => option.value === duration);
   if (!view) {
     return (
       <OutclassCard className="oc-account-card oc-diagnostic-start">
         <h1>{profile?.title} baseline</h1>
-        <p>About {duration} minutes across six subjects. You can skip questions or pause and finish later.</p>
+        <p>About {duration} minutes. You can skip questions or pause and finish later.</p>
         {error && <p className="oc-auth-message" role="status">{error}</p>}
         <div className="oc-diagnostic-controls">
           <TactileButton disabled={busy} onClick={() => void send({ action: "start" })}>
@@ -190,7 +194,7 @@ export function DiagnosticRunner({ duration, initial, endpoint, diagnosticPath, 
     );
   }
 
-  const total = subjectIds.reduce((sum, subject) => sum + view.budget[subject], 0);
+  const total = active.reduce((sum, { id }) => sum + view.budget[id], 0);
   const showQuestion = running && breakRemaining === null && !!item;
 
   return (
@@ -204,10 +208,10 @@ export function DiagnosticRunner({ duration, initial, endpoint, diagnosticPath, 
           </div>
         </div>
         <div className="oc-diagnostic-segments" aria-label="Subject progress">
-          {subjectIds.map(subject => (
+          {active.map(({ id: subject, title }) => (
             <div key={subject} className={subject === item?.subject ? "oc-diagnostic-active" : undefined}>
-              <span>{subjectLabels[subject]}</span>
-              <progress max={view.budget[subject]} value={view.counts[subject]} aria-label={`${subjectLabels[subject]} progress`} />
+              <span>{title}</span>
+              <progress max={view.budget[subject]} value={view.counts[subject]} aria-label={`${title} progress`} />
             </div>
           ))}
         </div>
@@ -221,7 +225,7 @@ export function DiagnosticRunner({ duration, initial, endpoint, diagnosticPath, 
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: reduced ? 0 : 0.14, ease: "easeOut" }}>
               <div className="oc-diagnostic-topic">
-                <span>{subjectLabels[item.subject]}</span>
+                <span>{outclassSubjectTitle(active, item.subject)}</span>
                 {item.rising && <motion.span className="oc-diagnostic-rising"
                   initial={reduced ? false : { opacity: 0.45 }}
                   animate={{ opacity: 1 }} transition={{ duration: reduced ? 0 : 0.14 }}>

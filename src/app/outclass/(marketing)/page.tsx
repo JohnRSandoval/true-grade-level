@@ -7,21 +7,21 @@ import { TactileLink } from "@/components/outclass/ui/TactileButton";
 import { marketingPath, outclassCanonicalUrl, outclassMetadata, trueGradeCheckHref } from "@/lib/outclass/marketing";
 import "./landing.css";
 
-const description = "Map six subjects from kindergarten to College Year 6. Use your strongest skills to close gaps through interactive lessons and spaced review.";
+const description = "Map your skills from kindergarten to College Year 6. Use your strongest skills to close gaps through interactive lessons and spaced review.";
 export const metadata = outclassMetadata({ title: "Learn from what you already know", description, path: "/" });
 
 const faq = [
   { question: "Who is Outclass for?", answer: "Outclass covers skills from kindergarten through College Year 6. You can start from a school grade or choose out of school. Your starting point can differ by subject." },
-  { question: "How long does the baseline take?", answer: "Choose 10, 15, 30, or 60 minutes. A short baseline gives you an early estimate. Longer sessions give you more chances to show what you know across the six subjects." },
+  { question: "How long does the baseline take?", answer: "Choose 10, 15, 30, or 60 minutes. A short baseline gives you an early estimate. Longer sessions give you more chances to show what you know across subjects." },
   { question: "Can learners under 13 use Outclass?", answer: "Guardian-managed setup requires approval from a parent or guardian before the learner can begin. Availability depends on early-access enrollment." },
-  { question: "How is Outclass different from Khan Academy or ChatGPT?", answer: "You can use a course or a chat to practice a topic you’ve chosen. Outclass estimates where you are across six subjects, uses a strength to introduce a specific next skill, and schedules a short review after practice." },
+  { question: "How is Outclass different from Khan Academy or ChatGPT?", answer: "You can use a course or a chat to practice a topic you’ve chosen. Outclass estimates where you are by subject, uses a strength to introduce a specific next skill, and schedules a short review after practice." },
   { question: "What does it cost?", answer: "Outclass is free during early access. You don’t need a credit card." },
 ] as const;
 
 const comparisons = [
   { title: "Traditional school", items: ["One class pace for a wide range of learners", "Practice often follows a grade-level sequence", "Gaps can hide inside strong subjects"] },
   { title: "Generic AI chat", items: ["Answers the questions you know to ask", "You choose what to practice next", "You schedule your own review"] },
-  { title: "Outclass", featured: true, items: ["A mastery map spanning 6 subjects", "Interactive bridges from a strength to a gap", "Spaced checks to see what stuck"] },
+  { title: "Outclass", featured: true, items: ["A mastery map that tracks progress by subject", "Interactive bridges from a strength to a gap", "Spaced checks to see what stuck"] },
 ];
 
 export default function OutclassHome() {
@@ -38,9 +38,9 @@ export default function OutclassHome() {
       <section className="oc-landing oc-width" aria-labelledby="oc-home-title">
         <div className="oc-hero">
           <h1 id="oc-home-title">Learn from what<br className="oc-hero-break" /> you <em>already</em> know.</h1>
-          <p className="oc-hero-copy">Map your skills in reading, writing, math, science, engineering, and arts. Then use a strength you have to learn your next skill.</p>
+          <p className="oc-hero-copy">See where you stand in each subject. Then use a strength you have to learn your next skill.</p>
           <div className="oc-hero-actions">
-            <TactileLink href={start}>Map your 6 subjects <ArrowRight aria-hidden="true" size={19} /></TactileLink>
+            <TactileLink href={start}>Map your skills <ArrowRight aria-hidden="true" size={19} /></TactileLink>
             <TactileLink variant="secondary" className="oc-marketing-ghost" href="#how-it-works">
               Try a live bridge
             </TactileLink>
@@ -94,7 +94,7 @@ export default function OutclassHome() {
         <div className="oc-final-panel">
           <h2 id="oc-final-start-title">Find the skill you’re ready to learn next.</h2>
           <div>
-            <TactileLink href={start}>Map your 6 subjects <ArrowRight size={17} aria-hidden="true" /></TactileLink>
+            <TactileLink href={start}>Map your skills <ArrowRight size={17} aria-hidden="true" /></TactileLink>
             <TactileLink variant="secondary" className="oc-marketing-ghost" href={trueGradeCheckHref("home-check")}>
               Take the free 3-minute check
             </TactileLink>

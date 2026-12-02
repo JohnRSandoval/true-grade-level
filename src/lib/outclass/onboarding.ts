@@ -3,6 +3,8 @@ import { subjectIds } from "./generation/schemas";
 import { MAX_OUTCLASS_GRADE, MIN_OUTCLASS_GRADE } from "./grades";
 import type { OutclassProfile } from "./types";
 
+export { subjectLabels } from "./subjects";
+
 export const schoolOptions = [
   { value: "elementary", title: "Elementary", detail: "Grades K–5", grades: [0, 1, 2, 3, 4, 5] },
   { value: "middle_school", title: "Middle school", detail: "Grades 6–8", grades: [6, 7, 8] },
@@ -21,14 +23,11 @@ export const goalOptions = [
 export const durationOptions = [
   { value: 10, title: "Quick", detail: "A fast first look" },
   { value: 15, title: "Standard", detail: "Recommended first map" },
-  { value: 30, title: "Deep Map", detail: "More detail across the six subjects" },
+  { value: 30, title: "Deep Map", detail: "A more detailed assessment" },
   { value: 60, title: "Full Spectrum", detail: "The most comprehensive baseline" },
 ] as const;
 
 export const durationSchema = z.union([z.literal(10), z.literal(15), z.literal(30), z.literal(60)]);
-export const subjectLabels = {
-  reading: "Reading", writing: "Writing", math: "Math", science: "Science", engineering: "Engineering", arts: "Arts",
-} as const;
 
 const statusSchema = z.preprocess(
   value => value === "elementary_school" ? "elementary" : value,

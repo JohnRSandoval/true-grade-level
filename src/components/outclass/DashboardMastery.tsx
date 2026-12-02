@@ -5,11 +5,10 @@ import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { MasteryHexChart } from "./MasteryHexChart";
 import { SkillDetailDrawer } from "./SkillDetailDrawer";
 import type { DashboardBridge, DashboardNode, SubjectGrades } from "@/lib/outclass/dashboard";
-import { subjectIds } from "@/lib/outclass/generation/schemas";
 import { prerequisiteMastery } from "@/lib/outclass/mastery-graph";
-import { subjectLabels } from "@/lib/outclass/onboarding";
 import { playOutclassSound } from "@/lib/outclass/sound";
-import type { OutclassSkillTier, OutclassSubjectId } from "@/lib/outclass/types";
+import { outclassSubjectTitle, type SubjectOption } from "@/lib/outclass/subjects";
+import type { OutclassSkillTier } from "@/lib/outclass/types";
 
 const tiers = [
   { id: "elementary", title: "K–5", label: "Elementary" },
@@ -27,7 +26,7 @@ const skillStates = {
 } as const;
 const routePositions = [10, 22, 34, 25, 13, 20, 31, 19];
 
-function startingTier(nodes: DashboardNode[], subject: OutclassSubjectId, bridges: DashboardBridge[], grade: number | null): OutclassSkillTier {
+function startingTier(nodes: DashboardNode[], subject: string, bridges: DashboardBridge[], grade: number | null): OutclassSkillTier {
   const next = bridges.find(bridge => bridge.target.subject_id === subject);
   if (next) return next.target.tier;
   const skill = nodes.filter(node => node.subject_id === subject && node.status === "mastered").at(-1);
@@ -36,18 +35,21 @@ function startingTier(nodes: DashboardNode[], subject: OutclassSubjectId, bridge
   return tiers.find(tier => nodes.some(node => node.subject_id === subject && node.tier === tier.id))?.id ?? "elementary";
 }
 
-export function DashboardMastery({ brandedHost, grades, nodes, bridges, initialSubject, grade, share }: {
+export function DashboardMastery({ brandedHost, grades, subjects, nodes, bridges, initialSubject, grade, share }: {
   brandedHost: boolean;
   grades: SubjectGrades;
+  subjects: readonly SubjectOption[];
   nodes: DashboardNode[];
   bridges: DashboardBridge[];
-  initialSubject?: OutclassSubjectId;
+  initialSubject?: string;
   grade: number | null;
   share?: ReactNode;
 }) {
-  const first = initialSubject ?? bridges[0]?.target.subject_id ?? subjectIds[0];
-  const [selected, setSelected] = useState<OutclassSubjectId>(first);
-  const [tier, setTier] = useState(() => startingTier(nodes, first, bridges, grade));
+  const requested = initialSubject ?? bridges[0]?.target.subject_id;
+  const first = subjects.find(({ id }) => id === requested)?.id ?? subjects[0]?.id;
+  const [selection, setSelected] = useState(first);
+  const selected = subjects.some(({ id }) => id === selection) ? selection : first;
+  const [tier, setTier] = useState(() => first ? startingTier(nodes, first, bridges, grade) : "elementary");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const evidence = useMemo(() => prerequisiteMastery(nodes), [nodes]);
   const subject = nodes.filter(node => node.subject_id === selected);
@@ -58,8 +60,8 @@ export function DashboardMastery({ brandedHost, grades, nodes, bridges, initialS
   const activeBridge = active ? bridges.find(bridge => bridge.target.id === active.id) : undefined;
   const points = visible.map((_, index) => routePositions[index % routePositions.length] + "," + (index + 0.5) * 10).join(" ");
   const mastered = subject.filter(node => node.status === "mastered").length;
-
   const inferred = subject.filter(node => evidence.get(node.id)?.status === "inferred_mastered").length;
+  const mapped = subjects.filter(({ id }) => grades[id] != null).length;
 
   return (
     <section className="oc-app-panel oc-map-panel" aria-labelledby="oc-map-heading">
@@ -68,18 +70,21 @@ export function DashboardMastery({ brandedHost, grades, nodes, bridges, initialS
       <div className="oc-mastery-layout">
         <section className="oc-mastery-card" aria-labelledby="oc-mastery-heading">
           <h2 id="oc-mastery-heading">Mastery graph</h2>
-          <MasteryHexChart grades={grades} selected={selected} onSelect={subjectId => {
+          <MasteryHexChart grades={grades} subjects={subjects} selected={selected} onSelect={subjectId => {
             setSelected(subjectId);
             setTier(startingTier(nodes, subjectId, bridges, grade));
             setSelectedId(null);
             void playOutclassSound("tap");
           }} />
-          <p className="oc-mastery-ring-legend">Grade rings · K–5, 6–8, 9–12, college</p>
+          {subjects.length > 0 && <p className="oc-mastery-ring-legend">
+            {mapped} of {subjects.length} {subjects.length === 1 ? "subject" : "subjects"} mapped
+            {subjects.length >= 3 && <> · Grade rings K–5, 6–8, 9–12, college</>}
+          </p>}
         </section>
 
-        <section className="oc-skill-path" aria-labelledby="oc-skill-path-heading">
+        {selected && <section className="oc-skill-path" aria-labelledby="oc-skill-path-heading">
           <header>
-            <h2 id="oc-skill-path-heading">{subjectLabels[selected]} skill path</h2>
+            <h2 id="oc-skill-path-heading">{outclassSubjectTitle(subjects, selected)} skill path</h2>
             <p aria-live="polite">{mastered} of {subject.length} directly mastered
               {inferred > 0 && <> · {inferred} inferred</>}</p>
           </header>
@@ -120,7 +125,7 @@ export function DashboardMastery({ brandedHost, grades, nodes, bridges, initialS
           ) : <p className="oc-review-unavailable"><Circle size={14} aria-hidden="true" /> No skills are available in this tier.</p>}
           {active && <SkillDetailDrawer node={active} bridge={activeBridge} brandedHost={brandedHost}
             evidence={evidence.get(active.id) ?? { status: active.status }} onClose={() => setSelectedId(null)} />}
-        </section>
+        </section>}
       </div>
     </section>
   );

@@ -29,25 +29,34 @@ function permute(learner: string, slug: string, prompt: string, options: readonl
   };
 }
 
-export async function getCheckItems(db: SupabaseClient<Database>, learner: string, nodeId: string, slug: string, day: string) {
-  const { data, error } = await db.from("outclass_item_bank").select("payload_json,generation_key")
-    .eq("skill_node_id", nodeId).eq("item_type", "mcq").order("is_ai_generated").order("id").limit(16);
+export async function getCheckItems(
+  db: SupabaseClient<Database>, learner: string, nodeId: string, slug: string, day: string, assignedIds?: string[],
+) {
+  let query = db.from("outclass_item_bank").select("id,payload_json,generation_key")
+    .eq("skill_node_id", nodeId).eq("item_type", "mcq");
+  query = assignedIds ? query.in("id", assignedIds) : query.eq("is_selectable", true);
+  const { data, error } = await query.order("is_ai_generated").order("id").limit(16);
   if (error) throw error;
 
   const questions = data.flatMap(row => {
     const item = questionSchema.safeParse(row.payload_json).data;
-    return item && isUsableQuestion(item) ? [{ ...item, seed: row.generation_key === "starter:" + slug }] : [];
+    return item && isUsableQuestion(item) ? [{ ...item, id: row.id, seed: row.generation_key === "starter:" + slug }] : [];
   });
-  const primary = questions.find(item => item.seed) ?? questions[0];
+  const primary = assignedIds ? questions.find(item => item.id === assignedIds[0]) : questions.find(item => item.seed) ?? questions[0];
   if (!primary) return null;
   const alternate = skillCheckCompanions[slug];
+  const bankSecondary = alternate ? undefined : assignedIds
+    ? questions.find(item => item.id === assignedIds[1])
+    : questions.find(item => item.prompt.toLowerCase() !== primary.prompt.toLowerCase());
   const secondary = alternate ? {
     prompt: alternate[0], options: alternate.slice(1), correctIndex: 0, mentalMathOnly: primary.mentalMathOnly,
-  }
-    : questions.find(item => item.prompt.toLowerCase() !== primary.prompt.toLowerCase());
+  } : bankSecondary;
   if (!secondary) return null;
-  return [primary, secondary].map(({ prompt, options, correctIndex, mentalMathOnly }) =>
-    permute(learner + ":" + day, slug, prompt, options, correctIndex, mentalMathOnly ?? undefined));
+  return {
+    bankIds: bankSecondary ? [primary.id, bankSecondary.id] : [primary.id],
+    items: [primary, secondary].map(({ prompt, options, correctIndex, mentalMathOnly }) =>
+      permute(learner + ":" + day, slug, prompt, options, correctIndex, mentalMathOnly ?? undefined)),
+  };
 }
 
 const foundations: Record<OutclassSubjectId, WorkedSkillExample> = {
@@ -75,7 +84,7 @@ export async function workedSkillExample(
   const [{ data: source }, { data: items }] = await Promise.all([
     db.from("outclass_skill_nodes").select("slug,title").eq("id", first).maybeSingle(),
     db.from("outclass_item_bank").select("generation_key,payload_json").eq("skill_node_id", first)
-      .eq("item_type", "mcq").eq("is_ai_generated", false).order("generation_key").limit(8),
+      .eq("item_type", "mcq").eq("is_ai_generated", false).eq("is_selectable", true).order("generation_key").limit(8),
   ]);
   // Teach from a prerequisite example so the two target verification answers stay independent.
   const seed = questionSchema.safeParse(items?.find(item => item.generation_key === "starter:" + source?.slug)?.payload_json).data;

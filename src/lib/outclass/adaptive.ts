@@ -47,9 +47,14 @@ export function mapSubjects<T>(map: (subject: OutclassSubjectId) => T): SubjectR
   return Object.fromEntries(subjectIds.map(subject => [subject, map(subject)])) as SubjectRecord<T>;
 }
 
-export function diagnosticBudgets(duration: OutclassDiagnosticDuration, focus: readonly OutclassSubjectId[]): SubjectRecord<number> {
+export function diagnosticBudgets(
+  duration: OutclassDiagnosticDuration, focus: readonly OutclassSubjectId[], assessed: readonly OutclassSubjectId[] = subjectIds,
+): SubjectRecord<number> {
   const priorities = new Set(focus);
-  return mapSubjects(subject => itemsPerSubject[duration] + (duration === 15 && priorities.has(subject) ? 2 : 0));
+  const active = new Set(assessed);
+  return mapSubjects(subject => active.has(subject)
+    ? itemsPerSubject[duration] + (duration === 15 && priorities.has(subject) ? 2 : 0)
+    : 0);
 }
 
 export function initialDiagnosticTheta(grade: number | null, imported: Partial<SubjectRecord<number | null>>): SubjectRecord<number> {

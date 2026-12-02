@@ -68,6 +68,12 @@ For Google sign-in, register a web OAuth client whose authorized redirect URI is
 
 The signed-in account shell creates a profile on first visit. Learners can read their own progress and edit their display name through RLS. Trusted server operations save onboarding choices, write mastery, diagnostic, and achievement data, and access the private item bank.
 
+### View Outclass admin
+
+Apply migration 022 after migrations 020 and 021. Set the server-only `OUTCLASS_ADMIN_EMAILS` to a comma-separated list of confirmed Outclass email addresses. Sign in with one of those accounts and open `/outclass/admin` on the shared host or `/admin` on a dedicated Outclass host.
+
+The portal reports rolling 24-hour and seven-day learner activity. It counts managed learners separately from sign-in accounts. Dismissing an item closes its current reports. Disabling it also removes it from new assignments.
+
 ### Outclass onboarding and generation
 
 Apply the Outclass migrations, run `supabase/seed_outclass.sql`, then run `supabase/seed_outclass_items.sql`. This covers the skill graph through College Year 6, diagnostic progress, lesson runs, Studio rubric receipts, and badge awards. Set `OUTCLASS_SUPABASE_SECRET_KEY` on the server if Outclass uses a dedicated project. A shared project can reuse the pilot's server-side key. Set `OPENAI_API_KEY` for dynamic generation and Studio grading. The seed supplies a fallback question for each starter skill and supports lessons if OpenAI is unavailable. Starter difficulty values are initial estimates pending response calibration.

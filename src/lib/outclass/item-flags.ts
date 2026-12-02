@@ -1,6 +1,5 @@
 import { z } from "zod";
 
-export const itemFlagLimit = 3;
 export const itemFlagNoteLimit = 240;
 
 const contextFields = { itemId: z.uuid(), activityId: z.uuid() };
@@ -20,3 +19,11 @@ export const itemFlagRequestSchema = z.strictObject({
 
 export type ItemFlagTarget = z.infer<typeof targetSchema>;
 export type ItemFlagReason = z.infer<typeof reasonSchema>;
+
+export const itemFlagReasons: Record<ItemFlagReason, string> = {
+  wrong_answer: "Wrong answer",
+  ambiguous: "Unclear question",
+  wrong_grade_level: "Wrong grade level",
+  broken_widget: "Broken widget",
+  other: "Other",
+};

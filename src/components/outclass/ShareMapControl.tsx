@@ -91,7 +91,7 @@ export function ShareMapControl({ initialSlug, brandedHost }: { initialSlug: str
               </TactileButton>
             </div>
           </> : <>
-            <p>Publish an anonymous snapshot of your six subject levels, peak grade delta, and weekly learning velocity.</p>
+            <p>Publish an anonymous snapshot of your subject levels, peak grade delta, and weekly learning velocity.</p>
             <div className="oc-share-actions">
               <TactileButton type="button" variant="secondary" disabled={busy} onClick={() => void save("publish")}>
                 Create public link

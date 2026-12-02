@@ -4,9 +4,9 @@ import { useEffect } from "react";
 
 const navigationKey = "outclass.family.switched";
 
-export function GuardianSessionGuard() {
+export function GuardianSessionGuard({ elementId = "outclass-guardian-dashboard" }: { elementId?: string }) {
   useEffect(() => {
-    const dashboard = document.getElementById("outclass-guardian-dashboard");
+    const dashboard = document.getElementById(elementId);
     if (!dashboard) return;
     const conceal = () => { dashboard.hidden = true; };
     const refresh = () => { conceal(); window.location.reload(); };
@@ -20,7 +20,7 @@ export function GuardianSessionGuard() {
       window.removeEventListener("pageshow", restore);
       window.removeEventListener("storage", sync);
     };
-  }, []);
+  }, [elementId]);
   return null;
 }
 

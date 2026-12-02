@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 import { outclassCanonicalUrl } from "./marketing";
 import { outclassPath } from "./routing";
 
-const privateRoutes = ["/dashboard", "/diagnostic", "/learn", "/review", "/auth", "/onboarding", "/login"];
+const privateRoutes = ["/admin", "/api/admin", "/dashboard", "/diagnostic", "/guardian", "/learn", "/review", "/auth", "/onboarding", "/login"];
 
 export function outclassRobots(brandedHost: boolean): MetadataRoute.Robots {
   const prefixed = privateRoutes.map(path => outclassPath(path, false));
@@ -10,7 +10,7 @@ export function outclassRobots(brandedHost: boolean): MetadataRoute.Robots {
     rules: {
       userAgent: "*",
       allow: "/",
-      disallow: brandedHost ? [...privateRoutes, ...prefixed] : ["/admin", ...prefixed],
+      disallow: [...new Set(["/admin", "/api/outclass/admin", ...(brandedHost ? privateRoutes : []), ...prefixed])],
     },
     sitemap: new URL("/sitemap.xml", outclassCanonicalUrl("/")).href,
   };

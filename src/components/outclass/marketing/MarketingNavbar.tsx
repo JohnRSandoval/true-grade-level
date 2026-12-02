@@ -1,10 +1,19 @@
 import { ArrowRight, CircleDot } from "lucide-react";
 import Link from "next/link";
 import { marketingPath } from "@/lib/outclass/marketing";
+import { MobileMarketingMenu, type MarketingNavLink } from "./MobileMarketingMenu";
 import "./marketing-navbar.css";
 
+const home = marketingPath("/");
+const marketingLinks: MarketingNavLink[] = [
+  { label: "How it works", href: home + "#how-it-works", fragment: true },
+  { label: "Free tools", href: home + "#free-tools", fragment: true },
+  { label: "Blog", href: marketingPath("/blog") },
+];
+const signIn = { label: "Sign in", href: marketingPath("/login") };
+const mobileLinks = [...marketingLinks, signIn];
+
 export function MarketingNavbar() {
-  const home = marketingPath("/");
   return (
     <header className="oc-marketing-header">
       <nav className="oc-marketing-nav oc-width" aria-label="Outclass">
@@ -12,15 +21,16 @@ export function MarketingNavbar() {
           <CircleDot aria-hidden="true" size={23} strokeWidth={2.5} /> Outclass<span>.</span>
         </Link>
         <div className="oc-marketing-links">
-          <a href={home + "#how-it-works"}>How it works</a>
-          <a href={home + "#free-tools"}>Free tools</a>
-          <Link href={marketingPath("/blog")}>Blog</Link>
+          {marketingLinks.map(({ href, label, fragment }) =>
+            fragment ? <a key={href} href={href}>{label}</a> : <Link key={href} href={href}>{label}</Link>,
+          )}
         </div>
         <div className="oc-marketing-actions">
-          <Link href={marketingPath("/login")}>Sign in</Link>
+          <Link className="oc-marketing-sign-in" href={signIn.href}>{signIn.label}</Link>
           <Link className="oc-marketing-start" href={marketingPath("/onboarding?ref=nav")}>
             Get started <ArrowRight aria-hidden="true" size={15} />
           </Link>
+          <MobileMarketingMenu links={mobileLinks} />
         </div>
       </nav>
     </header>

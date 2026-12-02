@@ -1,25 +1,27 @@
 import { ArrowRight } from "lucide-react";
 import { formatGradeEquivalent } from "@/lib/outclass/grades";
-import { durationOptions, goalOptions, schoolOptions, subjectLabels } from "@/lib/outclass/onboarding";
+import { durationOptions, goalOptions, schoolOptions } from "@/lib/outclass/onboarding";
 import { outclassPath } from "@/lib/outclass/routing";
+import { outclassSubjectTitle, type SubjectOption } from "@/lib/outclass/subjects";
 import type { OutclassProfile } from "@/lib/outclass/types";
 import { SoundToggle } from "./SoundToggle";
 import { TactileButton, TactileLink } from "./ui/TactileButton";
 
 type ProfileSettings = Pick<OutclassProfile, "current_grade" | "school_status" | "primary_goal" | "focus_subjects">;
 
-export function ProfilePanel({ settings, email, brandedHost, averageDays, peakDelta, projection, share, history, accountSecurity, showcase, isChild }: {
+export function ProfilePanel({ settings, email, brandedHost, averageDays, peakDelta, projection, share, history, accountSecurity, showcase, isChild, subjects }: {
   settings: ProfileSettings | null;
   email: string | null;
   brandedHost: boolean;
   averageDays: number | null;
-  peakDelta: { subject: keyof typeof subjectLabels; delta: number } | null;
+  peakDelta: { subject: string; delta: number } | null;
   projection: number | null;
   share?: React.ReactNode;
   showcase?: React.ReactNode;
   history?: React.ReactNode;
   accountSecurity?: React.ReactNode;
   isChild?: boolean;
+  subjects: readonly SubjectOption[];
 }) {
   const school = schoolOptions.find(option => option.value === settings?.school_status);
   const grade = settings?.current_grade;
@@ -39,7 +41,7 @@ export function ProfilePanel({ settings, email, brandedHost, averageDays, peakDe
             <div><dt>School stage</dt><dd>{school?.title ?? "Not set"}</dd></div>
             {typeof grade === "number" && <div><dt>Starting grade</dt><dd className="oc-grade-chip">{formatGradeEquivalent(grade)}</dd></div>}
             {goal && <div><dt>Learning goal</dt><dd>{goal.title}</dd></div>}
-            <div><dt>Focus subjects</dt><dd>{focus.length ? focus.map(subject => subjectLabels[subject]).join(", ") : "Not set"}</dd></div>
+            <div><dt>Focus subjects</dt><dd>{focus.length ? focus.map(subject => outclassSubjectTitle(subjects, subject)).join(", ") : "Not set"}</dd></div>
           </dl>
           {!isChild && <TactileLink href={outclassPath("/onboarding", brandedHost)}>Edit preferences <ArrowRight size={17} aria-hidden="true" /></TactileLink>}
         </section>
@@ -61,7 +63,7 @@ export function ProfilePanel({ settings, email, brandedHost, averageDays, peakDe
             <h2 id="oc-profile-pace-heading">Learning pace</h2>
             <dl className="oc-profile-settings">
               {averageDays !== null && <div><dt>Average time to mastery</dt><dd>{averageDays < 1 ? "Under a day" : averageDays.toFixed(1) + " days"}</dd></div>}
-              {peakDelta && <div><dt>Peak grade delta</dt><dd>{signed(peakDelta.delta)} in {subjectLabels[peakDelta.subject]}</dd></div>}
+              {peakDelta && <div><dt>Peak grade delta</dt><dd>{signed(peakDelta.delta)} in {outclassSubjectTitle(subjects, peakDelta.subject)}</dd></div>}
               {projection !== null && <div><dt>Projected grade gain</dt><dd>{signed(projection)} levels per week</dd></div>}
             </dl>
           </section>

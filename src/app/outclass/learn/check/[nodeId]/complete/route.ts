@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { createOutclassAdminClient } from "@/lib/outclass/admin";
 import { getOutclassAuthOrigin, getOutclassHost, getOutclassSession } from "@/lib/outclass/auth";
+import { readOutclassSelection } from "@/lib/outclass/item-selection";
 import { checkDay, checkReceiptKey, getCheckItems, readCheckResult, recordSkillCheck } from "@/lib/outclass/skill-check";
 import { checkSubmissionSchema } from "@/lib/outclass/skill-check-contract";
 
@@ -29,14 +30,15 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const receipt = checkReceiptKey(nodeId, input.day);
     const existing = await readCheckResult(db, learner, receipt);
     if (existing) return reply({ result: existing });
-    if (input.day !== checkDay()) return reply({ error: "Reload to start today’s check." }, 409);
+    const selectedIds = readOutclassSelection(learner, receipt, input.selection);
+    if (input.day !== checkDay() || !selectedIds) return reply({ error: "Reload to start today’s check." }, 409);
 
     const { data: node, error } = await db.from("outclass_skill_nodes").select("slug").eq("id", nodeId).maybeSingle();
     if (error) throw error;
     if (!node) return reply({ error: "This skill is unavailable." }, 404);
-    const items = await getCheckItems(db, learner, nodeId, node.slug, input.day);
-    if (!items) return reply({ error: "This skill check is temporarily unavailable." }, 503);
-    const count = items.filter((item, index) => item.answer === input.answers[index]).length;
+    const check = await getCheckItems(db, learner, nodeId, node.slug, input.day, selectedIds);
+    if (!check) return reply({ error: "This skill check is temporarily unavailable." }, 503);
+    const count = check.items.filter((item, index) => item.answer === input.answers[index]).length;
     return reply({ result: await recordSkillCheck(db, learner, nodeId, receipt, count) });
   } catch {
     return reply({ error: "Couldn’t save this check. Try again shortly." }, 503);

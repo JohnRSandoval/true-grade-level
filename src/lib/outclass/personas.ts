@@ -25,9 +25,9 @@ export const outclassPersonas = {
   homeschool: {
     path: "/for-homeschool",
     metaTitle: "Outclass for homeschool families",
-    metaDescription: "Estimate your homeschool learner’s level across six subjects, find hidden gaps, and plan what to teach next.",
+    metaDescription: "Estimate your homeschool learner’s level by subject, find hidden gaps, and plan what to teach next.",
     audience: "Homeschool families",
-    headline: "Map all six subjects from kindergarten to college without paying $10,000 a year.",
+    headline: "Map your learner’s skills from kindergarten to college without paying $10,000 a year.",
     intro: "See where your child is ready to move ahead and where a little practice would help. Start with a baseline that gives you a separate view of each subject.",
     goal: onboardingPersonaDefaults.homeschool.primaryGoal,
     sample: "A sixth-grade homeschool learner",
@@ -40,12 +40,12 @@ export const outclassPersonas = {
     },
     benefitsHeading: "A clearer plan for the next school week",
     benefits: [
-      { title: "See each subject separately", detail: "Get grade-equivalent estimates in reading, writing, math, science, engineering, and arts, from kindergarten through college year six." },
+      { title: "See each subject separately", detail: "Get grade-equivalent estimates by subject from kindergarten through college year six." },
       { title: "Find small gaps inside strong subjects", detail: "A learner might solve equations fluently and still need a short lesson on when a proportion is valid. Use the map to choose that lesson." },
       { title: "Keep a record of progress", detail: "Use weekly Learning Velocity and mastered skills in your learning records. If you use an ESA, check your state’s current rules for what documentation it requires." },
     ],
     faq: [
-      { question: "Do I need to pick one grade for my child?", answer: "Choose a starting school stage and grade during setup. The diagnostic estimates a separate level for each of six subjects, so the results can show different levels." },
+      { question: "Do I need to pick one grade for my child?", answer: "Choose a starting school stage and grade during setup. The diagnostic can show a different estimated level for each assessed subject." },
       { question: "Can a child create an account alone?", answer: "Younger learners need parent or guardian approval before they can access learning activities. Families can view the example skill map while enrollment is unavailable." },
       { question: "Can I use the map as an ESA receipt?", answer: "The map helps you keep learning records. For payment or reimbursement, check which records your state program accepts." },
     ],
@@ -74,14 +74,14 @@ export const outclassPersonas = {
     ],
     faq: [
       { question: "What if my strongest and weakest subjects are years apart?", answer: "The map keeps those results separate. Outclass can suggest harder work in one subject and a short prerequisite lesson in another." },
-      { question: "How long does it take to get a first map?", answer: "Choose 10 or 15 minutes for a quick starting point, or 30 or 60 minutes for a more detailed view across the six subjects." },
+      { question: "How long does it take to get a first map?", answer: "Choose 10 or 15 minutes for a quick starting point, or 30 or 60 minutes for more detail across subjects." },
       { question: "Do I have to finish a lesson in one sitting?", answer: "You can work at your own pace. Outclass saves completed practice and schedules short follow-ups for skills you’ve worked on." },
     ],
   },
   "self-taught": {
     path: "/for-self-taught",
     metaTitle: "Outclass for self-taught builders",
-    metaDescription: "Benchmark the engineering, math, science, and writing you’ve learned independently. Use your strengths to work through gaps and share a six-subject map.",
+    metaDescription: "Benchmark the engineering, math, science, and writing you’ve learned independently. Use your strengths to work through gaps and share your skill map.",
     audience: "Self-taught builders",
     headline: "No degree required. Map your real college-level skills and close the gaps holding you back.",
     intro: "Projects can teach you a lot without showing where the next gap is. See what your experience adds up to and pick a skill worth learning next.",
@@ -98,7 +98,7 @@ export const outclassPersonas = {
     benefits: [
       { title: "See what your projects taught you", detail: "Estimate depth in engineering, math, science, writing, and the other subjects through college year six." },
       { title: "Use skills that already feel familiar", detail: "Connect loops to probability, rate-of-change intuition to calculus, or debugging to writing a stronger argument." },
-      { title: "Share the shape of your learning", detail: "If you choose to publish your six-subject map, the link shows your current levels and learning pace." },
+      { title: "Share the shape of your learning", detail: "If you choose to publish your skill map, the link shows your current levels and learning pace." },
     ],
     faq: [
       { question: "What should I select if I’m out of school?", answer: "Choose Out of school in the first step. The baseline estimates your subject levels without asking you to choose a current grade." },

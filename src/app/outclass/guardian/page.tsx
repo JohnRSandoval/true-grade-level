@@ -13,12 +13,12 @@ import { createOutclassAdminClient } from "@/lib/outclass/admin";
 import { getOutclassHost, getOutclassSession } from "@/lib/outclass/auth";
 import { dashboardGrades, graphForLearner } from "@/lib/outclass/dashboard";
 import { guardianOnboardingDestination, maxManagedLearners } from "@/lib/outclass/family-forms";
-import { subjectIds } from "@/lib/outclass/generation/schemas";
 import { formatGradeEquivalent } from "@/lib/outclass/grades";
 import { prerequisiteMastery } from "@/lib/outclass/mastery-graph";
-import { subjectLabels } from "@/lib/outclass/onboarding";
 import { activeStreak, rollingMastery } from "@/lib/outclass/progress-metrics";
 import { outclassLoginPath, outclassPath } from "@/lib/outclass/routing";
+import { getOutclassSubjects } from "@/lib/outclass/subject-store";
+import { assessmentSubjects, outclassSubjectTitle, type SubjectOption } from "@/lib/outclass/subjects";
 import type { OutclassChildProfile } from "@/lib/outclass/types";
 import "./guardian.css";
 
@@ -43,7 +43,9 @@ function ChildAvatar({ child }: { child: OutclassChildProfile }) {
   </span>;
 }
 
-async function ChildInsights({ child, brandedHost }: { child: OutclassChildProfile; brandedHost: boolean }) {
+async function ChildInsights({ child, brandedHost, subjects }: {
+  child: OutclassChildProfile; brandedHost: boolean; subjects: readonly SubjectOption[];
+}) {
   const db = createOutclassAdminClient();
   if (!db) return <p role="alert">Learner progress is temporarily unavailable.</p>;
   const now = Date.now();
@@ -61,7 +63,7 @@ async function ChildInsights({ child, brandedHost }: { child: OutclassChildProfi
   }
 
   const nodes = graphForLearner(catalog.data, skills.data);
-  const grades = dashboardGrades(nodes, diagnostic.data ?? undefined);
+  const grades = dashboardGrades(nodes, diagnostic.data ?? undefined, subjects);
   const evidence = prerequisiteMastery(nodes);
   const verified = nodes.filter(node => node.status === "mastered");
   const gaps = nodes.filter(node => node.status === "gap");
@@ -73,8 +75,8 @@ async function ChildInsights({ child, brandedHost }: { child: OutclassChildProfi
   return <>
     <div className="oc-family-progress">
       <section aria-labelledby="guardian-mastery-heading">
-        <h2 id="guardian-mastery-heading">Six-subject mastery</h2>
-        <MasteryHexChart grades={grades} />
+        <h2 id="guardian-mastery-heading">Mastery by subject</h2>
+        <MasteryHexChart grades={grades} subjects={subjects} />
       </section>
       <dl className="oc-family-stats">
         <div><dt>Learning velocity</dt><dd>{upgraded} {upgraded === 1 ? "skill" : "skills"} this week</dd></div>
@@ -87,18 +89,18 @@ async function ChildInsights({ child, brandedHost }: { child: OutclassChildProfi
     </div>
     {(verified.length > 0 || gaps.length > 0) && <details className="oc-family-evidence">
       <summary>Verified skills and micro-gaps by subject</summary>
-      <div className="oc-family-evidence-grid">{subjectIds.map(subject => {
+      <div className="oc-family-evidence-grid">{subjects.map(({ id: subject, title }) => {
         const known = verified.filter(node => node.subject_id === subject);
         const practice = gaps.filter(node => node.subject_id === subject);
         if (!known.length && !practice.length) return null;
         return <section key={subject}>
-          <h3>{subjectLabels[subject]}</h3>
+          <h3>{title}</h3>
           {known.length > 0 && <div><strong>Verified</strong><ul>{known.map(node => <li key={node.id}>{node.title}</li>)}</ul></div>}
           {practice.length > 0 && <div><strong>Micro-gaps</strong><ul>{practice.map(node => <li key={node.id}>{node.title}</li>)}</ul></div>}
         </section>;
       })}</div>
     </details>}
-    <DiagnosticHistory brandedHost={brandedHost} currentGrades={grades} endpoint={history} guardian />
+    <DiagnosticHistory brandedHost={brandedHost} currentGrades={grades} endpoint={history} subjects={subjects} guardian />
   </>;
 }
 
@@ -129,8 +131,12 @@ export default async function GuardianDashboard({ searchParams }: { searchParams
     </OutclassCard>
   </main>;
 
-  const children = await viewer.supabase.from("outclass_child_profiles").select("*")
-    .eq("guardian_user_id", viewer.accountId).order("created_at").order("id");
+  const [children, subjects] = await Promise.all([
+    viewer.supabase.from("outclass_child_profiles").select("*")
+      .eq("guardian_user_id", viewer.accountId).order("created_at").order("id"),
+    getOutclassSubjects(),
+  ]);
+  const assessed = assessmentSubjects(subjects);
   const profiles = children.data ?? [];
   const selectedId = z.uuid().safeParse(params.child).data;
   const child = selectedId ? profiles.find(profile => profile.id === selectedId) : profiles[0];
@@ -154,22 +160,22 @@ export default async function GuardianDashboard({ searchParams }: { searchParams
           <ChildAvatar child={profile} />
           <span><strong>{profile.display_name}</strong><small>{formatGradeEquivalent(profile.current_grade)}</small></span>
         </a>)}
-        {profiles.length < maxManagedLearners && <GuardianChildForm action={action} draftId={randomUUID()} />}
+        {profiles.length < maxManagedLearners && <GuardianChildForm action={action} draftId={randomUUID()} subjects={assessed} />}
       </nav>
       {child ? <OutclassCard className="oc-family-insights">
         <header>
           <div className="oc-family-name"><ChildAvatar child={child} />
-            <div><h2>{child.display_name}</h2><p>{formatGradeEquivalent(child.current_grade)} · {child.focus_subjects.map(subject => subjectLabels[subject]).join(", ")}</p></div>
+            <div><h2>{child.display_name}</h2><p>{formatGradeEquivalent(child.current_grade)} · {child.focus_subjects.map(subject => outclassSubjectTitle(subjects, subject)).join(", ")}</p></div>
           </div>
           <div className="oc-family-actions">
-            <GuardianChildForm key={child.id} action={action} profile={child} />
+            <GuardianChildForm key={child.id} action={action} profile={child} subjects={assessed} />
             <form method="post" action={action}>
               <input type="hidden" name="action" value="switch" /><input type="hidden" name="childId" value={child.id} />
               <TactileButton type="submit">Switch to child mode <ArrowRight size={16} aria-hidden="true" /></TactileButton>
             </form>
           </div>
         </header>
-        <ChildInsights child={child} brandedHost={brandedHost} />
+        <ChildInsights child={child} brandedHost={brandedHost} subjects={subjects} />
       </OutclassCard> : <OutclassCard className="oc-family-empty">
         <h2>Add your first learner</h2><p>Choose a nickname, grade, and focus subjects. Each learner gets a separate skill map.</p>
       </OutclassCard>}

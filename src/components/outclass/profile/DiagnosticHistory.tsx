@@ -3,56 +3,60 @@
 import { ArrowRight, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import type { SubjectGrades } from "@/lib/outclass/dashboard";
-import { subjectIds } from "@/lib/outclass/generation/schemas";
 import { formatGradeEquivalent, MAX_OUTCLASS_GRADE } from "@/lib/outclass/grades";
-import { masteryAxisLabels, masteryChartCenter, masteryChartRings, masteryPoint, masteryPolygon, masteryRatio } from "@/lib/outclass/mastery-chart";
-import { subjectLabels } from "@/lib/outclass/onboarding";
+import { masteryAxisLabel, masteryChartCenter, masteryChartRings, masteryPoint, masteryPolygon, masteryRatio } from "@/lib/outclass/mastery-chart";
 import type { DiagnosticHistoryPage, DiagnosticHistoryRecord } from "@/lib/outclass/profile";
 import { outclassPath } from "@/lib/outclass/routing";
+import { starterSubjects, type SubjectOption } from "@/lib/outclass/subjects";
 import { TactileButton } from "../ui/TactileButton";
 import "./profile-details.css";
 
 const completedDate = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
-function gradeText(grade: number | null) {
-  return grade === null ? "Unmapped" : formatGradeEquivalent(grade);
+function gradeText(grade: number | null | undefined) {
+  return grade == null ? "Unmapped" : formatGradeEquivalent(grade);
 }
 
-function ComparisonChart({ past, current }: { past: SubjectGrades; current: SubjectGrades }) {
+function ComparisonChart({ past, current, subjects }: {
+  past: SubjectGrades; current: SubjectGrades; subjects: readonly SubjectOption[];
+}) {
   const series = [{ grades: past, color: "past" }, { grades: current, color: "current" }];
+  const count = subjects.length;
   return (
     <div className="oc-history-radar" aria-hidden="true">
       <svg viewBox="0 0 400 278" width="400" height="278">
         {masteryChartRings.map(grade => <polygon className="oc-history-radar-guide" key={grade}
-          points={masteryPolygon(subjectIds.map(() => grade / MAX_OUTCLASS_GRADE))} />)}
-        {subjectIds.map((subject, index) => {
-          const end = masteryPoint(index, 1);
-          return <line className="oc-history-radar-guide" key={subject}
+          points={masteryPolygon(subjects.map(() => grade / MAX_OUTCLASS_GRADE))} />)}
+        {subjects.map(({ id }, index) => {
+          const end = masteryPoint(index, 1, count);
+          return <line className="oc-history-radar-guide" key={id}
             x1={masteryChartCenter.x} y1={masteryChartCenter.y} x2={end.x} y2={end.y} />;
         })}
         {series.map(({ grades, color }) => {
-          const ratios = subjectIds.map(subject => masteryRatio(grades[subject]));
+          const ratios = subjects.map(({ id }) => masteryRatio(grades[id]));
           if (!ratios.some(Boolean)) return null;
           return (
             <g className={"oc-history-radar-" + color} key={color}>
               <polygon points={masteryPolygon(ratios)} />
               {ratios.map((ratio, index) => {
                 if (!ratio) return null;
-                const { x, y } = masteryPoint(index, ratio);
+                const { x, y } = masteryPoint(index, ratio, count);
                 return <circle key={index} cx={x} cy={y} r={3.5} />;
               })}
             </g>
           );
         })}
       </svg>
-      {subjectIds.map((subject, index) => <span key={subject} style={masteryAxisLabels[index]}>{subjectLabels[subject]}</span>)}
+      {count <= starterSubjects.length && subjects.map(({ id, title }, index) =>
+        <span key={id} style={masteryAxisLabel(index, count)}>{title}</span>)}
     </div>
   );
 }
 
-function SnapshotComparison({ session, currentGrades, close }: {
+function SnapshotComparison({ session, currentGrades, subjects, close }: {
   session: DiagnosticHistoryRecord;
   currentGrades: SubjectGrades;
+  subjects: readonly SubjectOption[];
   close: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -72,16 +76,16 @@ function SnapshotComparison({ session, currentGrades, close }: {
         <button type="button" aria-label="Close comparison" onClick={() => dialog.current?.close()}><X size={19} aria-hidden="true" /></button>
       </header>
       <div className="oc-history-comparison">
-        <div>
-          <ComparisonChart past={session.grades} current={currentGrades} />
+        {subjects.length >= 3 && <div>
+          <ComparisonChart past={session.grades} current={currentGrades} subjects={subjects} />
           <div className="oc-history-legend" aria-hidden="true"><span>Past diagnostic</span><span>Current map</span></div>
-        </div>
+        </div>}
         <table>
           <thead><tr><th scope="col">Subject</th><th scope="col">Past</th><th scope="col">Current</th></tr></thead>
-          <tbody>{subjectIds.map(subject => (
-            <tr key={subject}>
-              <th scope="row">{subjectLabels[subject]}</th>
-              <td>{gradeText(session.grades[subject])}</td><td>{gradeText(currentGrades[subject])}</td>
+          <tbody>{subjects.map(({ id, title }) => (
+            <tr key={id}>
+              <th scope="row">{title}</th>
+              <td>{gradeText(session.grades[id])}</td><td>{gradeText(currentGrades[id])}</td>
             </tr>
           ))}</tbody>
         </table>
@@ -97,8 +101,8 @@ async function fetchHistory(url: string, signal?: AbortSignal): Promise<Diagnost
   return result as DiagnosticHistoryPage;
 }
 
-export function DiagnosticHistory({ brandedHost, currentGrades, endpoint = outclassPath("/dashboard/profile/history", brandedHost), guardian = false }: {
-  brandedHost: boolean; currentGrades: SubjectGrades; endpoint?: string; guardian?: boolean;
+export function DiagnosticHistory({ brandedHost, currentGrades, endpoint = outclassPath("/dashboard/profile/history", brandedHost), guardian = false, subjects }: {
+  brandedHost: boolean; currentGrades: SubjectGrades; endpoint?: string; guardian?: boolean; subjects: readonly SubjectOption[];
 }) {
   const [history, setHistory] = useState<DiagnosticHistoryPage | null>(null);
   const [active, setActive] = useState<DiagnosticHistoryRecord | null>(null);
@@ -157,7 +161,7 @@ export function DiagnosticHistory({ brandedHost, currentGrades, endpoint = outcl
       }}>Retry</TactileButton>}
       {next && <TactileButton variant="secondary" disabled={loadingMore}
         onClick={() => void loadMore(next)}>{loadingMore ? "Loading…" : "Load earlier diagnostics"}</TactileButton>}
-      {active && <SnapshotComparison session={active} currentGrades={currentGrades} close={() => setActive(null)} />}
+      {active && <SnapshotComparison session={active} currentGrades={currentGrades} subjects={subjects} close={() => setActive(null)} />}
     </section>
   );
 }

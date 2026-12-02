@@ -13,12 +13,12 @@ export function InlineCheckCTA({ slug, closing = false }: { slug: string; closin
         <a className="oc-button oc-button--primary" href={closing
           ? marketingPath(`/onboarding?ref=${ref}`)
           : trueGradeCheckHref(ref)}>
-          {closing ? "Map your 6 subjects" : "Take the 3-minute check"} <ArrowRight size={18} aria-hidden="true" />
+          {closing ? "Map your skills" : "Take the 3-minute check"} <ArrowRight size={18} aria-hidden="true" />
         </a>
         <a className="oc-blog-inline-link" href={closing
           ? trueGradeCheckHref(ref)
           : marketingPath(`/onboarding?ref=${ref}`)}>
-          {closing ? "Take the 3-minute check" : "Map your 6 subjects"}
+          {closing ? "Take the 3-minute check" : "Map your skills"}
         </a>
       </div>
     </aside>

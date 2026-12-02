@@ -4,6 +4,7 @@ import { createOutclassAdminClient } from "@/lib/outclass/admin";
 import { dashboardGrades, graphForLearner, peakGradeDelta } from "@/lib/outclass/dashboard";
 import { rollingMastery } from "@/lib/outclass/progress-metrics";
 import { mapPublicHref } from "@/lib/outclass/public-map";
+import { getOutclassSubjects } from "@/lib/outclass/subject-store";
 
 function reply(body: { path: string | null; slug: string | null } | { error: string }, status = 200) {
   return Response.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
@@ -34,7 +35,7 @@ export async function POST(request: NextRequest) {
   }
 
   const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
-  const [profile, recent, catalog, skills, baseline] = await Promise.all([
+  const [profile, recent, catalog, skills, baseline, subjects] = await Promise.all([
     supabase.from("outclass_profiles").select("current_grade").eq("user_id", userId).maybeSingle(),
     supabase.from("outclass_progress_events").select("upgraded_skills,observed_mastery_seconds")
       .eq("user_id", userId).gte("occurred_at", weekAgo),
@@ -42,10 +43,11 @@ export async function POST(request: NextRequest) {
     supabase.from("outclass_user_skill_states").select("skill_node_id,mastery_prob,status").eq("user_id", userId),
     supabase.from("outclass_diagnostic_sessions").select("completed_at,subject_scores_json").eq("user_id", userId)
       .eq("status", "completed").order("completed_at", { ascending: false }).limit(1).maybeSingle(),
+    getOutclassSubjects(),
   ]);
   if ([profile, recent, catalog, skills, baseline].some(result => result.error)) return reply({ error: unavailable }, 503);
 
-  const grades = dashboardGrades(graphForLearner(catalog.data ?? [], skills.data ?? []), baseline.data ?? undefined);
+  const grades = dashboardGrades(graphForLearner(catalog.data ?? [], skills.data ?? []), baseline.data ?? undefined, subjects);
   if (Object.values(grades).every(grade => grade === null)) {
     return reply({ error: "Map at least one subject before sharing." }, 400);
   }

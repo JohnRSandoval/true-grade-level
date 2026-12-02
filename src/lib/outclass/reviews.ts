@@ -17,12 +17,13 @@ export async function dueReview(db: SupabaseClient<Database>, userId: string, no
   return data;
 }
 
-export async function reviewQuestion(nodeId: string) {
+export async function reviewQuestion(nodeId: string, assignedId?: string) {
   const db = createOutclassAdminClient();
   if (!db) return null;
-  const { data, error } = await db.from("outclass_item_bank").select("id,payload_json")
-    .eq("skill_node_id", nodeId).eq("item_type", "mcq").eq("is_ai_generated", false)
-    .order("id").limit(1).maybeSingle();
+  let query = db.from("outclass_item_bank").select("id,payload_json")
+    .eq("skill_node_id", nodeId).eq("item_type", "mcq").eq("is_ai_generated", false);
+  query = assignedId ? query.eq("id", assignedId) : query.eq("is_selectable", true);
+  const { data, error } = await query.order("id").limit(1).maybeSingle();
   if (error) throw error;
   const payload = questionSchema.safeParse(data?.payload_json).data;
   return data && payload ? { id: data.id, ...payload } : null;

@@ -7,10 +7,11 @@ import { WorkpadDrawer } from "../tools/WorkpadDrawer";
 import { ProgressBar } from "../ui/ProgressBar";
 import { TactileButton, TactileLink } from "../ui/TactileButton";
 
-export function SkillCheck({ title, day, questions, initial, endpoint, map, practice }: {
+export function SkillCheck({ title, day, questions, selection, initial, endpoint, map, practice }: {
   title: string;
   day: string;
   questions: CheckQuestion[];
+  selection: string | null;
   initial: CheckResult | null;
   endpoint: string;
   map: string;
@@ -38,7 +39,7 @@ export function SkillCheck({ title, day, questions, initial, endpoint, map, prac
       const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ day, answers: [...answers, choice] }),
+        body: JSON.stringify({ day, answers: [...answers, choice], selection }),
       });
       const body = await response.json();
       const saved = checkResultSchema.safeParse(body.result).data;

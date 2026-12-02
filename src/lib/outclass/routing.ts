@@ -41,6 +41,12 @@ export function isOutclassApiPath(pathname: string): boolean {
   return pathname === "/api/outclass" || pathname.startsWith("/api/outclass/");
 }
 
+export function isOutclassAdminPath(path: string): boolean {
+  return ["/admin", "/api/admin", "/api/outclass/admin"].some(
+    root => path === root || path.startsWith(root + "/"),
+  );
+}
+
 export function isOutclassMarketingPath(pathname: string): boolean {
   return pathname === "/" || /^\/(?:for-(?:homeschool|gifted|self-taught)|tools\/(?:math-for-coding|esa-guide)|blog(?:\/[a-z0-9-]+)?)$/.test(pathname);
 }

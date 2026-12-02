@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createOutclassAuthClient } from "@/lib/outclass/auth-client";
 import {
   isOutclassHost,
+  isOutclassAdminPath,
   isOutclassApiPath,
   isOutclassLegalPath,
   isOutclassMarketingPath,
@@ -39,10 +40,12 @@ export async function middleware(request: NextRequest) {
     return brandedHost && !prefixed && !api ? NextResponse.rewrite(url, options) : NextResponse.next(options);
   };
 
-  if (!isProtectedOutclassPath(path)) return continueRequest();
+  const adminPath = isOutclassAdminPath(path);
+  if (!adminPath && !isProtectedOutclassPath(path)) return continueRequest();
 
   let response = continueRequest();
   const cacheHeaders = new Headers({ "Cache-Control": "private, no-store" });
+  if (adminPath) cacheHeaders.set("X-Robots-Tag", "noindex, nofollow");
   const supabase = createOutclassAuthClient(brandedHost, {
     getAll: () => request.cookies.getAll(),
     setAll(values, headers) {
@@ -56,7 +59,7 @@ export async function middleware(request: NextRequest) {
   });
 
   const auth = await supabase?.auth.getClaims();
-  if (auth?.error || !auth?.data?.claims.sub) {
+  if (!adminPath && (auth?.error || !auth?.data?.claims.sub)) {
     const destination = outclassLoginPath(brandedHost, path + request.nextUrl.search);
     const location = new URL(destination, request.url);
     if (host && /^(?:[a-z0-9.-]+|\[[a-f0-9:]+\])(?::\d{1,5})?$/i.test(host)) {

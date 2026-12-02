@@ -5,10 +5,9 @@ import Link from "next/link";
 import { useState } from "react";
 import { dashboardLessonPath, type DashboardBridge } from "@/lib/outclass/dashboard";
 import type { DailyBridgeProgress } from "@/lib/outclass/daily-goal";
-import { subjectIds } from "@/lib/outclass/generation/schemas";
-import { subjectLabels } from "@/lib/outclass/onboarding";
 import type { ProgressPoint } from "@/lib/outclass/progression";
 import { outclassPath } from "@/lib/outclass/routing";
+import { outclassSubjectTitle, type SubjectOption } from "@/lib/outclass/subjects";
 import type { OutclassSubjectId } from "@/lib/outclass/types";
 import { MomentumStats } from "./AppShell";
 import { DailyGoalRing } from "./DailyGoalRing";
@@ -18,7 +17,7 @@ import { TactileLink } from "./ui/TactileButton";
 const subjectIcons = { reading: BookOpen, writing: PenLine, math: Calculator, science: FlaskConical, engineering: Braces, arts: Palette };
 const lessonMinutes = { visual_bridge: 4, code_sandbox: 5, studio_critique: 6 };
 
-export function LearnPanel({ path, bridges, points, dailyGoal, review, momentum, brandedHost }: {
+export function LearnPanel({ path, bridges, points, dailyGoal, review, momentum, brandedHost, subjects }: {
   path: DashboardBridge[];
   bridges: DashboardBridge[];
   points: ProgressPoint[] | null;
@@ -26,6 +25,7 @@ export function LearnPanel({ path, bridges, points, dailyGoal, review, momentum,
   review: { id: string; title: string } | null | undefined;
   momentum: { xp: number; streak: number; velocity: number };
   brandedHost: boolean;
+  subjects: readonly SubjectOption<OutclassSubjectId>[];
 }) {
   const [filter, setFilter] = useState<OutclassSubjectId | "all">("all");
   const [bridge, ...upNext] = path;
@@ -49,16 +49,16 @@ export function LearnPanel({ path, bridges, points, dailyGoal, review, momentum,
             {bridge ? "Your mixed daily path" : "Mastery diagnostic"}
           </div>
           <h2 id="oc-learn-hero-title">{title}</h2>
-          <p>{bridge ? <>Build on <strong>{bridge.source.title}</strong></> : "Get a baseline in all six subjects so Outclass can find your next bridge."}</p>
+          <p>{bridge ? <>Build on <strong>{bridge.source.title}</strong></> : "Start with a baseline so Outclass can find your next bridge."}</p>
           <div className="oc-hero-meta">
-            {bridge && <span>{subjectLabels[bridge.target.subject_id]}</span>}
+            {bridge && <span>{outclassSubjectTitle(subjects, bridge.target.subject_id)}</span>}
             <span className="oc-nowrap"><Clock3 size={16} aria-hidden="true" /> {bridge ? "~" + lessonMinutes[bridge.widget] : 15} min</span>
             <span className="oc-nowrap"><Zap size={16} aria-hidden="true" /> {bridge ? "Up to 20 XP" : "25+ XP"}</span>
           </div>
           <TactileLink href={bridge ? dashboardLessonPath(bridge, brandedHost) : outclassPath("/diagnostic?duration=15", brandedHost)}>
             {bridge ? "Start lesson" : "Start diagnostic"} <ArrowRight size={18} aria-hidden="true" />
           </TactileLink>
-          {upNext.length > 0 && <p className="oc-hero-up-next">Up next in {upNext.map(next => subjectLabels[next.target.subject_id]).join(" and ")}</p>}
+          {upNext.length > 0 && <p className="oc-hero-up-next">Up next in {upNext.map(next => outclassSubjectTitle(subjects, next.target.subject_id)).join(" and ")}</p>}
         </section>
         {dailyGoal && <DailyGoalRing progress={dailyGoal} endpoint={outclassPath("/dashboard/daily-goal", brandedHost)} />}
       </div>
@@ -75,9 +75,9 @@ export function LearnPanel({ path, bridges, points, dailyGoal, review, momentum,
       <section className="oc-learn-alternates" aria-labelledby="oc-learn-alternates-heading">
         <h2 id="oc-learn-alternates-heading">Pick your path</h2>
         <div className="oc-learn-subject-filters" role="group" aria-label="Filter lessons by subject">
-          {(["all", ...subjectIds] as const).map(subject => (
-            <button key={subject} type="button" aria-pressed={filter === subject} onClick={() => setFilter(subject)}>
-              {subject === "all" ? "All" : subjectLabels[subject]}
+          {([{ id: "all", title: "All" }, ...subjects] as const).map(({ id, title }) => (
+            <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)}>
+              {title}
             </button>
           ))}
         </div>
@@ -88,7 +88,7 @@ export function LearnPanel({ path, bridges, points, dailyGoal, review, momentum,
             return (
               <li key={alternate.target.id}>
                 <Link className="oc-learn-alternate" href={dashboardLessonPath(alternate, brandedHost)}>
-                  <span className="oc-learn-alternate-subject"><SubjectIcon size={17} aria-hidden="true" /> {subjectLabels[subject]}</span>
+                  <span className="oc-learn-alternate-subject"><SubjectIcon size={17} aria-hidden="true" /> {outclassSubjectTitle(subjects, subject)}</span>
                   <strong>{alternate.target.title}</strong>
                   <span>Build on {alternate.source.title}</span>
                   <span className="oc-learn-alternate-time"><Clock3 size={14} aria-hidden="true" /> ~{lessonMinutes[alternate.widget]} min</span>
@@ -96,7 +96,7 @@ export function LearnPanel({ path, bridges, points, dailyGoal, review, momentum,
               </li>
             );
           })}
-        </ul> : <p role="status" className="oc-learn-filter-empty">No {filter === "all" ? "other" : subjectLabels[filter]} bridges ready. Explore skills in your <Link href={outclassPath("/dashboard?tab=map", brandedHost)}>Map</Link>.</p>}
+        </ul> : <p role="status" className="oc-learn-filter-empty">No {filter === "all" ? "other" : outclassSubjectTitle(subjects, filter)} bridges ready. Explore skills in your <Link href={outclassPath("/dashboard?tab=map", brandedHost)}>Map</Link>.</p>}
       </section>
     </section>
   );

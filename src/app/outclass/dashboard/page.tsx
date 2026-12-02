@@ -20,6 +20,8 @@ import { activeStreak, rollingMastery } from "@/lib/outclass/progress-metrics";
 import { mixedDailyPath, progressionSeries, utcProgressionStart } from "@/lib/outclass/progression";
 import { dueReview } from "@/lib/outclass/reviews";
 import { outclassPath } from "@/lib/outclass/routing";
+import { getOutclassSubjects } from "@/lib/outclass/subject-store";
+import { assessmentSubjects } from "@/lib/outclass/subjects";
 import "./progress.css";
 import "./dashboard.css";
 import "./learn.css";
@@ -35,7 +37,7 @@ export default async function OutclassDashboard({
   const { notice, progress } = await searchParams;
   const now = Date.now();
   const weekAgo = now - 7 * 86_400_000;
-  const [profile, events, due, definitions, owned, receipt, catalog, skills, transfers, diagnostics, daily, publicMap, pins] = await Promise.all([
+  const [profile, events, due, definitions, owned, receipt, catalog, skills, transfers, diagnostics, daily, publicMap, pins, subjects] = await Promise.all([
     database.from("outclass_profiles").select("xp,streak_days,last_active_date,current_grade,school_status,primary_goal,focus_subjects,daily_bridge_goal,parent_email,display_name")
       .eq("user_id", learnerId).maybeSingle(),
     database.from("outclass_progress_events").select("occurred_at,xp_awarded,upgraded_skills,observed_mastery_seconds")
@@ -54,15 +56,18 @@ export default async function OutclassDashboard({
       : database.rpc("outclass_daily_bridge_progress").single(),
     isChild ? null : database.from("outclass_public_maps").select("slug").eq("user_id", learnerId).maybeSingle(),
     database.from("outclass_profiles").select("showcase_badge_ids").eq("user_id", learnerId).maybeSingle(),
+    getOutclassSubjects(),
   ]);
   const stats = rollingMastery((events.data ?? []).filter(event => Date.parse(event.occurred_at) >= weekAgo));
   const review = due === undefined ? undefined
     : due?.outclass_skill_nodes ? { id: due.skill_node_id, title: due.outclass_skill_nodes.title } : null;
   const history = diagnostics.data ?? [];
   const nodes = graphForLearner(catalog.data ?? [], skills.data ?? []);
-  const grades = dashboardGrades(nodes, history[0]);
+  const grades = dashboardGrades(nodes, history[0], subjects);
   const focus = profile.data?.focus_subjects ?? [];
-  const bridges = dashboardBridges(nodes, transfers.data ?? [], focus);
+  const core = assessmentSubjects(subjects);
+  const assessed = new Set(core.map(subject => subject.id));
+  const bridges = dashboardBridges(nodes.filter(node => assessed.has(node.subject_id)), transfers.data ?? [], focus);
   const dailyGoal = daily.data && !profile.error ? {
     target: profile.data?.daily_bridge_goal ?? defaultDailyBridgeGoal,
     completed: daily.data.completed,
@@ -94,21 +99,21 @@ export default async function OutclassDashboard({
       event={receipt?.data ? progressCelebration(receipt.data) : null}
       childMode={isChild ? { name: profile.data?.display_name ?? null, guardian: outclassPath("/guardian", brandedHost) } : undefined}
       panels={{
-        learn: <LearnPanel path={path} bridges={bridges} points={points}
+        learn: <LearnPanel path={path} bridges={bridges} points={points} subjects={core}
           dailyGoal={dailyGoal} review={review} momentum={momentum} brandedHost={brandedHost} />,
-        map: <DashboardMastery brandedHost={brandedHost} grades={grades} nodes={nodes} bridges={bridges}
+        map: <DashboardMastery brandedHost={brandedHost} grades={grades} subjects={subjects} nodes={nodes} bridges={bridges}
           initialSubject={focus[0]} grade={grade} share={share} />,
         badges: <BadgeShelf badges={badges} earned={earned}
           selected={showcase.map(badge => badge.id)} brandedHost={brandedHost}
           endpoint={pins.error ? null : outclassPath("/dashboard/showcase", brandedHost)}
           practice={path[0] ? dashboardLessonPath(path[0], brandedHost) : outclassPath("/dashboard?tab=map", brandedHost)}
-          progress={dashboardBadgeProgress(nodes, history, momentum.streak, grade)} />,
+          progress={dashboardBadgeProgress(nodes, history, momentum.streak, grade, subjects)} />,
         profile: <ProfilePanel settings={profile.data} email={!isChild && typeof claims.email === "string" ? claims.email : null}
-          isChild={isChild}
+          isChild={isChild} subjects={subjects}
           brandedHost={brandedHost} averageDays={stats.averageDays} peakDelta={peakGradeDelta(grades, grade)}
-          projection={projectedGradeGain(history)} share={share}
+          projection={projectedGradeGain(history, subjects)} share={share}
           showcase={<BadgeShowcase badges={showcase} />}
-          history={<DiagnosticHistory currentGrades={grades} brandedHost={brandedHost} />}
+          history={<DiagnosticHistory currentGrades={grades} brandedHost={brandedHost} subjects={subjects} />}
           accountSecurity={isChild ? null : <AccountSettings displayName={profile.data?.display_name ?? null}
             passwordAvailable={hasOutclassPassword(claims.app_metadata)} brandedHost={brandedHost} />} />,
       }} />

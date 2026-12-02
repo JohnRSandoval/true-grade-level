@@ -13,7 +13,7 @@
 .oc-marketing-links, .oc-marketing-actions { display: flex; align-items: center; }
 .oc-marketing-links { gap: clamp(16px, 2.5vw, 30px); }
 .oc-marketing-actions { justify-self: end; gap: clamp(9px, 1.85vw, 22px); }
-.oc-marketing-links a, .oc-marketing-actions a {
+.oc-marketing-links a, .oc-marketing-actions > a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -21,8 +21,8 @@
   font-weight: 650;
   white-space: nowrap;
 }
-.oc-marketing-links a, .oc-marketing-actions a:not(.oc-marketing-start) { color: var(--oc-muted); transition: color 150ms ease; }
-.oc-marketing-links a:hover, .oc-marketing-actions a:not(.oc-marketing-start):hover { color: var(--oc-text); }
+.oc-marketing-links a, .oc-marketing-actions > .oc-marketing-sign-in { color: var(--oc-muted); transition: color 150ms ease; }
+.oc-marketing-links a:hover, .oc-marketing-actions > .oc-marketing-sign-in:hover { color: var(--oc-text); }
 .oc-marketing-actions .oc-marketing-start {
   justify-content: center;
   gap: 7px;
@@ -37,18 +37,76 @@
 .oc-marketing-start:hover { background-color: #3269e1; }
 .oc-marketing-start:active { transform: translateY(1px); }
 .oc-marketing-start > svg { flex: none; }
+.oc-marketing-mobile { display: none; }
 
-@media (max-width: 740px) {
-  .oc-marketing-nav { grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; padding-top: 9px; }
-  .oc-marketing-nav > .oc-brand { grid-column: 1; grid-row: 1; min-height: 44px; font-size: 1.4rem; }
-  .oc-marketing-actions { grid-column: 2; grid-row: 1; }
-  .oc-marketing-links { grid-column: 1 / -1; grid-row: 2; gap: 23px; }
+@media (width < 768px) {
+  .oc-marketing-header { position: relative; z-index: 10; }
+  .oc-marketing-nav { grid-template-columns: minmax(0, 1fr) auto; gap: 10px; min-height: 63px; }
+  .oc-marketing-nav > .oc-brand { min-height: 44px; font-size: 1.4rem; }
+  .oc-marketing-links, .oc-marketing-actions > .oc-marketing-sign-in { display: none; }
+  .oc-marketing-actions { gap: 8px; }
+  .oc-marketing-mobile { display: block; }
+
+  .oc-marketing-toggle {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 1px solid #294360;
+    border-radius: 10px;
+    background: #121e2d;
+    color: var(--oc-text);
+    cursor: pointer;
+  }
+  .oc-marketing-toggle:hover, .oc-marketing-toggle[aria-expanded="true"] { background: #1c3048; }
+
+  .oc-marketing-drawer {
+    position: absolute;
+    top: calc(100% + 6px);
+    inset-inline: 12px;
+    margin: 0;
+    padding: 7px;
+    list-style: none;
+    border: 1px solid #294360;
+    border-radius: 12px;
+    background: rgb(16 29 45 / 96%);
+    backdrop-filter: blur(12px);
+    box-shadow: 0 12px 28px rgb(0 0 0 / 28%);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translateY(-8px);
+    transition: opacity 160ms ease, transform 160ms ease, visibility 0s linear 160ms;
+  }
+  .oc-marketing-drawer[data-open="true"] {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translateY(0);
+    transition-delay: 0s;
+  }
+  .oc-marketing-drawer a {
+    display: flex;
+    align-items: center;
+    min-height: 48px;
+    padding: 8px 13px;
+    border-radius: 7px;
+    color: var(--oc-text);
+    font-size: .94rem;
+    font-weight: 650;
+  }
+  .oc-marketing-drawer a:hover, .oc-marketing-drawer a:focus-visible { background: #20364f; }
 }
+
 @media (max-width: 365px) {
-  .oc-marketing-actions { gap: 7px; }
-  .oc-marketing-actions a { font-size: .78rem; }
+  .oc-marketing-nav > .oc-brand { font-size: 1.25rem; }
+  .oc-marketing-actions > a { font-size: .78rem; }
   .oc-marketing-actions .oc-marketing-start { gap: 5px; padding-inline: 9px; }
 }
+
 @media (prefers-reduced-motion: reduce) {
-  .oc-marketing-start:active { transform: none; }
+  .oc-marketing-actions .oc-marketing-start, .oc-marketing-links a, .oc-marketing-actions > .oc-marketing-sign-in, .oc-marketing-drawer {
+    transition: none;
+  }
+  .oc-marketing-start:active, .oc-marketing-drawer, .oc-marketing-drawer[data-open="true"] { transform: none; }
 }

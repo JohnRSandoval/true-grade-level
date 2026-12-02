@@ -15,7 +15,8 @@ import {
 import { createGenerationProvider } from "./generation/provider";
 import { isUsableQuestion, questionSchema, subjectIds, type Question } from "./generation/schemas";
 import { generateQuestion } from "./generation/service";
-import { itemFlagLimit } from "./item-flags";
+import { getOutclassSubjects } from "./subject-store";
+import { assessmentSubjects } from "./subjects";
 import type { SkillOutcome } from "./achievements";
 import type {
   OutclassDiagnosticDuration, OutclassDiagnosticSession, OutclassSkillNode, OutclassSubjectId,
@@ -30,6 +31,7 @@ const stateSchema = z.object({
   reportedGrade: z.number().min(0).max(18).nullable(),
   priors: z.record(z.enum(subjectIds), z.number().min(-3).max(3)),
   focus: z.array(z.enum(subjectIds)),
+  assessedSubjects: z.array(z.enum(subjectIds)).min(1).optional(),
   questionId: z.uuid().nullable(),
   clock: z.object({
     elapsedMs: z.number().min(0),
@@ -76,7 +78,7 @@ async function findItem(db: Admin, itemId: string, forSelection = false): Promis
     .select("id,skill_node_id,difficulty,payload_json,node:outclass_skill_nodes!outclass_item_bank_skill_node_id_fkey(subject_id,tier,grade_equivalent)")
     .eq("id", itemId).eq("item_type", "mcq");
   // Already assigned items stay readable for active sessions, Back and scoring.
-  if (forSelection) query = query.lt("flag_count", itemFlagLimit);
+  if (forSelection) query = query.eq("is_selectable", true);
   const { data, error } = await query.maybeSingle();
   if (error) throw error;
   if (!data?.node) return null;
@@ -116,7 +118,7 @@ async function subjectBank(db: Admin, subject: OutclassSubjectId) {
   const byId = new Map<string, Skill>(skills.map(skill => [skill.id, skill]));
   const { data: items, error } = await db.from("outclass_item_bank")
     .select("id,skill_node_id,difficulty,payload_json")
-    .eq("item_type", "mcq").in("skill_node_id", [...byId.keys()]).lt("flag_count", itemFlagLimit)
+    .eq("item_type", "mcq").in("skill_node_id", [...byId.keys()]).eq("is_selectable", true)
     .order("is_ai_generated").order("id");
   if (error) throw error;
 
@@ -137,7 +139,7 @@ async function subjectBank(db: Admin, subject: OutclassSubjectId) {
 async function chooseNextItem(
   db: Admin, learner: string, duration: OutclassDiagnosticDuration, state: RunnerState, evidence: Evidence[],
 ): Promise<BankItem | null> {
-  const subject = nextDiagnosticSubject(diagnosticBudgets(duration, state.focus), evidence);
+  const subject = nextDiagnosticSubject(diagnosticBudgets(duration, state.focus, state.assessedSubjects), evidence);
   if (!subject) return null;
   const history = evidence.filter(response => response.subject === subject);
   const theta = subjectEstimates(state.priors, history)[subject].theta;
@@ -185,7 +187,7 @@ async function renderView(db: Admin, row: OutclassDiagnosticSession, state = sta
     id: row.id,
     revision: row.runner_revision,
     duration: row.duration_minutes,
-    budget: diagnosticBudgets(row.duration_minutes, state.focus),
+    budget: diagnosticBudgets(row.duration_minutes, state.focus, state.assessedSubjects),
     counts: mapSubjects(subject => responses.filter(response => response.subject === subject).length),
     reportedGrade: state.reportedGrade,
     remainingMs: limitMs - elapsedMs,
@@ -215,15 +217,21 @@ export async function getDiagnosticView(
 async function startDiagnostic(db: Admin, learner: string, duration: OutclassDiagnosticDuration) {
   const existing = await findSession(db, learner, { duration });
   if (existing) return renderView(db, existing);
-  const { data: profile, error: profileError } = await db.from("outclass_profiles")
-    .select("current_grade,focus_subjects,imported_subject_priors").eq("user_id", learner).maybeSingle();
+  const [{ data: profile, error: profileError }, subjects] = await Promise.all([
+    db.from("outclass_profiles").select("current_grade,focus_subjects,imported_subject_priors")
+      .eq("user_id", learner).maybeSingle(),
+    getOutclassSubjects(),
+  ]);
   if (profileError) throw profileError;
+  const assessedSubjects = assessmentSubjects(subjects).map(subject => subject.id);
+  if (!assessedSubjects.length) throw new DiagnosticError(503, "The diagnostic has no available subjects.");
   const reportedGrade = profile?.current_grade ?? null;
   const imported = importedScores.safeParse(profile?.imported_subject_priors);
   const state: RunnerState = {
     version: 1, reportedGrade,
     priors: initialDiagnosticTheta(reportedGrade, imported.data ?? {}),
     focus: profile?.focus_subjects ?? [],
+    assessedSubjects,
     questionId: null, clock: { elapsedMs: 0, activeSinceMs: null },
     breakUntilMs: null, lastBreakAt: 0,
   };

@@ -9,6 +9,8 @@ import { diagnosticUuidSchema } from "@/lib/outclass/diagnostic-contract";
 import { DiagnosticError, getDiagnosticView } from "@/lib/outclass/diagnostic-store";
 import { durationOptions, readDuration } from "@/lib/outclass/onboarding";
 import { outclassPath } from "@/lib/outclass/routing";
+import { getOutclassSubjects } from "@/lib/outclass/subject-store";
+import { assessmentSubjects } from "@/lib/outclass/subjects";
 import "./diagnostic.css";
 
 export const metadata: Metadata = { title: "Baseline diagnostic", robots: { index: false, follow: false } };
@@ -39,6 +41,7 @@ export default async function OutclassDiagnostic({ searchParams }: {
     if (sessionId && !initial && !unavailable) notFound();
   }
   const selected = initial?.duration ?? duration;
+  const subjects = selected ? assessmentSubjects(await getOutclassSubjects()) : [];
 
   return (
     <main className="oc-account oc-diagnostic">
@@ -47,12 +50,12 @@ export default async function OutclassDiagnostic({ searchParams }: {
           <ClearOnboardingDraft />
           <DiagnosticRunner key={selected} initial={initial} duration={selected} dashboard={dashboard}
             diagnosticPath={diagnosticPath} endpoint={outclassPath("/diagnostic/session", brandedHost)}
-            brandedHost={brandedHost} />
+            brandedHost={brandedHost} subjects={subjects} />
         </>
       ) : (
         <OutclassCard className="oc-account-card">
           <h1>Baseline diagnostic</h1>
-          <p>{unavailable || "Choose how much time to spend mapping your starting skills across all six subjects."}</p>
+          <p>{unavailable || "Choose how much time to spend mapping your starting skills."}</p>
           {!unavailable && <div className="oc-diagnostic-presets">
             {durationOptions.map(option => (
               <TactileLink key={option.value} variant={option.value === 15 ? "primary" : "secondary"}

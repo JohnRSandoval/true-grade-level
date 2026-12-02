@@ -8,6 +8,8 @@ import { resolveOutclassFamily } from "@/lib/outclass/family";
 import { readGuardianRequestState } from "@/lib/outclass/guardian";
 import { guardianProfileState, importSlugSchema, readOnboardingPreset } from "@/lib/outclass/onboarding";
 import { outclassPath } from "@/lib/outclass/routing";
+import { getOutclassSubjects } from "@/lib/outclass/subject-store";
+import { assessmentSubjects } from "@/lib/outclass/subjects";
 import "./onboarding.css";
 
 export const metadata: Metadata = { title: "Set up your skill map", robots: { index: false, follow: false } };
@@ -25,8 +27,11 @@ export default async function OutclassOnboarding({ searchParams }: {
   const family = claims?.sub ? await resolveOutclassFamily(claims) : undefined;
   if (family?.mode === "guardian") redirect(outclassPath("/guardian", brandedHost));
   if (family?.mode === "child") redirect(outclassPath("/dashboard", brandedHost));
-  const profile = claims?.sub ? await supabase?.from("outclass_profiles")
-    .select("school_status,parent_email,guardian_verified_at").eq("user_id", claims.sub).maybeSingle() : null;
+  const [profile, subjects] = await Promise.all([
+    claims?.sub ? supabase?.from("outclass_profiles")
+      .select("school_status,parent_email,guardian_verified_at").eq("user_id", claims.sub).maybeSingle() : null,
+    getOutclassSubjects(),
+  ]);
   const profileState = guardianProfileState(profile?.data ?? null);
 
   return <OnboardingFlow
@@ -38,6 +43,7 @@ export default async function OutclassOnboarding({ searchParams }: {
     importCandidate={importSlugSchema.safeParse(requestedImport).data}
     notice={family === null ? "family_unavailable" : typeof notice === "string" ? notice : undefined}
     preset={readOnboardingPreset({ ref, goal, focus })}
+    subjects={assessmentSubjects(subjects)}
     initialRole={profileState !== "none" ? "learner" : role === "guardian" ? "guardian" : notice || family === null ? "learner" : undefined}
   />;
 }

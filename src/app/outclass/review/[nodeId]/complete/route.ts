@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { recordOutclassProgress } from "@/lib/outclass/achievements";
 import { getOutclassAuthOrigin, outclassAuthRedirect, requireOutclassAccount } from "@/lib/outclass/auth";
+import { readOutclassSelection } from "@/lib/outclass/item-selection";
 import { dueReview, reviewQuestion, reviewReceipt } from "@/lib/outclass/reviews";
 import { outclassPath } from "@/lib/outclass/routing";
 
@@ -26,8 +27,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (existing.data) return redirect();
 
   const due = await dueReview(database, learnerId, nodeId);
-  const item = await reviewQuestion(nodeId);
-  if (due?.next_review_at !== scheduled || !item || item.id !== form?.get("item")) {
+  const suppliedId = z.uuid().safeParse(form?.get("item")).data;
+  const selectionToken = form?.get("selection");
+  const assigned = readOutclassSelection(learnerId, key, selectionToken);
+  if (due?.next_review_at !== scheduled || !suppliedId || (selectionToken && assigned?.[0] !== suppliedId)) {
+    return outclassAuthRedirect(dashboard + "?notice=review-unavailable");
+  }
+  const item = await reviewQuestion(nodeId, assigned?.[0]);
+  if (!item || item.id !== suppliedId) {
     return outclassAuthRedirect(dashboard + "?notice=review-unavailable");
   }
 

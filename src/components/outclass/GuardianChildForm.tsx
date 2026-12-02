@@ -5,7 +5,8 @@ import { useId, useRef, useState } from "react";
 import { dailyBridgeGoals, defaultDailyBridgeGoal } from "@/lib/outclass/daily-goal";
 import { childAvatarColors } from "@/lib/outclass/family-forms";
 import { FIRST_COLLEGE_GRADE, MAX_OUTCLASS_GRADE } from "@/lib/outclass/grades";
-import { goalOptions, subjectLabels } from "@/lib/outclass/onboarding";
+import { goalOptions } from "@/lib/outclass/onboarding";
+import type { SubjectOption } from "@/lib/outclass/subjects";
 import type { OutclassChildProfile, OutclassSubjectId } from "@/lib/outclass/types";
 import { TactileButton } from "./ui/TactileButton";
 
@@ -17,10 +18,13 @@ function gradeName(grade: number) {
   return grade < FIRST_COLLEGE_GRADE ? `Grade ${grade}` : `College Year ${grade - FIRST_COLLEGE_GRADE + 1}`;
 }
 
-export function GuardianChildForm({ action, profile, draftId }: { action: string; profile?: EditableProfile; draftId?: string }) {
+export function GuardianChildForm({ action, profile, draftId, subjects }: {
+  action: string; profile?: EditableProfile; draftId?: string; subjects: readonly SubjectOption<OutclassSubjectId>[];
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useId();
-  const [focus, setFocus] = useState<OutclassSubjectId[]>(profile?.focus_subjects ?? []);
+  const [focus, setFocus] = useState<OutclassSubjectId[]>(() =>
+    profile?.focus_subjects.filter(id => subjects.some(subject => subject.id === id)) ?? []);
 
   return <>
     <TactileButton variant={profile ? "secondary" : "primary"} onClick={() => dialog.current?.showModal()}>
@@ -60,8 +64,7 @@ export function GuardianChildForm({ action, profile, draftId }: { action: string
         <fieldset>
           <legend>Focus subjects <span>Choose one to three</span></legend>
           <div className="oc-family-checkboxes">
-            {Object.entries(subjectLabels).map(([value, label]) => {
-              const subject = value as OutclassSubjectId;
+            {subjects.map(({ id: subject, title: label }) => {
               const checked = focus.includes(subject);
               return <label key={subject}><input type="checkbox" name="subjects" value={subject} checked={checked}
                 disabled={!checked && focus.length === 3}
@@ -69,6 +72,7 @@ export function GuardianChildForm({ action, profile, draftId }: { action: string
                 {label}</label>;
             })}
           </div>
+          {subjects.length === 0 && <p role="status">Focus subjects are unavailable right now.</p>}
         </fieldset>
         <label className="oc-family-consent"><input type="checkbox" name="consent" required />
           <span>I’m this learner’s parent or legal guardian, and I approve their use of Outclass.</span></label>

@@ -6,7 +6,9 @@ export type WorkedSkillExample = { skill: string; prompt: string; answer: string
 export const checkResultSchema = z.object({ correctCount: z.number().int().min(0).max(2) });
 export type CheckResult = z.infer<typeof checkResultSchema>;
 const choice = z.number().int().min(0).max(3);
-export const checkSubmissionSchema = z.object({ day: z.iso.date(), answers: z.tuple([choice, choice]) });
+export const checkSubmissionSchema = z.object({
+  day: z.iso.date(), answers: z.tuple([choice, choice]), selection: z.string().min(1).max(250).optional(),
+});
 
 export function skillCheckPath(nodeId: string, brandedHost: boolean, practiceStep?: number) {
   const check = outclassPath("/learn/check/" + nodeId, brandedHost);

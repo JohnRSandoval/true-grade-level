@@ -14,7 +14,7 @@ export function GuardianOnboarding({ brandedHost, configured, publicEmail, email
   return <main className="oc-onboarding" data-account={email ? "" : undefined}>
     <OutclassCard className="oc-onboarding-card oc-guardian-onboarding">
       <h1>Set up a guardian account</h1>
-      <p>Create learner profiles and follow each learner’s progress across all six subjects.</p>
+      <p>Create learner profiles and follow each learner’s progress by subject.</p>
       {status && <p role="status" className="oc-onboarding-note">{status}</p>}
       {email ? <form method="post" action={outclassPath("/onboarding/family", brandedHost)} className="oc-auth-fields">
         <p>Signed in as {email}.</p>

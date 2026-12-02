@@ -262,7 +262,7 @@ values
   ('seven-day-streak', 'Seven-day streak', 'Practice seven days in a row.'),
   ('five-skills', 'Five skills', 'Master five different skills.'),
   ('three-subjects', 'Three subjects', 'Master a skill in three different subjects.'),
-  ('six-subjects', 'Across the constellation', 'Master a skill in all six subjects.')
+  ('six-subjects', 'Across the constellation', 'Master a skill in every assessed subject.')
 on conflict (id) do update set title = excluded.title, description = excluded.description;
 
 end

@@ -40,15 +40,17 @@
 
 .oc-diagnostic-segments {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 90px), 1fr));
   gap: 8px 13px;
 }
 
 .oc-diagnostic-segments div {
   display: grid;
+  min-width: 0;
   color: var(--oc-muted);
   font-size: 0.82rem;
   gap: 5px;
+  overflow-wrap: anywhere;
 }
 
 .oc-diagnostic-segments .oc-diagnostic-active {
@@ -174,7 +176,6 @@
 .oc-diagnostic-result-foot strong { color: var(--oc-blue-light); }
 
 @media (max-width: 620px) {
-  .oc-diagnostic-segments { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .oc-diagnostic-result-layout { grid-template-columns: minmax(0, 1fr); }
 }
 

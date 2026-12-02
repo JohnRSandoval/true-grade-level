@@ -79,11 +79,11 @@ export async function POST(request: NextRequest) {
 
     const confirmation = outclassAuthFlowUrl("/auth/email-link", origin, brandedHost);
     confirmation.searchParams.set("flow", "email");
-    const acquisition = readAcquisition(form.get("acquisition"));
+    const acquisition = readAcquisition(form.get("acquisition")) ?? { landing_path: "/outclass/onboarding" };
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
-      options: { emailRedirectTo: confirmation.href, ...(acquisition && { data: { outclass_acquisition: acquisition } }) },
+      options: { emailRedirectTo: confirmation.href, data: { outclass_acquisition: acquisition } },
     });
     if (error) return notice("signup");
     if (!data.session) {

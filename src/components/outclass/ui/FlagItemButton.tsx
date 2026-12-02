@@ -2,15 +2,10 @@
 
 import { Flag } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
-import { itemFlagNoteLimit, type ItemFlagReason, type ItemFlagTarget } from "@/lib/outclass/item-flags";
+import { itemFlagNoteLimit, itemFlagReasons, type ItemFlagReason, type ItemFlagTarget } from "@/lib/outclass/item-flags";
 import styles from "./FlagItemButton.module.css";
 
-const reasons = [
-  ["wrong_answer", "Wrong answer"],
-  ["ambiguous", "Unclear question"],
-  ["wrong_grade_level", "Wrong grade level"],
-  ["broken_widget", "Broken widget"],
-] as const;
+const reasons = ["wrong_answer", "ambiguous", "wrong_grade_level", "broken_widget"] as const;
 
 export function FlagItemButton({ endpoint, target }: { endpoint: string; target: ItemFlagTarget }) {
   const [open, setOpen] = useState(false);
@@ -84,9 +79,9 @@ export function FlagItemButton({ endpoint, target }: { endpoint: string; target:
         <fieldset disabled={busy}>
           <legend>Choose a reason to send your report.</legend>
           <div className={styles.reasons}>
-            {reasons.map(([reason, label], index) => (
+            {reasons.map((reason, index) => (
               <button key={reason} ref={index === 0 ? firstReason : undefined} type="button"
-                onClick={() => void submit(reason)}>{label}</button>
+                onClick={() => void submit(reason)}>{itemFlagReasons[reason]}</button>
             ))}
           </div>
         </fieldset>

@@ -24,4 +24,12 @@
 .oc-mastery-axis-button { cursor: pointer; }
 .oc-mastery-axis-button:hover, .oc-mastery-axis-button[aria-pressed="true"] { background: #243958; color: #d0e6ff; }
 .oc-mastery-chart strong { font-size: clamp(.7rem, 2.3vw, .86rem); line-height: 1.12; }
-.oc-mastery-axis-button span { color: var(--oc-muted); font-size: clamp(.61rem, 2vw, .73rem); line-height: 1.15; }
+.oc-mastery-axis-button span, .oc-mastery-axis-label span { color: var(--oc-muted); font-size: clamp(.61rem, 2vw, .73rem); line-height: 1.15; }
+.oc-mastery-chart[data-axis-list] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; }
+.oc-mastery-chart[data-axis-list] svg { grid-column: 1 / -1; }
+.oc-mastery-chart[data-axis-list] :is(.oc-mastery-axis-label, .oc-mastery-axis-button) {
+  position: static;
+  transform: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

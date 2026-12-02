@@ -54,7 +54,7 @@ export type OutclassChildProfile = {
   created_at: string;
 };
 
-export type OutclassSubject = { id: OutclassSubjectId; title: string; sort_order: number };
+export type OutclassSubject = { id: string; title: string; sort_order: number };
 
 export type OutclassSkillNode = {
   id: string;
@@ -110,6 +110,9 @@ export type OutclassItem = {
   is_ai_generated: boolean;
   generation_key: string | null;
   flag_count: number;
+  disabled_at: string | null;
+  disabled_event_id: string | null;
+  is_selectable: boolean;
   created_at: string;
 };
 
@@ -124,6 +127,8 @@ export type OutclassItemFlag = {
   lesson_stage: number | null;
   reason: ItemFlagReason;
   note: string | null;
+  resolved_at: string | null;
+  resolution_id: string | null;
   created_at: string;
 };
 
@@ -214,6 +219,16 @@ export type Database = {
     };
     Views: Record<never, never>;
     Functions: {
+      outclass_admin_overview: { Args: Record<never, never>; Returns: Json };
+      outclass_admin_recent_users: {
+        Args: { search_term: string; sort_column: string; sort_direction: string; page_number: number; page_size: number };
+        Returns: Json;
+      };
+      outclass_admin_flag_queue: { Args: { page_number: number; page_size: number }; Returns: Json };
+      outclass_admin_moderate_item: {
+        Args: { reviewer: string; bank_item: string; moderation_action: "dismiss" | "disable" };
+        Returns: Json;
+      };
       outclass_get_family_context: { Args: { account_id: string; account_session: string }; Returns: Json };
       outclass_save_guardian_account: {
         Args: { guardian_id: string; account_session: string; pin_hash: string }; Returns: boolean;

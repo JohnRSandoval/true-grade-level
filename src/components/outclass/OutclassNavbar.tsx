@@ -4,12 +4,12 @@ import { CircleDot } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { marketingPath } from "@/lib/outclass/marketing";
-import { isOutclassLegalPath, isOutclassMarketingPath, isProtectedOutclassPath, stripOutclassPrefix } from "@/lib/outclass/routing";
+import { isOutclassAdminPath, isOutclassLegalPath, isOutclassMarketingPath, isProtectedOutclassPath, stripOutclassPrefix } from "@/lib/outclass/routing";
 import { SoundToggle } from "./SoundToggle";
 
 export function OutclassNavbar() {
   const pathname = stripOutclassPrefix(usePathname());
-  if (isOutclassMarketingPath(pathname) || isOutclassLegalPath(pathname)) return null;
+  if (isOutclassMarketingPath(pathname) || isOutclassLegalPath(pathname) || isOutclassAdminPath(pathname)) return null;
   const home = marketingPath("/");
   return (
     <header className="oc-header">

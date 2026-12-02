@@ -25,9 +25,9 @@ export async function generateMetadata({ params }: ShareProps): Promise<Metadata
     ? (local ? "http://" : "https://") + host : undefined;
   const url = outclassCanonicalUrl("/share/" + slug, fallbackOrigin);
   const image = new URL(mapImagePath(slug), url);
-  const title = anonymousMapName(slug) + "’s 6-Axis Mastery Map";
-  const description = `${publicPeakLabel(map.peakDelta)}. ${map.velocity} skills per week on Outclass.`;
-  const alt = "Outclass mastery chart for Reading, Writing, Math, Science, Engineering, and Arts";
+  const title = anonymousMapName(slug) + "’s Mastery Map";
+  const description = `${publicPeakLabel(map.peakDelta, map.subjects)}. ${map.velocity} skills per week on Outclass.`;
+  const alt = "Outclass mastery by subject";
   return {
     title, description, robots: { index: false, follow: true }, alternates: { canonical: url },
     openGraph: { type: "website", url, title, description, images: [{ url: image, width: 1200, height: 630, alt }] },
@@ -42,17 +42,17 @@ export default async function PublicMasteryMap({ params }: ShareProps) {
   return (
     <main className="oc-public-map">
       <p className="oc-public-map-owner">{anonymousMapName(slug)}</p>
-      <h1>6-Axis Mastery Map</h1>
+      <h1>Mastery Map</h1>
       <div className="oc-public-map-card">
-        <MasteryHexChart grades={map.grades} />
+        <MasteryHexChart grades={map.grades} subjects={map.subjects} />
         <dl>
-          <div><dt>Peak grade delta</dt><dd>{publicPeakLabel(map.peakDelta)}</dd></div>
+          <div><dt>Peak grade delta</dt><dd>{publicPeakLabel(map.peakDelta, map.subjects)}</dd></div>
           <div><dt>Learning velocity</dt><dd>{map.velocity} skills/wk</dd></div>
         </dl>
       </div>
       <BadgeShowcase badges={map.showcase} />
       <TactileLink href={outclassPath("/onboarding", brandedHost)}>
-        Map my 6 subjects <ArrowRight size={17} aria-hidden="true" />
+        Map my skills <ArrowRight size={17} aria-hidden="true" />
       </TactileLink>
     </main>
   );

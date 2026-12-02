@@ -37,6 +37,7 @@ function seededItem(id: string, node: OutclassSkillNode, payload_json: Question)
     id, skill_node_id: node.id, source_strength_node_id: null, item_type: "mcq",
     difficulty: node.irt_difficulty, payload_json, generation_key: "starter:" + node.slug,
     is_ai_generated: false, flag_count: 0, created_at: "2026-12-01T00:00:00Z",
+    disabled_at: null, disabled_event_id: null, is_selectable: true,
   };
 }
 
@@ -73,12 +74,13 @@ function testBank() {
         const existing = rows.find(row => row.source_strength_node_id === args.source_node
           && row.skill_node_id === args.target_node && row.item_type === args.lesson_widget
           && JSON.stringify(row.payload_json) === JSON.stringify(args.lesson_payload));
-        if (existing) return Response.json(existing.flag_count < 3 ? existing.id : null);
+        if (existing) return Response.json(existing.is_selectable ? existing.id : null);
         const id = "lesson-" + rows.length;
         rows.push({
           id, source_strength_node_id: args.source_node, skill_node_id: args.target_node, item_type: args.lesson_widget,
           payload_json: args.lesson_payload, is_ai_generated: args.ai_generated, flag_count: 0,
           difficulty: target.irt_difficulty, generation_key: id, created_at: "2026-12-01T00:00:00Z",
+          disabled_at: null, disabled_event_id: null, is_selectable: true,
         });
         return Response.json(id);
       }
@@ -87,7 +89,7 @@ function testBank() {
           const payload = JSON.parse(String(init.body));
           const values = Array.isArray(payload) ? payload : [payload];
           const inserted = values.filter(item => !rows.some(row => row.generation_key === item.generation_key))
-            .map(item => ({ ...item, flag_count: 0, id: "generated-" + rows.length + "-" + item.generation_key }));
+            .map(item => ({ ...item, flag_count: 0, is_selectable: true, id: "generated-" + rows.length + "-" + item.generation_key }));
           rows.push(...inserted);
           return Response.json(Array.isArray(payload) ? inserted : inserted[0], { status: 201 });
         }
@@ -97,7 +99,7 @@ function testBank() {
           && (!equals("item_type") || row.item_type === equals("item_type"))
           && (!equals("difficulty") || row.difficulty === Number(equals("difficulty")))
           && (!equals("is_ai_generated") || row.is_ai_generated === (equals("is_ai_generated") === "true"))
-          && (!filters.flag_count?.startsWith("lt.") || row.flag_count < Number(filters.flag_count.slice(3)))
+          && (!equals("is_selectable") || row.is_selectable === (equals("is_selectable") === "true"))
         ));
       }
       default:
@@ -153,7 +155,7 @@ describe("strength-to-gap generation", () => {
     const provider = vi.fn().mockResolvedValueOnce(first).mockResolvedValueOnce(replacement);
     const request = { source_strength_node_id: source.id, target_gap_node_id: target.id, user_grade: null, preferred_widget: widget } as const;
     const old = await generateLesson(db, learner, request, provider);
-    rows.find(row => row.id === old.id)!.flag_count = 3;
+    rows.find(row => row.id === old.id)!.is_selectable = false;
     const next = await generateLesson(db, learner, request, provider);
     expect(next.id).not.toBe(old.id);
     expect(next.lesson.anchor.prompt).toBe(replacement.anchor.prompt);
@@ -204,11 +206,11 @@ describe("diagnostic question generation", () => {
       .rejects.toMatchObject({ status: 404 });
   });
 
-  it("skips three reports but keeps a seed with fewer reports eligible", async () => {
+  it("skips a disabled seed and keeps an eligible alternative", async () => {
     const { db, rows } = testBank();
     const other = { ...rows[0], id: "other-seed", flag_count: 2, difficulty: -2 };
     rows.push(other);
-    rows[0].flag_count = 3;
+    rows[0].is_selectable = false;
     const request = questionRequestSchema.parse({
       subject_id: "math", skill_node_id: source.id, target_difficulty: -1.5,
     });

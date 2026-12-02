@@ -8,6 +8,7 @@ import { resolveOutclassFamily } from "@/lib/outclass/family";
 import { getImportedPriors } from "@/lib/outclass/import-priors";
 import { guardianProfileState, needsGuardian, onboardingSchema, readDuration } from "@/lib/outclass/onboarding";
 import { outclassLoginPath, outclassPath } from "@/lib/outclass/routing";
+import { getOutclassSubjects } from "@/lib/outclass/subject-store";
 
 export async function POST(request: NextRequest) {
   const origin = await getOutclassAuthOrigin();
@@ -54,6 +55,8 @@ export async function POST(request: NextRequest) {
   if (!input.success) return notice("invalid_profile");
 
   const data = input.data;
+  const subjects = await getOutclassSubjects();
+  if (data.focusSubjects.some(id => !subjects.some(subject => subject.id === id))) return notice("invalid_profile");
   const guardian = needsGuardian(data.schoolStatus, data.age) || guardianState === "approved";
   let priors: Awaited<ReturnType<typeof getImportedPriors>> = null;
   if (data.importSlug && !guardian) {

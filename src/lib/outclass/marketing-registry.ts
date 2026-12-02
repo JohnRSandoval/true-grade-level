@@ -4,7 +4,7 @@ import { outclassPersonas } from "./personas";
 type MarketingPage = { path: string; title: string; section: string; lastModified?: string };
 
 export const marketingPages: readonly MarketingPage[] = [
-  { path: "/", title: "Learn from what you already know.", section: "Map your six subjects" },
+  { path: "/", title: "Learn from what you already know.", section: "Map your skills" },
   ...Object.values(outclassPersonas).map(persona => ({
     path: persona.path, title: persona.metaTitle, section: persona.audience,
   })),

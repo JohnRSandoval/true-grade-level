@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { OnboardingFlow } from "@/components/outclass/OnboardingFlow";
 import { getOutclassAuthClient, getOutclassHost } from "@/lib/outclass/auth";
 import { isOutclassAuthConfigured } from "@/lib/outclass/auth-client";
+import { outclassEnrollment } from "@/lib/outclass/enrollment";
 import { importSlugSchema } from "@/lib/outclass/onboarding";
 import "./onboarding.css";
 
@@ -19,6 +20,7 @@ export default async function OutclassOnboarding({ searchParams }: {
   return <OnboardingFlow
     brandedHost={brandedHost}
     configured={isOutclassAuthConfigured()}
+    enrollment={outclassEnrollment()}
     email={!auth?.error && typeof claims?.email === "string" ? claims.email : null}
     importCandidate={importSlugSchema.safeParse(requestedImport).data}
     notice={typeof notice === "string" ? notice : undefined}

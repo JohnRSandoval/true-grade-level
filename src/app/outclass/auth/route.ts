@@ -6,6 +6,7 @@ import {
   outclassAuthRedirect,
   saveOutclassAuthReturn,
 } from "@/lib/outclass/auth";
+import { outclassEnrollment } from "@/lib/outclass/enrollment";
 import { outclassPath, safeOutclassDestination } from "@/lib/outclass/routing";
 
 export async function POST(request: NextRequest) {
@@ -33,7 +34,9 @@ export async function POST(request: NextRequest) {
   if (!supabase) return notice("config");
 
   const callback = new URL(outclassPath("/auth/callback", brandedHost), origin).toString();
+  const enrollment = outclassEnrollment();
   if (mode === "guardian") {
+    if (!enrollment.guardian) return notice("guardian_unavailable");
     const address = form.get("email");
     if (typeof address !== "string" || address.length > 254 || !address.includes("@")) return notice("credentials");
     const { error } = await supabase.auth.signInWithOtp({
@@ -47,6 +50,7 @@ export async function POST(request: NextRequest) {
   if (mode === "signup" && form.get("age") !== "13_plus") return notice("guardian_required");
 
   if (form.get("provider") === "google") {
+    if (!enrollment.google) return notice("google");
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: callback },
@@ -64,6 +68,7 @@ export async function POST(request: NextRequest) {
   }
 
   if (mode === "signup") {
+    if (!enrollment.publicEmail) return notice("email_unavailable");
     if (password.length < 8) return notice("password");
 
     const { data, error } = await supabase.auth.signUp({

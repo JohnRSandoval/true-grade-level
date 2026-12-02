@@ -24,6 +24,8 @@ const notices: Record<string, string> = {
   guardian_sent: "A sign-in link was sent to your parent or guardian. You can keep choosing your baseline while you wait.",
   guardian_failed: "We couldn’t send the parent link. Check the address and try again.",
   guardian_required: "A parent or guardian needs to sign in with a confirmed email and approve this setup.",
+  guardian_unavailable: "Verified parent or guardian enrollment is currently unavailable.",
+  email_unavailable: "Email signup is currently unavailable. Existing accounts can still sign in.",
   credentials: "Check the email address and password.",
   password: "Choose a password with at least 8 characters.",
   signup: "We couldn’t create the account. Check the details and try again.",
@@ -74,9 +76,10 @@ function storedImport() {
 }
 
 export function OnboardingFlow({
-  brandedHost, configured, email, importCandidate, notice,
+  brandedHost, configured, enrollment, email, importCandidate, notice,
 }: {
-  brandedHost: boolean; configured: boolean; email: string | null; importCandidate?: string; notice?: string;
+  brandedHost: boolean; configured: boolean; enrollment: { guardian: boolean; google: boolean; publicEmail: boolean };
+  email: string | null; importCandidate?: string; notice?: string;
 }) {
   const [draft, setDraft] = useState(emptyDraft);
   const [loaded, setLoaded] = useState(false);
@@ -182,7 +185,9 @@ export function OnboardingFlow({
                   </div>
                 </div>
               )}
-              {guardian && <p className="oc-onboarding-note">You can keep going. A parent or guardian will help finish account setup.</p>}
+              {guardian && <p className="oc-onboarding-note">{enrollment.guardian
+                ? "You can keep going. A parent or guardian will help finish account setup."
+                : "You can explore setup. A parent or guardian will need to approve creating an account."}</p>}
             </>}
 
             {draft.step === 2 && <>
@@ -235,7 +240,13 @@ export function OnboardingFlow({
               )}
               <div className="oc-onboarding-account">
                 {status && <p role="status" className="oc-onboarding-note">{status}</p>}
-                {email ? (
+                {guardian && !enrollment.guardian ? (
+                  <>
+                    <h2>Parent or guardian approval</h2>
+                    <p>Verified parent or guardian enrollment is currently unavailable. You can still explore the sample skill map.</p>
+                    <Link className="oc-inline-link" href={outclassPath("/", brandedHost) + "#mastery"}>Explore the sample map</Link>
+                  </>
+                ) : email ? (
                   <form action={saveUrl} method="post" className="oc-auth-fields">
                     <h2>{guardian ? "Parent or guardian approval" : "Save your profile"}</h2>
                     <p>Signed in as {email}.</p>
@@ -265,21 +276,22 @@ export function OnboardingFlow({
                   </form>
                 ) : <>
                   <h2>Create your account</h2>
-                  <form action={authUrl} method="post" className="oc-auth-fields">
+                  {enrollment.publicEmail && <form action={authUrl} method="post" className="oc-auth-fields">
                     <input type="hidden" name="mode" value="signup" />
                     <input type="hidden" name="next" value="/onboarding" />
                     <input type="hidden" name="age" value="13_plus" />
                     <label>Email<input name="email" type="email" autoComplete="email" maxLength={254} required /></label>
                     <label>Password<input name="password" type="password" autoComplete="new-password" minLength={8} required /></label>
                     <TactileButton type="submit" disabled={!configured}>Create account</TactileButton>
-                  </form>
-                  <form action={authUrl} method="post" className="oc-auth-form">
+                  </form>}
+                  {enrollment.google && <form action={authUrl} method="post" className="oc-auth-form">
                     <input type="hidden" name="mode" value="signup" />
                     <input type="hidden" name="next" value="/onboarding" />
                     <input type="hidden" name="age" value="13_plus" />
                     <input type="hidden" name="provider" value="google" />
                     <TactileButton type="submit" variant="secondary" disabled={!configured}>Continue with Google</TactileButton>
-                  </form>
+                  </form>}
+                  {!enrollment.publicEmail && !enrollment.google && <p>{notices.email_unavailable}</p>}
                 </>}
                 {!email && (
                   <p>{configured ? <>Already have an account? <Link className="oc-inline-link" href={signIn}>Sign in</Link></>

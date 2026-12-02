@@ -3,6 +3,7 @@ import { createOutclassAdminClient } from "@/lib/outclass/admin";
 import {
   getOutclassAuthClient, getOutclassAuthOrigin, getOutclassHost, outclassAuthRedirect,
 } from "@/lib/outclass/auth";
+import { outclassEnrollment } from "@/lib/outclass/enrollment";
 import { getImportedPriors } from "@/lib/outclass/import-priors";
 import { needsGuardian, onboardingSchema, readDuration } from "@/lib/outclass/onboarding";
 import { outclassLoginPath, outclassPath } from "@/lib/outclass/routing";
@@ -39,6 +40,7 @@ export async function POST(request: NextRequest) {
 
   const data = input.data;
   const guardian = needsGuardian(data.schoolStatus, data.age);
+  if (guardian && !outclassEnrollment().guardian) return notice("guardian_unavailable");
   if (guardian && (!user.email || !user.email_confirmed_at)) return notice("guardian_required");
 
   const admin = createOutclassAdminClient();

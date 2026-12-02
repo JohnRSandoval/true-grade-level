@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getOutclassHost } from "@/lib/outclass/auth";
 import { isOutclassAuthConfigured } from "@/lib/outclass/auth-client";
+import { outclassEnrollment } from "@/lib/outclass/enrollment";
 import { outclassPath, safeOutclassDestination } from "@/lib/outclass/routing";
 import { OutclassCard } from "./ui/OutclassCard";
 import { TactileButton } from "./ui/TactileButton";
@@ -23,6 +24,7 @@ export async function OutclassAuthForm({
   const { next, notice } = await searchParams;
   const destination = safeOutclassDestination(next);
   const configured = isOutclassAuthConfigured();
+  const enrollment = outclassEnrollment();
   const validNotice = notice && Object.hasOwn(notices, notice) ? notices[notice] : undefined;
   const message = configured ? validNotice : notices.config;
   const signupUrl = outclassPath("/onboarding", brandedHost);
@@ -56,12 +58,12 @@ export async function OutclassAuthForm({
           </label>
           <TactileButton disabled={!configured} type="submit">Sign in</TactileButton>
         </form>
-        <form action={authUrl} method="post" className="oc-auth-form">
+        {enrollment.google && <form action={authUrl} method="post" className="oc-auth-form">
           <input type="hidden" name="mode" value="login" />
           <input type="hidden" name="next" value={destination} />
           <input type="hidden" name="provider" value="google" />
           <TactileButton disabled={!configured} type="submit" variant="secondary">Continue with Google</TactileButton>
-        </form>
+        </form>}
         <p className="oc-account-switch">
           New to Outclass? <Link className="oc-inline-link" href={signupUrl}>Create an account</Link>
         </p>

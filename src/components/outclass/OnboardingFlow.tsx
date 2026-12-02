@@ -9,6 +9,7 @@ import {
   outclassDraftKey, schoolOptions, subjectChoicesSchema, subjectLabels, type OnboardingDraft,
 } from "@/lib/outclass/onboarding";
 import { outclassPath } from "@/lib/outclass/routing";
+import { FIRST_COLLEGE_GRADE, formatGradeEquivalent } from "@/lib/outclass/grades";
 import { playOutclassSound } from "@/lib/outclass/sound";
 import { OutclassCard } from "./ui/OutclassCard";
 import { ProgressBar } from "./ui/ProgressBar";
@@ -165,7 +166,8 @@ export function OnboardingFlow({
                   <div className="oc-choice-inline" role="group" aria-label="Current grade or college year">
                     {school.grades.map(grade => (
                       <Choice key={grade} checked={grade === draft.currentGrade} onSelect={() => update({ currentGrade: grade })}>
-                        {school.value === "college" ? `Year ${grade - 12}` : grade === 0 ? "K" : `Grade ${grade}`}
+                        {school.value === "college" ? `Year ${grade - FIRST_COLLEGE_GRADE + 1}`
+                          : grade === 0 ? "K" : formatGradeEquivalent(grade)}
                       </Choice>
                     ))}
                   </div>

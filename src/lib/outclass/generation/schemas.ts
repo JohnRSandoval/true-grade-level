@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_OUTCLASS_GRADE, MIN_OUTCLASS_GRADE } from "../grades";
 
 export const subjectIds = ["reading", "writing", "math", "science", "engineering", "arts"] as const;
 export const widgetTypes = ["visual_bridge", "code_sandbox", "studio_critique"] as const;
@@ -9,14 +10,14 @@ const copy = z.string().trim().min(1).max(1200);
 export const questionRequestSchema = z.strictObject({
   subject_id: z.enum(subjectIds),
   skill_node_id: nodeId,
-  target_difficulty: z.number().min(-2).max(2.5),
+  target_difficulty: z.number().min(-3).max(3),
   exclude_item_ids: z.array(nodeId).max(120).default([]),
 });
 
 export const lessonRequestSchema = z.strictObject({
   source_strength_node_id: nodeId,
   target_gap_node_id: nodeId,
-  user_grade: z.number().int().min(0).max(18).nullable(),
+  user_grade: z.number().int().min(MIN_OUTCLASS_GRADE).max(MAX_OUTCLASS_GRADE).nullable(),
   preferred_widget: z.enum(widgetTypes),
 });
 

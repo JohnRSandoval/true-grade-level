@@ -1,4 +1,4 @@
--- Apply after 006_outclass_learning_setup.sql and seed_outclass.sql.
+-- Apply after 007_outclass_full_grade_range.sql and seed_outclass.sql.
 -- Each starter node has one independently authored fallback question.
 with authored(slug, prompt, answer, wrong_a, wrong_b, wrong_c, explanation) as (
   values
@@ -78,9 +78,69 @@ with authored(slug, prompt, answer, wrong_a, wrong_b, wrong_c, explanation) as (
     ('arts-medium', 'An artist wants light to physically pass through a piece. Which medium best supports that intent?', 'Translucent colored glass', 'Opaque stone', 'Matte black paper', 'Solid steel plate', 'Translucent glass changes the light that passes through it, making light part of the work.'),
     ('arts-visual-analysis', 'Two portraits of the same person use different framing and were made for different audiences. What is the strongest analysis?', 'Connect the framing choices and viewing context to each portrait''s effect.', 'Assume the portraits communicate the same message.', 'Describe only the frame material.', 'Rank them by the artist''s popularity.', 'A comparative analysis explains how formal choices and audience shape interpretation.'),
     ('arts-series', 'Which approach makes a series cohesive while leaving room for experimentation?', 'Keep a shared visual rule and vary one meaningful feature across works.', 'Use a completely different intention in each work.', 'Make exact copies of one work.', 'Avoid reviewing pieces together.', 'A shared rule relates the pieces, while purposeful variation keeps them distinct.'),
-    ('arts-portfolio', 'What is a convincing way to defend a portfolio selection?', 'Explain how the chosen works demonstrate specific skills and development.', 'Include every work in random order.', 'Choose only pieces with the same color.', 'Select by size and give no reasoning.', 'A focused selection and clear rationale show what the collection demonstrates.')
+    ('arts-portfolio', 'What is a convincing way to defend a portfolio selection?', 'Explain how the chosen works demonstrate specific skills and development.', 'Include every work in random order.', 'Choose only pieces with the same color.', 'Select by size and give no reasoning.', 'A focused selection and clear rationale show what the collection demonstrates.'),
+
+    ('reading-rhyming-words', 'Which word rhymes with cat?', 'hat', 'cup', 'map', 'dog', 'Cat and hat end with the same sound.'),
+    ('reading-sound-out-words', 'Put the sounds m, a, and p together. What word do they make?', 'map', 'mat', 'mop', 'pan', 'Blending the sounds in order makes map.'),
+    ('reading-story-sequence', 'Lee put on boots, then stepped into a puddle. What happened first?', 'Lee put on boots.', 'Lee stepped into a puddle.', 'Lee took off the boots.', 'Lee went to sleep.', 'Then introduces the next event.'),
+    ('reading-character-feelings', 'Ben grinned and jumped when his team scored. How did he probably feel?', 'Excited', 'Bored', 'Sleepy', 'Lonely', 'Grinning and jumping are clues that Ben was excited.'),
+    ('reading-text-structure', 'The picnic moved indoors because it rained. What was the cause?', 'It rained.', 'The picnic moved indoors.', 'The class ate lunch.', 'The class went home.', 'The rain explains why the picnic moved.'),
+    ('reading-relevant-details', 'A passage explains how a garden saves water. Which detail supports the point?', 'Mulch slows evaporation.', 'The gate is green.', 'The sign has two posts.', 'There is a mural nearby.', 'The mulch detail explains a way the garden saves water.'),
+    ('reading-compare-methods', 'Two park surveys report different results. One surveyed visitors on Monday mornings and the other on Saturday afternoons. What should you compare?', 'How the schedules affected which visitors were counted.', 'The length of the paper titles.', 'Which author used more figures.', 'Which answer is easier to remember.', 'The surveys may reach different groups of park visitors.'),
+    ('reading-theoretical-lenses', 'Two theories explain a story''s ending differently. Which comparison tests them?', 'Show what each explains and where shared passages challenge it.', 'Rank them by bibliography size.', 'Count the theories without applying them.', 'Assume the theories agree.', 'Comparing how each approach explains shared evidence exposes its strengths and gaps.'),
+    ('reading-scholarship-review', 'A review cites five papers that all reuse the same data. What is the limitation?', 'There is less independent evidence than the number of papers suggests.', 'Every citation is an independent experiment.', 'The claim must be false.', 'An extra citation removes the limitation.', 'Different papers can depend on the same observations.'),
+
+    ('writing-picture-story', 'Which picture belongs last in a story about packing for school?', 'A child carries a filled backpack.', 'A child opens an empty backpack.', 'Books are laid on a table.', 'A child picks which books to bring.', 'The backpack is carried after the books are packed.'),
+    ('writing-complete-sentence', 'Which is a complete sentence?', 'The dog ran home.', 'The brown dog.', 'Under the table.', 'A loud bark and a tail.', 'It says who acted and what happened.'),
+    ('writing-specific-detail', 'Which sentence helps you picture the kite?', 'Its red tail curled in the wind.', 'A kite was there.', 'It looked like something.', 'A thing went up.', 'Color and movement give specific details.'),
+    ('writing-narrative-order', 'Which sentence works best after “I put seeds in the soil”?', 'Next, I watered them.', 'First, I opened the seed bag.', 'Last year, I saw a garden.', 'Before that, I bought a pot.', 'Next marks what happened after planting.'),
+    ('writing-explain-from-notes', 'Your notes read “ice in sun: warms, melts.” Which sentence explains them?', 'Sunlight warmed the ice until it melted.', 'The sun melted because the ice was cold.', 'Ice always stays inside.', 'A notebook was on a desk.', 'The sentence connects warming to melting.'),
+    ('writing-group-ideas', 'Which two notes belong under “Bike safety”?', 'Wear a helmet and use lights.', 'Wear a helmet and pack lunch.', 'Use lights and read a novel.', 'Read a novel and eat an apple.', 'A helmet and lights help a rider stay safer.'),
+    ('writing-evidence-limitations', 'A study recruited only volunteers. Which limitation belongs in its discussion?', 'Volunteers may differ from the population of interest.', 'No finding can follow a study with a discussion.', 'A larger font would improve the sample.', 'Collecting data makes the result universal.', 'Voluntary samples can differ systematically from the population.'),
+    ('writing-methods-justification', 'What justifies interviewing participants to learn why they made choices?', 'Interviews allow follow-up questions about their reasons.', 'Interviews always give the largest samples.', 'Surveys are always invalid.', 'The recorder is new.', 'The justification ties the method''s advantage to the research question.'),
+    ('writing-research-proposal', 'A proposal asks whether a schedule change reduced wait times. What plan best tests it?', 'Compare consistently measured wait times before and after the change.', 'Describe only the new schedule’s design.', 'Ask people which timetable looks better.', 'Measure only after the new schedule starts.', 'The plan defines an outcome and a comparison.'),
+
+    ('math-count-and-compare', 'Which group has the most objects?', 'Five shells', 'Three shells', 'Two shells', 'One shell', 'Five is the greatest of these numbers.'),
+    ('math-addition-within-twenty', 'You have 7 blocks and get 5 more. How many do you have?', '12', '11', '13', '2', 'Counting five more from seven gives twelve.'),
+    ('math-equal-groups', 'Three baskets each hold 4 apples. How many apples are there?', '12', '7', '10', '16', 'Adding three groups of four gives twelve.'),
+    ('math-multiplication-arrays', 'There are 4 rows of 5 counters. Which multiplication gives the total?', '4 × 5', '4 + 5', '5 − 4', '4 × 4', 'Multiply the number of rows by the counters per row.'),
+    ('math-equivalent-fractions', 'Which fraction covers the same amount as 1/2?', '2/4', '1/4', '3/4', '1/3', 'Splitting each half into two makes four pieces, with two shaded.'),
+    ('math-add-like-fractions', 'What is 2/8 + 3/8?', '5/8', '5/16', '6/8', '1/8', 'The pieces are still eighths. Add the counts of pieces.'),
+    ('math-graph-theory', 'What is a bridge in a connected graph?', 'An edge whose removal disconnects the graph.', 'Every edge incident to the highest-degree vertex.', 'An edge in a triangle.', 'Any edge joining consecutive labels.', 'A bridge has no alternate path between its endpoints.'),
+    ('math-stochastic-models', 'What makes a distribution stationary for a Markov chain?', 'One transition leaves the distribution unchanged.', 'Every state must have the same outgoing probabilities.', 'Individual paths stop changing states.', 'The chain has only one possible starting state.', 'Stationarity describes a fixed distribution under the transition rule.'),
+    ('math-proof-audit', 'Which graph refutes the claim that deleting any edge of a connected graph preserves connectivity?', 'A path with three vertices.', 'A triangle.', 'A cycle with four vertices.', 'A complete graph with four vertices.', 'Deleting either edge of the path isolates an endpoint.'),
+
+    ('science-sort-by-observation', 'Which object belongs with soft objects?', 'A cotton ball', 'A stone', 'A metal spoon', 'A wooden block', 'A cotton ball feels soft when gently pressed.'),
+    ('science-weather-records', 'Monday and Tuesday were sunny. Wednesday was rainy. Which day was rainy?', 'Wednesday', 'Monday', 'Tuesday', 'All three days', 'The record lists Wednesday as rainy.'),
+    ('science-states-of-matter', 'What happens when water is poured into a wide bowl?', 'It takes the shape of the bowl.', 'It keeps the shape of the old cup.', 'It becomes a solid immediately.', 'It takes up no space.', 'A liquid flows to fit the new container.'),
+    ('science-measurements', 'One plant is 12 cm tall. Another is 9 cm tall. How much taller is the first?', '3 cm', '21 cm', '12 cm', '9 cm', 'Subtract the heights in the same unit.'),
+    ('science-motion-and-energy', 'Two identical carts start still. Which will likely move faster just after a push?', 'The cart that receives a stronger push.', 'The cart that receives no push.', 'The cart mentioned first.', 'Both must stay still.', 'A stronger push on the same cart changes its motion more.'),
+    ('science-repeated-measurements', 'A toy rolls 35, 36, and 34 cm in three trials. Which summary is best?', 'It rolled about 35 cm each time.', 'It rolled exactly 35 cm each time.', 'All runs were shorter than 30 cm.', 'There is no typical distance.', 'The measured distances cluster close to 35 cm.'),
+    ('science-complex-systems', 'More plant cover reduces erosion, helping plant cover grow further. What kind of loop is this?', 'Reinforcing feedback', 'Balancing feedback', 'Two unrelated changes', 'A system with no feedback', 'The effects of a change feed back to strengthen that change.'),
+    ('science-model-sensitivity', 'A model''s result changes sharply when the rainfall estimate changes slightly. What does that suggest?', 'The result is sensitive to the rainfall assumption.', 'The rainfall estimate has been proven correct.', 'All inputs have equal influence.', 'Rainfall is irrelevant to the model.', 'Sensitivity describes how much an output moves when an input changes.'),
+    ('science-reproducibility', 'Which plan best checks whether a measurement result can be reproduced?', 'An independent team uses the documented protocol and compares results.', 'The original team repeats the claim without taking measurements.', 'A reviewer changes every method at once.', 'A researcher discards every trial that differs.', 'An independent measurement tests whether another team can obtain the finding.'),
+
+    ('engineering-tools-and-tasks', 'What can join two pieces of paper without making a hole?', 'Tape', 'A ruler', 'A spoon', 'A crayon', 'Tape sticks to both pieces.'),
+    ('engineering-build-from-pictures', 'A plan shows a wide base under a tower. Which part goes down first?', 'The base', 'The flag', 'A roof tile', 'The top block', 'The base supports the other parts.'),
+    ('engineering-stable-structures', 'Which model tower is less likely to tip after a gentle bump?', 'A short tower with a broad base.', 'A tall tower with a narrow base.', 'A tower balanced on its edge.', 'Two blocks balanced on a point.', 'A broad base and low height make the model more stable.'),
+    ('engineering-ordered-instructions', 'What should happen before attaching wheels to an axle?', 'Put the axle in place.', 'Roll the finished model.', 'Put the model away after testing.', 'Record its final distance.', 'The wheels need an axle to attach to.'),
+    ('engineering-material-choices', 'Which material would give a paper model the stiffest floor?', 'Corrugated cardboard', 'Tissue paper', 'A rubber band', 'Cotton wool', 'Corrugated cardboard has greater rigidity.'),
+    ('engineering-model-improvement', 'A toy rolls too far off a model ramp. What should you test next?', 'Lower the ramp and measure the same toy''s distance.', 'Change the toy and ramp at once.', 'Throw away the ramp and guess.', 'Select a new color without testing.', 'One change lets you see the effect of ramp height.'),
+    ('engineering-distributed-systems', 'Why can three replicas of a catalog improve read availability?', 'One healthy replica can serve reads while another is offline.', 'Copies guarantee all updates are instantly visible.', 'Replicas remove all network delay.', 'Every read waits for every replica to restart.', 'Requests can use another healthy copy when one is unavailable.'),
+    ('engineering-reliability-models', 'Two redundant services share one power supply. Which assumption deserves scrutiny?', 'The services fail independently.', 'The services deliver the same feature.', 'Outages can be observed.', 'An estimate can be reported.', 'A common supply can make the two services fail together.'),
+    ('engineering-resilient-design', 'Which plan best tests recovery when links between replicas break?', 'Define acceptable read and write behavior, simulate the break, and measure recovery.', 'Check average speed only when all links work.', 'Ignore the requirements and compare costs only.', 'Add a replica and assume recovery works.', 'Measured behavior can be evaluated against explicit consistency and recovery goals.'),
+
+    ('arts-repeat-shapes', 'What comes next: circle, square, circle, square, ___?', 'Circle', 'Square', 'Triangle', 'Star', 'The two shapes repeat in order.'),
+    ('arts-expressive-lines', 'Which line best suggests gentle motion?', 'A smooth curve', 'A jagged zigzag', 'A sharp corner', 'Disconnected dots', 'A smooth curve gives a flowing sense of motion.'),
+    ('arts-patterning', 'What is the smallest repeating part of blue, red, red, blue, red, red?', 'One blue then two red', 'One blue then one red', 'Two blue then one red', 'Only red', 'The three-color group appears twice in order.'),
+    ('arts-value-contrast', 'Which background helps a pale shape stand out?', 'Dark blue', 'Pale blue', 'White', 'Light yellow', 'Dark blue gives strong value contrast.'),
+    ('arts-picture-depth', 'Which choice makes a tree seem closer?', 'Draw it larger and let it overlap a smaller tree.', 'Make it the smallest tree at the horizon.', 'Hide it behind all other trees.', 'Make every tree the same size.', 'Relative size and overlap give clues to depth.'),
+    ('arts-sketch-feedback', 'A classmate says the main character blends into the scene. Which change addresses that?', 'Increase the contrast around the character.', 'Move an unrelated cloud.', 'Change the paper size only.', 'Erase the title and keep the scene identical.', 'Greater contrast makes the character easier to pick out.'),
+    ('arts-interactive-systems', 'An installation gets brighter as a visitor moves closer. What makes it interactive?', 'A visitor''s action changes the work''s response.', 'The piece is listed in a program.', 'A sign displays a fixed title.', 'The artist chose one color before opening.', 'The work responds to input from a participant.'),
+    ('arts-research-practice', 'Which test best shows whether transition speed affects how viewers read an installation?', 'Vary the speed while keeping the content fixed.', 'Change the speed, light, and content together.', 'Show the slow version with no comparison.', 'Count how many components the work uses.', 'A controlled comparison isolates transition speed.'),
+    ('arts-exhibition-evaluation', 'An exhibition aims to change how visitors notice sound. What evidence best tests that intent?', 'Compare sound details visitors describe before and after viewing.', 'Count the ceiling lights only.', 'Inspect the ticket colors.', 'Measure the artist''s follower count.', 'Descriptions indicate whether people noticed different details.')
 ), prepared as (
-  select authored.*, node.id, node.title, node.irt_difficulty,
+  select authored.*, node.id, node.title, node.irt_difficulty, node.grade_equivalent,
     mod(ascii(substr(md5(authored.slug), 1, 1)), 4) as answer_position,
     array[answer, wrong_a, wrong_b, wrong_c] as choices
   from authored
@@ -92,7 +152,10 @@ select
   'starter:' || slug,
   id,
   'mcq',
-  greatest(-2.0, least(2.5, round(irt_difficulty * 2) / 2)),
+  -- Retain the original bands for existing items. The new endpoints use the wider range.
+  case when grade_equivalent between 6 and 16
+    then greatest(-2.0, least(2.5, round(irt_difficulty * 2) / 2))
+    else greatest(-3.0, least(3.0, round(irt_difficulty * 2) / 2)) end,
   jsonb_build_object(
     'prompt', prompt,
     'options', array(
@@ -103,7 +166,7 @@ select
     'correctIndex', answer_position,
     'explanation', explanation,
     'transferHook', 'Think of another example where you could apply this skill: ' || title || '.',
-    'estimatedSeconds', 35
+    'estimatedSeconds', case when grade_equivalent < 6 then 25 else 35 end
   ),
   false
 from prepared

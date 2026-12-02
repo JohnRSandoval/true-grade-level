@@ -1,8 +1,8 @@
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 export type OutclassSubjectId = "reading" | "writing" | "math" | "science" | "engineering" | "arts";
-export type OutclassSkillTier = "middle_school" | "high_school" | "college";
-export type OutclassSchoolStatus = OutclassSkillTier | "elementary_school" | "out_of_school";
+export type OutclassSkillTier = "elementary" | "middle_school" | "high_school" | "college";
+export type OutclassSchoolStatus = OutclassSkillTier | "out_of_school";
 export type OutclassPrimaryGoal = "accelerate" | "fill_gaps" | "career_skills" | "curiosity";
 export type OutclassMasteryStatus = "unmapped" | "gap" | "in_progress" | "mastered";
 export type OutclassDiagnosticStatus = "in_progress" | "completed" | "abandoned";

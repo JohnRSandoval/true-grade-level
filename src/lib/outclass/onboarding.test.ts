@@ -24,11 +24,13 @@ describe("Outclass onboarding", () => {
   });
 
   it("stores kindergarten as zero and college year six as 18", () => {
-    const elementary = { ...choices, schoolStatus: "elementary_school", currentGrade: 0, age: null };
+    const elementary = { ...choices, schoolStatus: "elementary", currentGrade: 0, age: null };
     expect(onboardingSchema.safeParse(elementary).success).toBe(false);
     expect(onboardingSchema.safeParse({ ...elementary, guardianApproval: true }).success).toBe(true);
     expect(onboardingSchema.safeParse({ ...choices, schoolStatus: "college", currentGrade: 18 }).success).toBe(true);
     expect(onboardingSchema.safeParse({ ...choices, schoolStatus: "college", currentGrade: 19 }).success).toBe(false);
+    expect(onboardingSchema.parse({ ...elementary, schoolStatus: "elementary_school", guardianApproval: true })
+      .schoolStatus).toBe("elementary");
   });
 
   it.each([10, 15, 30, 60])("accepts the %i-minute handoff", duration => {

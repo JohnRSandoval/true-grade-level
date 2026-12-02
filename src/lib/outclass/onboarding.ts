@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { subjectIds } from "./generation/schemas";
+import { MAX_OUTCLASS_GRADE, MIN_OUTCLASS_GRADE } from "./grades";
 
 export const schoolOptions = [
-  { value: "elementary_school", title: "Elementary", detail: "Grades K–5", grades: [0, 1, 2, 3, 4, 5] },
+  { value: "elementary", title: "Elementary", detail: "Grades K–5", grades: [0, 1, 2, 3, 4, 5] },
   { value: "middle_school", title: "Middle school", detail: "Grades 6–8", grades: [6, 7, 8] },
   { value: "high_school", title: "High school", detail: "Grades 9–12", grades: [9, 10, 11, 12] },
   { value: "college", title: "College", detail: "Years 1–6", grades: [13, 14, 15, 16, 17, 18] },
@@ -28,8 +29,11 @@ export const subjectLabels = {
   reading: "Reading", writing: "Writing", math: "Math", science: "Science", engineering: "Engineering", arts: "Arts",
 } as const;
 
-const statusSchema = z.enum(["elementary_school", "middle_school", "high_school", "college", "out_of_school"]);
-const gradeSchema = z.number().int().min(0).max(18);
+const statusSchema = z.preprocess(
+  value => value === "elementary_school" ? "elementary" : value,
+  z.enum(["elementary", "middle_school", "high_school", "college", "out_of_school"]),
+);
+const gradeSchema = z.number().int().min(MIN_OUTCLASS_GRADE).max(MAX_OUTCLASS_GRADE);
 const goalSchema = z.enum(["accelerate", "fill_gaps", "career_skills", "curiosity"]);
 const ageSchema = z.enum(["under_13", "13_plus"]);
 export const importSlugSchema = z.string().regex(/^[a-zA-Z0-9_-]{4,96}$/);
@@ -77,7 +81,7 @@ export const emptyDraft: OnboardingDraft = {
 };
 
 export function needsGuardian(schoolStatus: OnboardingDraft["schoolStatus"], age: OnboardingDraft["age"]) {
-  return schoolStatus === "elementary_school" || schoolStatus === "middle_school" || age === "under_13";
+  return schoolStatus === "elementary" || schoolStatus === "middle_school" || age === "under_13";
 }
 
 export function readDuration(value: unknown) {

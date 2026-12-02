@@ -1,4 +1,4 @@
--- Run after the Outclass migration. Re-running preserves existing node IDs.
+-- Run after 007_outclass_full_grade_range.sql. Re-running preserves existing node IDs.
 -- Keep the temporary seed data and all writes within a single SQL statement.
 do $$
 begin
@@ -26,8 +26,68 @@ create temporary table outclass_starter_nodes (
 insert into outclass_starter_nodes
   (subject_id, slug, title, tier, grade_equivalent, irt_difficulty, prerequisites)
 values
-  ('reading', 'reading-main-idea', 'Identify the main idea', 'middle_school', 6, -2.25, '{}'),
-  ('reading', 'reading-context-clues', 'Infer word meanings from context', 'middle_school', 7, -1.9, '{}'),
+  ('reading', 'reading-rhyming-words', 'Recognize words that rhyme', 'elementary', 0, -3, '{}'),
+  ('reading', 'reading-sound-out-words', 'Blend letter sounds to read a word', 'elementary', 1, -2.95, '{reading-rhyming-words}'),
+  ('reading', 'reading-story-sequence', 'Put story events in order', 'elementary', 2, -2.8, '{reading-sound-out-words}'),
+  ('reading', 'reading-character-feelings', 'Infer how a character feels from an action', 'elementary', 3, -2.7, '{reading-story-sequence}'),
+  ('reading', 'reading-text-structure', 'Recognize cause and effect in a passage', 'elementary', 4, -2.55, '{reading-story-sequence}'),
+  ('reading', 'reading-relevant-details', 'Choose details that support the point of a passage', 'elementary', 5, -2.45, '{reading-character-feelings,reading-text-structure}'),
+  ('reading', 'reading-compare-methods', 'Compare methods behind conflicting research findings', 'college', 16, 2.15, '{reading-scholarly-claims}'),
+  ('reading', 'reading-theoretical-lenses', 'Compare interpretations built from different theoretical lenses', 'college', 17, 2.65, '{reading-competing-readings,reading-compare-methods}'),
+  ('reading', 'reading-scholarship-review', 'Trace the evidence behind a literature review', 'college', 18, 3, '{reading-theoretical-lenses}'),
+
+  ('writing', 'writing-picture-story', 'Choose pictures that tell a simple story', 'elementary', 0, -3, '{}'),
+  ('writing', 'writing-complete-sentence', 'Write a complete sentence', 'elementary', 1, -2.95, '{writing-picture-story}'),
+  ('writing', 'writing-specific-detail', 'Add a specific detail to a sentence', 'elementary', 2, -2.8, '{writing-complete-sentence}'),
+  ('writing', 'writing-narrative-order', 'Organize a short narrative in time order', 'elementary', 3, -2.7, '{writing-specific-detail}'),
+  ('writing', 'writing-explain-from-notes', 'Turn notes into clear explanatory sentences', 'elementary', 4, -2.55, '{writing-narrative-order}'),
+  ('writing', 'writing-group-ideas', 'Group related ideas before drafting', 'elementary', 5, -2.45, '{writing-explain-from-notes}'),
+  ('writing', 'writing-evidence-limitations', 'State the limits of evidence in a research argument', 'college', 16, 2.15, '{writing-research-argument}'),
+  ('writing', 'writing-methods-justification', 'Justify the choice of a research method', 'college', 17, 2.65, '{writing-peer-revision,writing-evidence-limitations}'),
+  ('writing', 'writing-research-proposal', 'Write a proposal that connects a question, method, and evidence', 'college', 18, 3, '{writing-methods-justification}'),
+
+  ('math', 'math-count-and-compare', 'Compare two small sets by counting', 'elementary', 0, -3, '{}'),
+  ('math', 'math-addition-within-twenty', 'Add whole numbers within twenty', 'elementary', 1, -2.95, '{math-count-and-compare}'),
+  ('math', 'math-equal-groups', 'Count objects in equal groups', 'elementary', 2, -2.8, '{math-addition-within-twenty}'),
+  ('math', 'math-multiplication-arrays', 'Represent multiplication with rectangular arrays', 'elementary', 3, -2.7, '{math-equal-groups}'),
+  ('math', 'math-equivalent-fractions', 'Recognize equivalent fractions with a model', 'elementary', 4, -2.55, '{math-multiplication-arrays}'),
+  ('math', 'math-add-like-fractions', 'Add fractions with the same denominator', 'elementary', 5, -2.45, '{math-equivalent-fractions}'),
+  ('math', 'math-graph-theory', 'Analyze connectivity in a network graph', 'college', 16, 2.15, '{math-linear-algebra}'),
+  ('math', 'math-stochastic-models', 'Explain long-run behavior in a Markov model', 'college', 17, 2.65, '{math-graph-theory,math-inference}'),
+  ('math', 'math-proof-audit', 'Audit a mathematical claim with counterexamples and boundary cases', 'college', 18, 3, '{math-stochastic-models}'),
+
+  ('science', 'science-sort-by-observation', 'Group objects by an observable property', 'elementary', 0, -3, '{}'),
+  ('science', 'science-weather-records', 'Record and compare daily weather', 'elementary', 1, -2.95, '{science-sort-by-observation}'),
+  ('science', 'science-states-of-matter', 'Distinguish solids and liquids by observation', 'elementary', 2, -2.8, '{science-sort-by-observation}'),
+  ('science', 'science-measurements', 'Compare measurements made with the same unit', 'elementary', 3, -2.7, '{science-states-of-matter}'),
+  ('science', 'science-motion-and-energy', 'Describe how a push changes motion', 'elementary', 4, -2.55, '{science-measurements}'),
+  ('science', 'science-repeated-measurements', 'Use repeated measurements to support a comparison', 'elementary', 5, -2.45, '{science-motion-and-energy}'),
+  ('science', 'science-complex-systems', 'Explain feedback in a complex system', 'college', 16, 2.15, '{science-populations}'),
+  ('science', 'science-model-sensitivity', 'Test which assumptions most affect model output', 'college', 17, 2.65, '{science-complex-systems,science-experimental-design}'),
+  ('science', 'science-reproducibility', 'Design an independent check of a scientific result', 'college', 18, 3, '{science-model-sensitivity}'),
+
+  ('engineering', 'engineering-tools-and-tasks', 'Choose a simple tool for a task', 'elementary', 0, -3, '{}'),
+  ('engineering', 'engineering-build-from-pictures', 'Follow a picture plan to build a model', 'elementary', 1, -2.95, '{engineering-tools-and-tasks}'),
+  ('engineering', 'engineering-stable-structures', 'Compare structures for stability', 'elementary', 2, -2.8, '{engineering-build-from-pictures}'),
+  ('engineering', 'engineering-ordered-instructions', 'Put build instructions in a usable order', 'elementary', 3, -2.7, '{engineering-stable-structures}'),
+  ('engineering', 'engineering-material-choices', 'Choose a material that meets a design goal', 'elementary', 4, -2.55, '{engineering-stable-structures,engineering-ordered-instructions}'),
+  ('engineering', 'engineering-model-improvement', 'Test one change to improve a model', 'elementary', 5, -2.45, '{engineering-material-choices}'),
+  ('engineering', 'engineering-distributed-systems', 'Explain availability in a replicated system', 'college', 16, 2.15, '{engineering-complexity,engineering-optimization}'),
+  ('engineering', 'engineering-reliability-models', 'Evaluate shared failures in a reliability model', 'college', 17, 2.65, '{engineering-distributed-systems,engineering-verification}'),
+  ('engineering', 'engineering-resilient-design', 'Defend resilience and consistency trade-offs in a design', 'college', 18, 3, '{engineering-reliability-models}'),
+
+  ('arts', 'arts-repeat-shapes', 'Continue a simple repeating visual pattern', 'elementary', 0, -3, '{}'),
+  ('arts', 'arts-expressive-lines', 'Choose a line to suggest a feeling', 'elementary', 1, -2.95, '{arts-repeat-shapes}'),
+  ('arts', 'arts-patterning', 'Find the repeating unit in a visual pattern', 'elementary', 2, -2.8, '{arts-expressive-lines}'),
+  ('arts', 'arts-value-contrast', 'Use light and dark values to emphasize a shape', 'elementary', 3, -2.7, '{arts-patterning}'),
+  ('arts', 'arts-picture-depth', 'Show foreground and background in a picture', 'elementary', 4, -2.55, '{arts-value-contrast}'),
+  ('arts', 'arts-sketch-feedback', 'Revise a drawing in response to a specific comment', 'elementary', 5, -2.45, '{arts-picture-depth}'),
+  ('arts', 'arts-interactive-systems', 'Design a feedback loop for an interactive artwork', 'college', 16, 2.15, '{arts-series}'),
+  ('arts', 'arts-research-practice', 'Plan a design experiment in a creative practice', 'college', 17, 2.65, '{arts-interactive-systems,arts-portfolio}'),
+  ('arts', 'arts-exhibition-evaluation', 'Design an evaluation of an exhibition’s artistic intent', 'college', 18, 3, '{arts-research-practice}'),
+
+  ('reading', 'reading-main-idea', 'Identify the main idea', 'middle_school', 6, -2.25, '{reading-relevant-details}'),
+  ('reading', 'reading-context-clues', 'Infer word meanings from context', 'middle_school', 7, -1.9, '{reading-relevant-details}'),
   ('reading', 'reading-text-evidence', 'Support an inference with text evidence', 'middle_school', 7.5, -1.65, '{reading-main-idea,reading-context-clues}'),
   ('reading', 'reading-theme', 'Trace a theme across a story', 'middle_school', 8, -1.35, '{reading-text-evidence}'),
   ('reading', 'reading-perspective', 'Compare narrator perspectives', 'high_school', 9, -0.95, '{reading-theme}'),
@@ -39,7 +99,7 @@ values
   ('reading', 'reading-scholarly-claims', 'Evaluate how scholarly sources support claims', 'college', 15, 1.35, '{reading-synthesis}'),
   ('reading', 'reading-competing-readings', 'Weigh competing interpretations', 'college', 16, 1.8, '{reading-close-reading,reading-scholarly-claims}'),
 
-  ('writing', 'writing-topic-sentence', 'Write a focused topic sentence', 'middle_school', 6, -2.2, '{}'),
+  ('writing', 'writing-topic-sentence', 'Write a focused topic sentence', 'middle_school', 6, -2.2, '{writing-group-ideas}'),
   ('writing', 'writing-paragraph', 'Build a paragraph with supporting details', 'middle_school', 7, -1.85, '{writing-topic-sentence}'),
   ('writing', 'writing-transitions', 'Connect ideas with precise transitions', 'middle_school', 7.5, -1.6, '{writing-paragraph}'),
   ('writing', 'writing-revision', 'Revise sentences for clarity', 'middle_school', 8, -1.3, '{writing-paragraph}'),
@@ -52,9 +112,9 @@ values
   ('writing', 'writing-research-argument', 'Build a qualified research argument', 'college', 15, 1.25, '{writing-counterargument,writing-sources}'),
   ('writing', 'writing-peer-revision', 'Revise a substantial draft using peer feedback', 'college', 16, 1.7, '{writing-audience,writing-research-argument}'),
 
-  ('math', 'math-fractions', 'Compare fractions with models', 'middle_school', 6, -2.25, '{}'),
+  ('math', 'math-fractions', 'Compare fractions with models', 'middle_school', 6, -2.25, '{math-equivalent-fractions,math-add-like-fractions}'),
   ('math', 'math-ratios', 'Use ratios and unit rates', 'middle_school', 7, -1.85, '{math-fractions}'),
-  ('math', 'math-equations', 'Solve one-variable equations', 'middle_school', 7.5, -1.5, '{}'),
+  ('math', 'math-equations', 'Solve one-variable equations', 'middle_school', 7.5, -1.5, '{math-addition-within-twenty,math-multiplication-arrays}'),
   ('math', 'math-linear-graphs', 'Represent a linear relationship', 'middle_school', 8, -1.15, '{math-ratios,math-equations}'),
   ('math', 'math-linear-systems', 'Solve systems of linear equations', 'high_school', 9, -0.8, '{math-linear-graphs}'),
   ('math', 'math-quadratics', 'Interpret quadratic functions', 'high_school', 10, -0.4, '{math-equations,math-linear-graphs}'),
@@ -65,7 +125,7 @@ values
   ('math', 'math-linear-algebra', 'Represent linear maps with matrices', 'college', 15, 1.35, '{math-linear-systems}'),
   ('math', 'math-inference', 'Draw inferences from samples', 'college', 16, 1.75, '{math-probability}'),
 
-  ('science', 'science-observations', 'Distinguish observations from inferences', 'middle_school', 6, -2.25, '{}'),
+  ('science', 'science-observations', 'Distinguish observations from inferences', 'middle_school', 6, -2.25, '{science-repeated-measurements}'),
   ('science', 'science-controlled-test', 'Design a controlled comparison', 'middle_school', 7, -1.85, '{science-observations}'),
   ('science', 'science-matter', 'Model matter using particles', 'middle_school', 7.5, -1.5, '{science-observations}'),
   ('science', 'science-evidence', 'Support a scientific claim with evidence', 'middle_school', 8, -1.2, '{science-controlled-test}'),
@@ -78,8 +138,8 @@ values
   ('science', 'science-populations', 'Use data to explain changes in allele frequency', 'college', 15, 1.35, '{science-inheritance,science-uncertainty}'),
   ('science', 'science-experimental-design', 'Design an experiment that tests competing explanations', 'college', 16, 1.75, '{science-ecosystems,science-uncertainty}'),
 
-  ('engineering', 'engineering-constraints', 'Identify criteria and constraints', 'middle_school', 6, -2.2, '{}'),
-  ('engineering', 'engineering-decomposition', 'Break a system into functional parts', 'middle_school', 7, -1.85, '{}'),
+  ('engineering', 'engineering-constraints', 'Identify criteria and constraints', 'middle_school', 6, -2.2, '{engineering-model-improvement}'),
+  ('engineering', 'engineering-decomposition', 'Break a system into functional parts', 'middle_school', 7, -1.85, '{engineering-ordered-instructions}'),
   ('engineering', 'engineering-prototype', 'Build a low-cost prototype', 'middle_school', 7.5, -1.5, '{engineering-constraints,engineering-decomposition}'),
   ('engineering', 'engineering-test', 'Test and revise a prototype', 'middle_school', 8, -1.15, '{engineering-prototype}'),
   ('engineering', 'engineering-algorithms', 'Write an algorithm with branches and loops', 'high_school', 9, -0.8, '{engineering-decomposition}'),
@@ -91,8 +151,8 @@ values
   ('engineering', 'engineering-optimization', 'Optimize a design under constraints', 'college', 15, 1.35, '{engineering-tradeoffs}'),
   ('engineering', 'engineering-verification', 'Write a verification plan from requirements', 'college', 16, 1.8, '{engineering-failure-modes,engineering-optimization}'),
 
-  ('arts', 'arts-line-shape', 'Compose an image with line and shape', 'middle_school', 6, -2.2, '{}'),
-  ('arts', 'arts-color-mixture', 'Mix and compare hue and value', 'middle_school', 7, -1.85, '{}'),
+  ('arts', 'arts-line-shape', 'Compose an image with line and shape', 'middle_school', 6, -2.2, '{arts-sketch-feedback}'),
+  ('arts', 'arts-color-mixture', 'Mix and compare hue and value', 'middle_school', 7, -1.85, '{arts-value-contrast}'),
   ('arts', 'arts-composition', 'Guide attention through composition', 'middle_school', 7.5, -1.5, '{arts-line-shape,arts-color-mixture}'),
   ('arts', 'arts-critique', 'Describe and interpret a work using visual evidence', 'middle_school', 8, -1.15, '{arts-composition}'),
   ('arts', 'arts-perspective', 'Construct spatial depth using perspective', 'high_school', 9, -0.85, '{arts-line-shape}'),
@@ -162,7 +222,23 @@ with bridges(source_slug, target_slug, concept, widget) as (
     ('engineering-feedback', 'science-ecosystems', 'Trace how a change in one part of an ecosystem feeds back into the rest of the model.', 'visual_bridge'),
     ('arts-perspective', 'math-ratios', 'Measure how proportional changes in object size create the illusion of depth.', 'visual_bridge'),
     ('arts-critique', 'reading-text-evidence', 'Ground an interpretation in specific details, then transfer the habit from an image to a passage.', 'studio_critique'),
-    ('arts-iteration', 'engineering-tradeoffs', 'Compare a sequence of versions against agreed criteria to decide which change to keep.', 'studio_critique')
+    ('arts-iteration', 'engineering-tradeoffs', 'Compare a sequence of versions against agreed criteria to decide which change to keep.', 'studio_critique'),
+
+    ('reading-story-sequence', 'writing-narrative-order', 'Sort story pictures before using first, next, and last to order your own story.', 'visual_bridge'),
+    ('writing-group-ideas', 'reading-relevant-details', 'Group notes under a shared topic, then use the headings to find which details matter in a passage.', 'visual_bridge'),
+    ('math-multiplication-arrays', 'arts-patterning', 'Treat each repeated group in a border like a row of counters and identify the rule for extending it.', 'visual_bridge'),
+    ('science-measurements', 'math-multiplication-arrays', 'Lay out equal sets of measured seedlings in rows and count the rows to find the total.', 'visual_bridge'),
+    ('engineering-model-improvement', 'science-repeated-measurements', 'Run the same ramp test three times and compare the measurements before drawing a conclusion.', 'visual_bridge'),
+    ('arts-patterning', 'math-multiplication-arrays', 'Lay copies of a pattern unit in equal rows and multiply to count every tile.', 'visual_bridge'),
+    ('engineering-ordered-instructions', 'arts-picture-depth', 'Use the order of assembly to decide which parts of a paper collage should overlap.', 'visual_bridge'),
+
+    ('reading-compare-methods', 'science-model-sensitivity', 'Identify the sampling assumptions behind two reports, then vary an analogous input in a model to explain why predictions diverge.', 'visual_bridge'),
+    ('writing-methods-justification', 'engineering-reliability-models', 'Justify which shared failure modes a reliability estimate must account for using a short written methods note.', 'studio_critique'),
+    ('math-graph-theory', 'engineering-distributed-systems', 'Use paths and cut edges to find which links can isolate groups of replicas.', 'visual_bridge'),
+    ('science-complex-systems', 'arts-interactive-systems', 'Translate a reinforcing or balancing loop into a rule for how a participatory artwork responds to repeated input.', 'visual_bridge'),
+    ('engineering-distributed-systems', 'math-graph-theory', 'Draw a replica network as a graph and identify links whose removal would split the service.', 'visual_bridge'),
+    ('engineering-distributed-systems', 'science-complex-systems', 'Compare rerouting in a replica network with feedback and recovery in a linked ecosystem model.', 'visual_bridge'),
+    ('arts-exhibition-evaluation', 'writing-research-proposal', 'Turn a measurable exhibition goal into a proposal that links a question, method, and observation.', 'studio_critique')
 )
 insert into public.outclass_transfer_edges (source_node_id, target_node_id, bridge_concept, recommended_widget)
 select

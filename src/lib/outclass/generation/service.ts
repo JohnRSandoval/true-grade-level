@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, OutclassItem, OutclassSkillNode } from "../types";
+import { formatGradeEquivalent } from "../grades";
 import { seededLesson } from "./fallback";
 import { getValidatedGeneration, type GenerationProvider } from "./provider";
 import {
@@ -95,7 +96,7 @@ export async function generateQuestion(db: Db, request: QuestionRequest, provide
         learnerVisibleHook: "Keep the transfer hook independent of the answer because it is shown before grading.",
         skill: describeSkill(node),
         difficulty: band,
-        calibration: "Difficulty is an initial IRT estimate. -2 is introductory, 0 is typical for the skill, +2.5 is challenging.",
+        calibration: "Difficulty is an initial IRT estimate. -3 is introductory, 0 is typical for the skill, +3 is challenging.",
         excludePrompts: [...seenPrompts].slice(0, 36),
       }, ({ items }) => items.length === needed && items.every(isUsableQuestion)
         && new Set(items.map(item => item.prompt.toLowerCase())).size === items.length
@@ -132,7 +133,13 @@ export async function generateQuestion(db: Db, request: QuestionRequest, provide
 }
 
 function describeSkill(node: OutclassSkillNode) {
-  return { title: node.title, subject: node.subject_id, tier: node.tier, gradeEquivalent: node.grade_equivalent };
+  return {
+    title: node.title,
+    subject: node.subject_id,
+    tier: node.tier,
+    gradeEquivalent: node.grade_equivalent,
+    gradeLabel: formatGradeEquivalent(node.grade_equivalent),
+  };
 }
 
 async function cachedLesson(db: Db, key: string, widget: LessonRequest["preferred_widget"]): Promise<LessonResult | null> {

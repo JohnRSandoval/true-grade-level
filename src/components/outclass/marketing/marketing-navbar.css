@@ -1,0 +1,54 @@
+.oc-marketing-shell { display: flex; flex-direction: column; min-height: 100svh; }
+.oc-marketing-shell > .oc-public-footer { margin-top: auto; }
+
+.oc-marketing-header { border-bottom: 1px solid #21334a; }
+.oc-marketing-nav {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  min-height: 68px;
+}
+.oc-marketing-nav > .oc-brand { justify-self: start; }
+.oc-marketing-links, .oc-marketing-actions { display: flex; align-items: center; }
+.oc-marketing-links { gap: clamp(16px, 2.5vw, 30px); }
+.oc-marketing-actions { justify-self: end; gap: clamp(9px, 1.85vw, 22px); }
+.oc-marketing-links a, .oc-marketing-actions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: .84rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.oc-marketing-links a, .oc-marketing-actions a:not(.oc-marketing-start) { color: var(--oc-muted); transition: color 150ms ease; }
+.oc-marketing-links a:hover, .oc-marketing-actions a:not(.oc-marketing-start):hover { color: var(--oc-text); }
+.oc-marketing-actions .oc-marketing-start {
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 13px;
+  border: 1px solid #548aff;
+  border-bottom: 3px solid #1c3c80;
+  border-radius: 999px;
+  background-color: #295bcc;
+  color: #fff;
+  transition: background-color 150ms ease, transform 150ms ease;
+}
+.oc-marketing-start:hover { background-color: #3269e1; }
+.oc-marketing-start:active { transform: translateY(1px); }
+.oc-marketing-start > svg { flex: none; }
+
+@media (max-width: 740px) {
+  .oc-marketing-nav { grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; padding-top: 9px; }
+  .oc-marketing-nav > .oc-brand { grid-column: 1; grid-row: 1; min-height: 44px; font-size: 1.4rem; }
+  .oc-marketing-actions { grid-column: 2; grid-row: 1; }
+  .oc-marketing-links { grid-column: 1 / -1; grid-row: 2; gap: 23px; }
+}
+@media (max-width: 365px) {
+  .oc-marketing-actions { gap: 7px; }
+  .oc-marketing-actions a { font-size: .78rem; }
+  .oc-marketing-actions .oc-marketing-start { gap: 5px; padding-inline: 9px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .oc-marketing-start:active { transform: none; }
+}

@@ -5,8 +5,8 @@
 
 .oc-public-footer-inner {
   display: grid;
-  gap: clamp(26px, 4vw, 44px);
-  padding-block: clamp(32px, 5vw, 58px);
+  gap: clamp(21px, 3.2vw, 36px);
+  padding-block: clamp(24px, 4vw, 38px) clamp(16px, 3vw, 28px);
 }
 
 .oc-public-footer .oc-brand { justify-self: start; }
@@ -18,6 +18,7 @@
 }
 
 .oc-public-footer-links > div { min-width: 0; }
+.oc-public-footer-links > #free-tools { scroll-margin-block: 18px; }
 .oc-public-footer-links h2 { margin-bottom: 10px; font-size: 0.96rem; font-weight: 700; }
 .oc-public-footer-links ul { display: grid; gap: 2px; }
 .oc-public-footer-links a {
@@ -30,6 +31,23 @@
   line-height: 1.4;
 }
 .oc-public-footer-links a:hover { color: var(--oc-blue-light); text-decoration: underline; }
+
+.oc-public-footer-base {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  min-height: 51px;
+  padding-block: 4px;
+  border-top: 1px solid var(--oc-line);
+  color: var(--oc-muted);
+  font-size: .8rem;
+}
+.oc-public-footer-base small { font-size: inherit; }
+.oc-public-footer-base nav { display: flex; gap: 15px; }
+.oc-public-footer-base a { display: inline-flex; align-items: center; min-height: 44px; }
+.oc-public-footer-base a:hover { color: var(--oc-blue-light); text-decoration: underline; }
 
 @media (max-width: 740px) {
   .oc-public-footer-links { grid-template-columns: repeat(2, minmax(0, 1fr)); }

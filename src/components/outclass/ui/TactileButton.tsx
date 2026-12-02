@@ -36,7 +36,7 @@ export function TactileLink({
   );
 }
 
-type ButtonProps = Pick<ComponentProps<"button">, "type" | "disabled" | "formAction" | "name" | "value">;
+type ButtonProps = Pick<ComponentProps<"button">, "type" | "disabled" | "formAction" | "name" | "value" | "aria-pressed">;
 
 export function TactileButton({
   children,

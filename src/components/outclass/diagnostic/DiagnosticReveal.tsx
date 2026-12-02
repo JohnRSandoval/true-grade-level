@@ -72,7 +72,7 @@ export function DiagnosticReveal({ view, dashboard }: { view: DiagnosticView; da
             return (
               <div key={subject}>
                 <dt>{subjectLabels[subject]}</dt>
-                <dd>{grade === null ? "Unmapped" : formatGradeEquivalent(grade)}{delta && <small>{delta}</small>}</dd>
+                <dd><span className="oc-nowrap">{grade === null ? "Unmapped" : formatGradeEquivalent(grade)}</span>{delta && <small>{delta}</small>}</dd>
               </div>
             );
           })}

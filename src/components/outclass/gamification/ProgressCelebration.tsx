@@ -2,60 +2,80 @@
 
 import confetti from "canvas-confetti";
 import { animate, motion, useMotionValue, useReducedMotion, useTransform } from "framer-motion";
-import { Flame } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { ArrowRight, ChevronDown, Flame } from "lucide-react";
+import { useEffect, useId, useRef } from "react";
 import type { ProgressCelebration as Celebration } from "@/lib/outclass/achievements";
 import { subjectIds } from "@/lib/outclass/generation/schemas";
 import { formatGradeEquivalent } from "@/lib/outclass/grades";
 import { subjectLabels } from "@/lib/outclass/onboarding";
-import { playOutclassSound } from "@/lib/outclass/sound";
-import type { OutclassAchievement } from "@/lib/outclass/types";
+import type { OutclassSubjectId } from "@/lib/outclass/types";
 import { TactileButton } from "../ui/TactileButton";
 
-function UpgradeConstellation({ subjects }: { subjects: string[] }) {
-  const vertices = subjectIds.map((subject, i) => {
-    const angle = i * Math.PI / 3 - Math.PI / 2;
-    return { subject, x: 55 + Math.cos(angle) * 38, y: 55 + Math.sin(angle) * 38 };
+function UpgradeConstellation({ subjects }: { subjects: OutclassSubjectId[] }) {
+  const vertices = subjectIds.map((subject, index) => {
+    const angle = index * Math.PI / 3 - Math.PI / 2;
+    return { subject, x: 48 + Math.cos(angle) * 31, y: 48 + Math.sin(angle) * 31 };
   });
+  const points = vertices.map(({ x, y }) => x + "," + y).join(" ");
 
   return (
-    <svg className="oc-mini-graph" viewBox="0 0 110 110" role="img"
-      aria-label={`Subjects advanced: ${subjects.map(subject => subjectLabels[subject as keyof typeof subjectLabels]).join(", ")}`}>
-      <polygon points={vertices.map(({ x, y }) => `${x},${y}`).join(" ")} />
+    <svg className="oc-mini-graph" viewBox="0 0 96 96" role="img"
+      aria-label={"Advanced in " + subjects.map(subject => subjectLabels[subject]).join(", ")}>
+      <circle cx="48" cy="48" r="45" className="oc-emblem-halo" />
+      <polygon points={points} className="oc-emblem-rim" />
+      <polygon points={points} className="oc-emblem-inner" transform="translate(18 18) scale(.625)" />
       {vertices.map(({ subject, x, y }) => (
         <g key={subject} className={subjects.includes(subject) ? "oc-mini-graph-active" : undefined}>
-          <line x1={55} y1={55} x2={x} y2={y} />
-          <circle cx={x} cy={y} r={subjects.includes(subject) ? 5 : 2.5} />
+          <line x1={48} y1={48} x2={x} y2={y} />
+          <circle cx={x} cy={y} r={subjects.includes(subject) ? 4 : 2.5} />
         </g>
       ))}
+      <circle cx="48" cy="48" r="4" className="oc-emblem-center" />
     </svg>
   );
 }
 
-export function ProgressCelebration({ event, badges }: { event: Celebration; badges: OutclassAchievement[] }) {
+function HighlightList({ skills }: { skills: Celebration["upgrades"] }) {
+  return (
+    <ul className="oc-upgrade-highlights">
+      {skills.map(skill => (
+        <li key={skill.id}>
+          <div><strong>{skill.title}</strong><small>{subjectLabels[skill.subject]}</small></div>
+          <span className="oc-grade-chip">{formatGradeEquivalent(skill.grade)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function ProgressCelebration({ event, onContinue }: { event: Celebration; onContinue: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const xp = useMotionValue(0);
-  const rounded = useTransform(xp, Math.round);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const headingId = useId();
   const reduceMotion = useReducedMotion();
-  const advanced = event.upgrades.length > 0 || event.gradeUpSubjects.length > 0;
-  const subjects = [...new Set([...event.upgrades.map(skill => skill.subject), ...event.gradeUpSubjects])];
+  const xp = useMotionValue(reduceMotion ? event.xp : 0);
+  const xpText = useTransform(xp, value => "+" + Math.round(value) + " XP");
+  const skills = [...event.upgrades].sort((a, b) => b.grade - a.grade || a.title.localeCompare(b.title));
+  const subjects = [...new Set([...skills.map(skill => skill.subject), ...event.gradeUpSubjects])];
 
   useEffect(() => {
-    if (!advanced && !event.streakAdvanced && !badges.length) return;
-    try {
-      const key = `outclass.celebrated.${event.key}`;
-      if (sessionStorage.getItem(key)) return;
-      sessionStorage.setItem(key, "yes");
-    } catch {
-      // The result is still visible without browser storage.
+    const element = dialog.current;
+    if (element && !element.open) {
+      element.showModal();
+      heading.current?.focus({ preventScroll: true });
     }
-
-    if (advanced) {
-      dialog.current?.showModal();
-      if (!reduceMotion) void confetti({ particleCount: 65, spread: 66, origin: { y: 0.64 }, disableForReducedMotion: true });
-    }
-    void playOutclassSound(advanced || badges.length ? "levelUp" : "streak");
-  }, [advanced, badges.length, event.key, event.streakAdvanced, reduceMotion]);
+    if (reduceMotion || !canvas.current) return;
+    const launch = confetti.create(canvas.current, { resize: true });
+    const frame = window.requestAnimationFrame(() => {
+      void launch({ particleCount: 60, spread: 76, origin: { x: 0.5, y: 0.25 },
+        colors: ["#86b7ff", "#58d8af", "#ffc66e", "#f4f7ff"], disableForReducedMotion: true });
+    });
+    return () => {
+      window.cancelAnimationFrame(frame);
+      launch.reset();
+    };
+  }, [reduceMotion]);
 
   useEffect(() => {
     if (reduceMotion) {
@@ -67,37 +87,45 @@ export function ProgressCelebration({ event, badges }: { event: Celebration; bad
   }, [event.xp, reduceMotion, xp]);
 
   return (
-    <>
-      <div className="oc-progress-receipt" role="status">
-        <strong>{event.feedback ? event.feedback.passed ? "Review complete" : "Review scheduled for tomorrow" : "Progress saved"}</strong>
-        <span>+{event.xp} XP</span>
-        {event.feedback && <p>{event.feedback.explanation}</p>}
-      </div>
-      {!!badges.length && (
-        <motion.ul className="oc-badge-toast" aria-label="New achievements" role="status"
-          initial={reduceMotion ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-          {badges.map(badge => <li key={badge.id}>Unlocked <strong>{badge.title}</strong></li>)}
-        </motion.ul>
-      )}
-      {advanced && (
-        <dialog ref={dialog} className="oc-upgrade-dialog" aria-labelledby="outclass-upgrade-heading">
-          <h2 id="outclass-upgrade-heading">Skill upgrade</h2>
+    <dialog ref={dialog} onClose={onContinue} className="oc-upgrade-dialog" aria-labelledby={headingId}>
+      <canvas ref={canvas} className="oc-upgrade-confetti" aria-hidden="true" />
+      <header className="oc-upgrade-hero">
+        <motion.div initial={reduceMotion ? false : { scale: .68, opacity: .4 }}
+          animate={{ scale: 1, opacity: 1 }} className="oc-upgrade-emblem">
           <UpgradeConstellation subjects={subjects} />
-          <div className="oc-upgrade-numbers">
-            <strong>+<motion.span>{rounded}</motion.span> XP</strong>
-            <span><Flame size={18} aria-hidden="true" /> {event.streak}-day streak</span>
-          </div>
-          {!!event.upgrades.length && <ul>
-            {event.upgrades.map(skill => (
-              <li key={skill.id}>{skill.title} <span>· {formatGradeEquivalent(skill.grade)}</span></li>
-            ))}
-          </ul>}
-          {event.gradeUpSubjects.length > 0 && (
-            <p>Grade advance in {event.gradeUpSubjects.map(subject => subjectLabels[subject]).join(", ")}.</p>
-          )}
-          <TactileButton onClick={() => dialog.current?.close()}>Continue</TactileButton>
-        </dialog>
-      )}
-    </>
+        </motion.div>
+        <h2 id={headingId} ref={heading} tabIndex={-1}>{skills.length > 1 ? skills.length + " skills upgraded!" : "Level up!"}</h2>
+        <div className="oc-upgrade-stats" aria-label="Rewards">
+          <motion.span className="oc-upgrade-pill oc-upgrade-xp" aria-label={"+" + event.xp + " XP"}>{xpText}</motion.span>
+          <span className="oc-upgrade-pill oc-upgrade-streak">
+            <Flame size={14} aria-hidden="true" /> {event.streak}-day streak
+          </span>
+          {event.peak !== null && <span className="oc-upgrade-pill oc-upgrade-peak">
+            <span>Peak</span> {formatGradeEquivalent(event.peak)}
+          </span>}
+        </div>
+      </header>
+
+      <div className="oc-upgrade-scroll">
+        {skills.length > 0 ? (
+          <>
+            <HighlightList skills={skills.slice(0, 3)} />
+            {skills.length > 3 && (
+              <details className="oc-upgrade-more">
+                <summary>+{skills.length - 3} more {skills.length === 4 ? "skill" : "skills"} updated
+                  <ChevronDown size={16} aria-hidden="true" />
+                </summary>
+                <HighlightList skills={skills.slice(3)} />
+              </details>
+            )}
+          </>
+        ) : (
+          <p className="oc-upgrade-summary">Grade advanced in {subjects.map(subject => subjectLabels[subject]).join(", ")}.</p>
+        )}
+      </div>
+      <footer className="oc-upgrade-footer">
+        <TactileButton onClick={() => dialog.current?.close()}>Continue <ArrowRight size={19} aria-hidden="true" /></TactileButton>
+      </footer>
+    </dialog>
   );
 }

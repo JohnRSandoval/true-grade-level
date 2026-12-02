@@ -1,116 +1,131 @@
 "use client";
 
-import { ArrowRight, ChevronDown } from "lucide-react";
-import { useState } from "react";
+import { ArrowRight, Check, Circle, Dot, LockKeyhole, Play, TriangleAlert } from "lucide-react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { MasteryHexChart } from "./MasteryHexChart";
-import { OutclassCard } from "./ui/OutclassCard";
 import { TactileLink } from "./ui/TactileButton";
-import type { DashboardBridge, DashboardNode, SubjectGrades } from "@/lib/outclass/dashboard";
+import { dashboardLessonPath, type DashboardBridge, type DashboardNode, type SubjectGrades } from "@/lib/outclass/dashboard";
 import { subjectIds } from "@/lib/outclass/generation/schemas";
 import { formatGradeEquivalent } from "@/lib/outclass/grades";
-import { lessonRouteId } from "@/lib/outclass/lessons/route-id";
-import { durationOptions, subjectLabels } from "@/lib/outclass/onboarding";
-import { outclassPath } from "@/lib/outclass/routing";
+import { subjectLabels } from "@/lib/outclass/onboarding";
 import { playOutclassSound } from "@/lib/outclass/sound";
-import type { OutclassMasteryStatus, OutclassSkillTier, OutclassSubjectId } from "@/lib/outclass/types";
+import type { OutclassSkillTier, OutclassSubjectId } from "@/lib/outclass/types";
 
-const tierLabels: Record<OutclassSkillTier, string> = {
-  elementary: "Elementary · K–5", middle_school: "Middle school · 6–8",
-  high_school: "High school · 9–12", college: "College · Years 1–6",
-};
-const tiers = ["elementary", "middle_school", "high_school", "college"] as const;
-const statusLabels: Record<OutclassMasteryStatus, string> = {
-  mastered: "Mastered", in_progress: "In progress", gap: "Micro-gap", unmapped: "Unmapped",
-};
+const tiers = [
+  { id: "elementary", title: "K–5", label: "Elementary" },
+  { id: "middle_school", title: "6–8", label: "Middle school" },
+  { id: "high_school", title: "9–12", label: "High school" },
+  { id: "college", title: "College", label: "College Years 1–6" },
+] as const;
+const skillStates = {
+  mastered: { icon: Check, label: "Mastered" },
+  next: { icon: Play, label: "Up next" },
+  gap: { icon: TriangleAlert, label: "Micro-gap" },
+  in_progress: { icon: Dot, label: "In progress" },
+  unmapped: { icon: LockKeyhole, label: "Unmapped" },
+} as const;
+const routePositions = [10, 22, 34, 25, 13, 20, 31, 19];
 
-function lessonHref(bridge: DashboardBridge, brandedHost: boolean) {
-  return outclassPath("/learn/" + lessonRouteId(bridge.source.id, bridge.target.id, bridge.widget), brandedHost);
+function startingTier(nodes: DashboardNode[], subject: OutclassSubjectId, bridges: DashboardBridge[], grade: number | null): OutclassSkillTier {
+  const next = bridges.find(bridge => bridge.target.subject_id === subject);
+  if (next) return next.target.tier;
+  const skill = nodes.filter(node => node.subject_id === subject && node.status === "mastered").at(-1);
+  if (skill) return skill.tier;
+  if (grade !== null) return grade < 6 ? "elementary" : grade < 9 ? "middle_school" : grade < 13 ? "high_school" : "college";
+  return tiers.find(tier => nodes.some(node => node.subject_id === subject && node.tier === tier.id))?.id ?? "elementary";
 }
 
-export function DashboardMastery({
-  brandedHost, grades, nodes, bridges, initialSubject,
-}: {
+export function DashboardMastery({ brandedHost, grades, nodes, bridges, initialSubject, grade }: {
   brandedHost: boolean;
   grades: SubjectGrades;
   nodes: DashboardNode[];
   bridges: DashboardBridge[];
   initialSubject?: OutclassSubjectId;
+  grade: number | null;
 }) {
-  const recommendation = bridges[0];
-  const [selected, setSelected] = useState<OutclassSubjectId>(initialSubject ?? recommendation?.target.subject_id ?? subjectIds[0]);
-  const [expanded, setExpanded] = useState<string | null>(null);
-  const bridgeByTarget = new Map(bridges.map(bridge => [bridge.target.id, bridge]));
+  const first = initialSubject ?? bridges[0]?.target.subject_id ?? subjectIds[0];
+  const [selected, setSelected] = useState<OutclassSubjectId>(first);
+  const [tier, setTier] = useState(() => startingTier(nodes, first, bridges, grade));
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const skillFocus = useRef<HTMLDivElement>(null);
   const subject = nodes.filter(node => node.subject_id === selected);
+  const visible = subject.filter(node => node.tier === tier);
+  const next = bridges.find(bridge => bridge.target.subject_id === selected && bridge.target.tier === tier && bridge.target.status !== "gap");
+  const active = selectedId ? visible.find(node => node.id === selectedId) : null;
+  const activeBridge = active ? bridges.find(bridge => bridge.target.id === active.id) : null;
+  const points = visible.map((_, index) => routePositions[index % routePositions.length] + "," + (index + 0.5) * 10).join(" ");
+  const mastered = subject.filter(node => node.status === "mastered").length;
+
+  useEffect(() => {
+    if (selectedId) skillFocus.current?.scrollIntoView({ block: "nearest" });
+  }, [selectedId]);
 
   return (
-    <>
+    <section className="oc-app-panel oc-map-panel" aria-labelledby="oc-map-heading">
+      <h1 id="oc-map-heading">Map</h1>
       <div className="oc-mastery-layout">
-        <OutclassCard className="oc-mastery-card">
-          <h2>Mastery graph</h2>
-          <p>Select a subject to explore its skills.</p>
-          <MasteryHexChart grades={grades} selected={selected} onSelect={next => {
-            setSelected(next);
-            setExpanded(null);
+        <section className="oc-mastery-card" aria-labelledby="oc-mastery-heading">
+          <h2 id="oc-mastery-heading">Mastery graph</h2>
+          <MasteryHexChart grades={grades} selected={selected} onSelect={subjectId => {
+            setSelected(subjectId);
+            setTier(startingTier(nodes, subjectId, bridges, grade));
+            setSelectedId(null);
             void playOutclassSound("tap");
           }} />
-          <div className="oc-mastery-ring-legend" aria-label="Grade rings, from inside to outside">
-            {Object.values(tierLabels).map(label => <span key={label}>{label}</span>)}
+          <p className="oc-mastery-ring-legend">Grade rings · K–5, 6–8, 9–12, college</p>
+        </section>
+
+        <section className="oc-skill-path" aria-labelledby="oc-skill-path-heading">
+          <header>
+            <h2 id="oc-skill-path-heading">{subjectLabels[selected]} skill path</h2>
+            <p aria-live="polite">{mastered} of {subject.length} skills mastered</p>
+          </header>
+          <div className="oc-path-tiers" role="group" aria-label="School tier">
+            {tiers.map(option => (
+              <button key={option.id} type="button" aria-pressed={tier === option.id} aria-label={option.label}
+                disabled={!subject.some(node => node.tier === option.id)}
+                onClick={() => { setTier(option.id); setSelectedId(null); void playOutclassSound("tap"); }}>
+                {option.title}
+              </button>
+            ))}
           </div>
-        </OutclassCard>
-        <div className="oc-mastery-rail">
-          <OutclassCard className="oc-mastery-card">
-            <h2>Recommended bridge</h2>
-            {recommendation ? (
-              <>
-                <p>Use <strong>{recommendation.source.title}</strong> to practice <strong>{recommendation.target.title}</strong>.</p>
-                <p>{recommendation.concept}</p>
-                <TactileLink href={lessonHref(recommendation, brandedHost)}>Start lesson <ArrowRight size={16} aria-hidden="true" /></TactileLink>
-              </>
-            ) : <p>A bridge will appear here after the diagnostic identifies a strength that connects to a skill you can practice.</p>}
-          </OutclassCard>
-          <OutclassCard className="oc-mastery-card">
-            <h2>Diagnostic</h2>
-            <div className="oc-mastery-durations">
-              {durationOptions.map(option => <TactileLink key={option.value} variant="secondary"
-                href={outclassPath(`/diagnostic?duration=${option.value}`, brandedHost)}>
-                {option.value} min <span>{option.title}</span>
-              </TactileLink>)}
+          {visible.length > 0 ? (
+            <div className="oc-skill-route">
+              <svg className="oc-skill-track" viewBox={"0 0 100 " + visible.length * 10}
+                preserveAspectRatio="none" aria-hidden="true">
+                <polyline points={points} vectorEffect="non-scaling-stroke" />
+              </svg>
+              <ol aria-label={tiers.find(option => option.id === tier)?.label + " skills"}>
+                {visible.map((node, index) => {
+                  const state = node.id === next?.target.id ? "next" : node.status;
+                  const { icon: Icon, label } = skillStates[state];
+                  return (
+                    <li key={node.id} style={{ "--step-x": routePositions[index % routePositions.length] + "%" } as CSSProperties}>
+                      <button type="button" className="oc-skill-step" data-skill-state={state}
+                        aria-pressed={selectedId === node.id} aria-controls="oc-skill-focus"
+                        onClick={() => { setSelectedId(node.id); void playOutclassSound("tap"); }}>
+                        <span className="oc-skill-marker"><Icon size={18} aria-hidden="true" /></span>
+                        <span className="oc-skill-label"><strong>{node.title}</strong><small>{label}</small></span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
             </div>
-          </OutclassCard>
-        </div>
+          ) : <p className="oc-review-unavailable"><Circle size={14} aria-hidden="true" /> No skills are available in this tier.</p>}
+          <div id="oc-skill-focus" ref={skillFocus} hidden={!active} className="oc-skill-focus">
+            {active && <>
+              <div><strong>{active.title}</strong><span className="oc-grade-chip">{formatGradeEquivalent(active.grade_equivalent)}</span></div>
+              {activeBridge && <>
+                <p>{activeBridge.concept}</p>
+                <TactileLink href={dashboardLessonPath(activeBridge, brandedHost)}>
+                  Practice from {subjectLabels[activeBridge.source.subject_id]} <ArrowRight size={16} aria-hidden="true" />
+                </TactileLink>
+              </>}
+            </>}
+          </div>
+        </section>
       </div>
-      <OutclassCard className="oc-mastery-card oc-skill-tree">
-        <h2>{subjectLabels[selected]} skill tree</h2>
-        <p aria-live="polite">{subject.filter(node => node.status === "mastered").length} of {subject.length} skills mastered</p>
-        {tiers.map(tier => {
-          const available = subject.filter(node => node.tier === tier);
-          if (!available.length) return null;
-          return <section key={tier} className="oc-skill-tier" aria-label={tierLabels[tier]}>
-            <h3>{tierLabels[tier]}</h3>
-            <ul>
-              {available.map(node => {
-                const bridge = bridgeByTarget.get(node.id);
-                const open = expanded === node.id;
-                return <li key={node.id}>
-                  <button className="oc-skill-node" type="button" aria-expanded={open}
-                    onClick={() => setExpanded(open ? null : node.id)}>
-                    <span>{node.title}</span>
-                    <small data-status={node.status}>{statusLabels[node.status]}</small>
-                    <ChevronDown size={16} aria-hidden="true" />
-                  </button>
-                  {open && <div className="oc-skill-details">
-                    <p>{formatGradeEquivalent(node.grade_equivalent)}</p>
-                    {bridge && <>
-                      <p>{bridge.concept}</p>
-                      <TactileLink href={lessonHref(bridge, brandedHost)}>Practice from {subjectLabels[bridge.source.subject_id]}</TactileLink>
-                    </>}
-                  </div>}
-                </li>;
-              })}
-            </ul>
-          </section>;
-        })}
-      </OutclassCard>
-    </>
+    </section>
   );
 }

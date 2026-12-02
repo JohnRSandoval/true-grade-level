@@ -82,10 +82,11 @@ function closestPoint(points: VisualPair[], value: number) {
 }
 
 export function VisualBridge({
-  step, busy, onPass,
+  step, busy, showTitle, onPass,
 }: {
   step: Step;
   busy: boolean;
+  showTitle: boolean;
   onPass: (mapping: number[], visited: number[]) => void;
 }) {
   const { widget, pairs } = step;
@@ -142,7 +143,7 @@ export function VisualBridge({
   const complete = pairs.every(pair => mapping[pair.id] === pair.id && visited.includes(pair.id));
   return (
     <div className="oc-lesson-widget">
-      <h2>{widget.title}</h2>
+      {showTitle && <h2>{widget.title}</h2>}
       <p>{widget.instructions}</p>
       <BridgeCanvas step={step} value={value} />
       <label className="oc-lesson-slider">

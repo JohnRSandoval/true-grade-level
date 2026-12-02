@@ -28,8 +28,8 @@ export function TactileLink({
     <MotionLink
       href={href}
       className={buttonClass(variant, className)}
-      whileTap={press}
-      onClick={() => void playOutclassSound("tap")}
+      whileTap={variant === "primary" ? press : undefined}
+      onClick={variant === "primary" ? () => void playOutclassSound("tap") : undefined}
     >
       {children}
     </MotionLink>
@@ -50,9 +50,9 @@ export function TactileButton({
       type="button"
       {...props}
       className={buttonClass(variant, className)}
-      whileTap={props.disabled ? undefined : press}
+      whileTap={props.disabled || variant === "secondary" ? undefined : press}
       onClick={(event) => {
-        void playOutclassSound("tap");
+        if (variant === "primary") void playOutclassSound("tap");
         onClick?.(event);
       }}
     >

@@ -10,27 +10,26 @@
 .oc-lesson-progress > div { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .45rem; }
 .oc-lesson-progress > div > span:last-child { color: #fbbf24; font-weight: 700; }
 .oc-lesson-panel {
-  border: 1px solid rgba(148, 163, 184, .28);
-  background: #101c32;
+  background: var(--oc-surface);
   border-radius: 16px;
-  padding: clamp(1rem, 4.5vw, 1.65rem);
+  padding: clamp(1.15rem, 4.5vw, 1.75rem);
 }
 .oc-lesson-panel h2 { font-size: clamp(1.12rem, 4vw, 1.45rem); font-weight: 700; }
 .oc-lesson-panel h3 { font-size: 1rem; font-weight: 700; }
-.oc-lesson-widget, .oc-lesson-choice { display: grid; gap: .85rem; min-width: 0; }
+.oc-lesson-widget, .oc-lesson-choice { display: grid; gap: 1rem; min-width: 0; }
 .oc-lesson-widget section { display: grid; gap: .65rem; }
 .oc-lesson-widget > button.oc-button, .oc-lesson-choice > button.oc-button { justify-self: start; }
 .oc-lesson-muted, .oc-lesson-widget > p { color: var(--oc-muted); }
-.oc-lesson-error, .oc-lesson-feedback { margin-bottom: .9rem; padding: .65rem .8rem; border-radius: 9px; }
-.oc-lesson-error { background: #452415; color: #ffe1a6; }
-.oc-lesson-feedback { background: #162843; color: #d5e6ff; }
-.oc-lesson-feedback[data-correct="true"] { background: #10352e; color: #baf4d6; }
+.oc-lesson-feedback { margin-bottom: .9rem; color: #cadcf6; font-size: .9rem; }
+.oc-lesson-feedback[data-correct="true"] { color: #baf4d6; }
+.oc-lesson-feedback[data-error="true"] { color: #ffe1a6; }
 .oc-lesson-choice fieldset { display: grid; gap: .55rem; min-width: 0; }
 .oc-lesson-choice legend { margin-bottom: .7rem; font-weight: 650; }
 .oc-lesson-choice label {
   display: flex; align-items: flex-start; gap: .65rem; min-height: 2.7rem;
-  padding: .65rem .8rem; background: #172743; border: 1px solid #34476a; border-radius: 9px; overflow-wrap: anywhere;
+  padding: .7rem .8rem; background: var(--oc-raised); border-radius: 9px; overflow-wrap: anywhere;
 }
+.oc-lesson-choice label:has(input:checked) { background: #243c60; box-shadow: inset 0 0 0 1px #739edc; }
 .oc-lesson-choice input, .oc-lesson-slider input { accent-color: #6db7ff; }
 .oc-lesson-choice input { margin-top: .32rem; }
 .oc-lesson-hints { margin-block: .25rem; display: grid; gap: .45rem; }
@@ -45,11 +44,11 @@
 .oc-lesson-slider input { width: 100%; min-height: 2.6rem; }
 .oc-lesson-checkpoints, .oc-sandbox-toolbar, .oc-lesson-actions { display: flex; flex-wrap: wrap; gap: .48rem; }
 .oc-lesson-checkpoints button, .oc-lesson-mapper button, .oc-sandbox-toolbar button, .oc-sandbox-line {
-  border: 1px solid #405476; padding: .48rem .66rem; border-radius: 8px; min-height: 2.75rem;
-  background: #152945; color: #e5f0ff; text-align: left; overflow-wrap: anywhere;
+  padding: .48rem .66rem; border-radius: 8px; min-height: 2.75rem;
+  background: var(--oc-raised); color: #e5f0ff; text-align: left; overflow-wrap: anywhere;
 }
 .oc-lesson-checkpoints button[aria-pressed="true"], .oc-lesson-mapper button[aria-pressed="true"],
-.oc-sandbox-toolbar button[aria-pressed="true"], .oc-sandbox-line[aria-pressed="true"] { border-color: #79c1ff; background: #223f64; }
+.oc-sandbox-toolbar button[aria-pressed="true"], .oc-sandbox-line[aria-pressed="true"] { background: #223f64; box-shadow: inset 0 0 0 1px #79c1ff; }
 .oc-lesson-checkpoints button:focus-visible, .oc-lesson-mapper button:focus-visible,
 .oc-sandbox-toolbar button:focus-visible, .oc-sandbox-line:focus-visible, .oc-lesson-hint:focus-visible {
   outline: 2px solid #93d2ff; outline-offset: 2px;
@@ -59,7 +58,7 @@
 .oc-lesson-mapper .oc-lesson-source { touch-action: none; cursor: grab; }
 .oc-lesson-mapper .oc-lesson-source:active { cursor: grabbing; }
 .oc-lesson-mapper button:disabled {
-  color: #b7e4cb; border-color: #408769; background: #153a32; cursor: default;
+  color: #b7e4cb; background: #153a32; cursor: default;
   animation: oc-lesson-snap .22s ease-out;
 }
 .oc-lesson-drag-preview {

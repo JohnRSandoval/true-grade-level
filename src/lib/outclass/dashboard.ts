@@ -1,5 +1,7 @@
 import { subjectIds } from "./generation/schemas";
 import { MAX_OUTCLASS_GRADE, MIN_OUTCLASS_GRADE } from "./grades";
+import { lessonRouteId } from "./lessons/route-id";
+import { outclassPath } from "./routing";
 import type {
   Json, OutclassMasteryStatus, OutclassSkillNode, OutclassSubjectId, OutclassTransferEdge, OutclassWidget,
 } from "./types";
@@ -14,6 +16,28 @@ export type DashboardBridge = {
   concept: string;
   widget: OutclassWidget;
 };
+
+export function dashboardLessonPath(bridge: DashboardBridge, brandedHost: boolean) {
+  return outclassPath("/learn/" + lessonRouteId(bridge.source.id, bridge.target.id, bridge.widget), brandedHost);
+}
+
+export function dashboardBadgeProgress(nodes: DashboardNode[], sessions: Diagnostic[], streak: number, grade: number | null) {
+  const mastered = nodes.filter(node => node.status === "mastered");
+  const subjects = new Set(mastered.map(node => node.subject_id)).size;
+  const diagnosticResults = sessions.map(session => Object.values(diagnosticGrades(session)).filter(value => value !== null));
+  const mapped = Math.max(0, ...diagnosticResults.map(result => result.length));
+  const gradeLeap = grade === null ? 0 : Math.floor(Math.max(0, ...diagnosticResults.flat().map(result => result - grade)));
+  return {
+    "first-mastery": { value: mastered.length, target: 1 },
+    "five-skills": { value: mastered.length, target: 5 },
+    "three-subjects": { value: subjects, target: 3 },
+    "six-subjects": { value: subjects, target: 6 },
+    "three-day-streak": { value: streak, target: 3 },
+    "seven-day-streak": { value: streak, target: 7 },
+    "polymath-explorer": { value: mapped, target: 6 },
+    "grade-leap": { value: gradeLeap, target: 2 },
+  };
+}
 
 export function diagnosticGrades(session?: Diagnostic): SubjectGrades {
   return Object.fromEntries(subjectIds.map(subject => {

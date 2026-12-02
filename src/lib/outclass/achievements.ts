@@ -2,6 +2,7 @@ import "server-only";
 
 import { z } from "zod";
 import { createOutclassAdminClient } from "./admin";
+import { diagnosticGrades } from "./dashboard";
 import { MAX_OUTCLASS_GRADE, MIN_OUTCLASS_GRADE } from "./grades";
 import { subjectIds } from "./generation/schemas";
 import type { Json, OutclassMasteryStatus, OutclassProgressEvent, OutclassSubjectId } from "./types";
@@ -47,12 +48,19 @@ const reviewFeedback = z.object({ passed: z.boolean(), explanation: z.string() }
 export function progressCelebration(event: OutclassProgressEvent) {
   const skills = upgrades.safeParse(event.upgraded_skills).data ?? [];
   const feedback = event.kind === "review" ? reviewFeedback.safeParse(event.context).data : undefined;
+  const context = event.context;
+  const scores = context && typeof context === "object" && !Array.isArray(context) ? context.subject_scores : null;
+  const estimates = scores && typeof scores === "object" && !Array.isArray(scores)
+    ? Object.values(diagnosticGrades({ completed_at: null, subject_scores_json: scores })).filter(grade => grade !== null)
+    : [];
+  const peak = Math.max(-1, ...estimates, ...skills.map(skill => skill.grade));
   return {
     key: event.event_key,
     xp: event.xp_awarded,
     streak: event.streak_days,
     streakAdvanced: event.streak_advanced,
     upgrades: skills,
+    peak: peak >= MIN_OUTCLASS_GRADE ? peak : null,
     gradeUpSubjects: event.grade_up_subjects,
     badgeIds: event.earned_achievements,
     feedback,

@@ -2,6 +2,8 @@
   width: min(850px, calc(100% - 34px));
   margin-inline: auto;
 }
+.oc-account.oc-diagnostic { padding-block: clamp(24px, 5vh, 54px); }
+.oc-diagnostic .oc-card { border: 0; }
 
 .oc-diagnostic-start {
   max-width: 660px;
@@ -19,7 +21,6 @@
   padding: 14px 16px;
   margin-bottom: 14px;
   background: var(--oc-surface);
-  border: 1px solid var(--oc-line);
   border-radius: 12px;
 }
 
@@ -109,7 +110,9 @@
   text-align: left;
   white-space: normal;
   overflow-wrap: anywhere;
+  background: var(--oc-raised);
 }
+.oc-diagnostic-answers button:hover { background: #243958; }
 
 .oc-diagnostic-answers kbd {
   display: inline-grid;

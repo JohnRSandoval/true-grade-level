@@ -1,81 +1,158 @@
-.oc-dashboard {
-  width: min(760px, calc(100% - 40px));
-}
-
-.oc-progress-panels {
-  display: grid;
-  gap: 14px;
-  margin-top: 18px;
-}
-
-.oc-progress-card { padding: clamp(18px, 4vw, 27px); }
-.oc-progress-card h2 { font-size: 1.15rem; font-weight: 700; }
-.oc-progress-card .oc-button { margin-top: 0; }
-
-.oc-progress-stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px 18px;
-  margin-top: 15px;
-}
-.oc-progress-stats dt { color: var(--oc-muted); font-size: 0.78rem; }
-.oc-progress-stats dd { display: flex; align-items: center; gap: 4px; font-size: 1.22rem; font-weight: 700; }
-.oc-progress-stats svg, .oc-upgrade-numbers svg { color: var(--oc-amber); }
-.oc-progress-card .oc-time-to-mastery { margin-bottom: 0; font-size: 0.82rem; }
-.oc-momentum { margin-top: 15px; }
-
-@media (prefers-reduced-motion: no-preference) {
-  .oc-streak-flame { animation: oc-streak-flicker 800ms ease-in-out 2 alternate; transform-origin: center bottom; }
-  @keyframes oc-streak-flicker {
-    to { transform: scale(1.13) rotate(-4deg); }
-  }
-}
-
-.oc-badge-drawer summary {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: 700;
-  cursor: pointer;
-}
-.oc-badge-drawer summary > span { margin-left: auto; color: var(--oc-muted); font-size: 0.8rem; font-weight: 500; }
-.oc-badge-drawer ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(205px, 100%), 1fr)); gap: 9px; margin-top: 16px; }
-.oc-badge-drawer li { display: grid; gap: 3px; border: 1px solid var(--oc-line); border-radius: 8px; padding: 11px; }
-.oc-badge-drawer li span { color: var(--oc-blue-light); font-size: 0.76rem; }
-.oc-badge-drawer li p { margin: 0; font-size: 0.8rem; }
-
-.oc-progress-receipt, .oc-badge-toast {
-  border: 1px solid var(--oc-line);
-  border-radius: 9px;
-  padding: 11px 15px;
-  background: var(--oc-raised);
-}
-.oc-progress-receipt > span { margin-left: 12px; color: var(--oc-blue-light); }
-.oc-progress-receipt p { margin-bottom: 0; }
-.oc-badge-toast { color: #adf2d9; }
-
 .oc-upgrade-dialog {
   position: fixed;
+  width: min(440px, calc(100% - 26px));
+  max-height: min(734px, calc(100dvh - 26px));
   margin: auto;
-  width: min(420px, calc(100% - 36px));
-  max-height: calc(100svh - 32px);
-  overflow: auto;
-  border: 1px solid var(--oc-line);
-  border-radius: 15px;
-  padding: 24px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 19px;
   background: var(--oc-surface);
   color: var(--oc-text);
+  box-shadow: 0 22px 72px #0008;
 }
-.oc-upgrade-dialog::backdrop { background: #080e1ad9; }
-.oc-upgrade-dialog h2 { font-size: 1.65rem; font-weight: 700; }
-.oc-upgrade-dialog ul { margin-block: 14px; }
-.oc-upgrade-dialog li span { color: var(--oc-muted); }
+.oc-upgrade-dialog[open] { display: flex; flex-direction: column; }
+.oc-upgrade-dialog::backdrop { background: #07101cde; }
+.oc-upgrade-confetti { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.oc-upgrade-hero {
+  flex: 0 0 auto;
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  padding: 19px 12px 15px;
+  background: #152844;
+  text-align: center;
+}
+.oc-upgrade-hero h2 { font-size: clamp(1.55rem, 6.2vw, 2.05rem); font-weight: 800; line-height: 1.12; letter-spacing: -.035em; }
+.oc-upgrade-hero h2:focus { outline: none; }
+.oc-upgrade-emblem { width: 89px; height: 89px; }
+.oc-mini-graph { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 10px #6c9ffa70); }
+.oc-mini-graph .oc-emblem-halo { fill: #253b61; }
+.oc-mini-graph .oc-emblem-rim { fill: #1e3c67; stroke: #8ab4fc; stroke-width: 2; }
+.oc-mini-graph .oc-emblem-inner { fill: none; stroke: #5b7eb1; stroke-width: 1.5; }
+.oc-mini-graph g line { stroke: #5a79a4; }
+.oc-mini-graph g circle { fill: #adc2de; }
+.oc-mini-graph .oc-mini-graph-active line { stroke: #91eebf; stroke-width: 1.4; }
+.oc-mini-graph .oc-mini-graph-active circle { fill: #b9fad7; }
+.oc-mini-graph .oc-emblem-center { fill: #dfecff; }
 
-.oc-mini-graph { width: 105px; height: 105px; }
-.oc-mini-graph polygon { fill: #162d50; stroke: var(--oc-line); }
-.oc-mini-graph line { stroke: var(--oc-line); }
-.oc-mini-graph circle { fill: var(--oc-muted); }
-.oc-mini-graph-active circle { fill: var(--oc-emerald); }
-.oc-mini-graph-active line { stroke: var(--oc-emerald); stroke-width: 2; }
-.oc-upgrade-numbers, .oc-upgrade-numbers span { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.oc-upgrade-numbers { gap: 14px; margin-bottom: 15px; }
+.oc-upgrade-stats {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  margin-top: 6px;
+}
+.oc-upgrade-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 5px clamp(5px, 1.85vw, 10px);
+  border-radius: 20px;
+  white-space: nowrap;
+  font-size: clamp(.66rem, 2.8vw, .83rem);
+  line-height: 1.12;
+  font-weight: 740;
+  font-variant-numeric: tabular-nums;
+}
+.oc-upgrade-pill svg { flex-shrink: 0; }
+.oc-upgrade-xp { background: #294f8e; color: #e6f0ff; }
+.oc-upgrade-streak { background: #4b3722; color: #ffdea4; }
+.oc-upgrade-peak { background: #204638; color: #b8f2d6; }
+.oc-upgrade-peak > span { font-size: .9em; opacity: .87; }
+
+.oc-upgrade-scroll {
+  display: grid;
+  gap: 8px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding: 13px 13px 4px;
+}
+.oc-upgrade-highlights { display: grid; gap: 6px; }
+.oc-upgrade-highlights li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding: 9px 10px;
+  border-radius: 8px;
+  background: var(--oc-raised);
+  line-height: 1.22;
+}
+.oc-upgrade-highlights li div { display: grid; gap: 3px; min-width: 0; }
+.oc-upgrade-highlights strong { font-size: .82rem; overflow-wrap: anywhere; }
+.oc-upgrade-highlights small { color: var(--oc-muted); font-size: .67rem; }
+.oc-upgrade-highlights .oc-grade-chip, .oc-skill-focus .oc-grade-chip {
+  background: #273a58;
+  color: #d0e5ff;
+  border-radius: 20px;
+  padding: 4px 7px;
+  font-size: .71rem;
+  font-weight: 700;
+}
+.oc-upgrade-more summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  min-height: 35px;
+  padding-inline: 6px;
+  color: #b6d5ff;
+  cursor: pointer;
+  font-size: .82rem;
+  font-weight: 650;
+}
+.oc-upgrade-more summary::-webkit-details-marker { display: none; }
+.oc-upgrade-more summary svg { transition: transform 170ms ease; }
+.oc-upgrade-more[open] summary svg { transform: rotate(180deg); }
+.oc-upgrade-more[open] > ul { margin-top: 5px; }
+@media (prefers-reduced-motion: no-preference) {
+  .oc-upgrade-more[open] > ul { animation: oc-show-more 170ms ease-out; }
+  @keyframes oc-show-more { from { opacity: .3; transform: translateY(-4px); } }
+}
+.oc-upgrade-summary { color: var(--oc-muted); padding: 10px; font-size: .88rem; }
+.oc-upgrade-footer {
+  flex: 0 0 auto;
+  padding: 10px 14px 14px;
+  background: var(--oc-surface);
+}
+.oc-upgrade-footer .oc-button { width: 100%; margin: 0; }
+
+.oc-reward-toast {
+  position: fixed;
+  z-index: 25;
+  inset: max(12px, env(safe-area-inset-top)) 12px auto auto;
+  width: min(430px, calc(100% - 24px));
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 9px;
+  background: #223953;
+  color: #eef6ff;
+  border-radius: 11px;
+  box-shadow: 0 10px 35px #030714ad;
+}
+.oc-reward-toast > svg { color: #ffcd83; }
+.oc-reward-message > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; font-size: .85rem; line-height: 1.25; }
+.oc-reward-message > div span { color: #c3dcff; font-size: .78rem; }
+.oc-reward-message > p { margin-top: 4px; color: #d4e1f3; font-size: .75rem; overflow-wrap: anywhere; }
+.oc-reward-open, .oc-reward-dismiss {
+  min-height: 42px;
+  padding: 5px;
+  border-radius: 6px;
+  font-size: .75rem;
+  white-space: nowrap;
+}
+.oc-reward-open { color: #d0e7ff; font-weight: 700; }
+.oc-reward-dismiss { display: grid; place-items: center; min-width: 36px; }
+.oc-reward-open:hover, .oc-reward-dismiss:hover { background: #304c70; }
+@media (max-height: 510px) {
+  .oc-upgrade-hero { padding-block: 6px; }
+  .oc-upgrade-emblem { width: 58px; height: 58px; }
+}

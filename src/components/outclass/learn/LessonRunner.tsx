@@ -112,6 +112,7 @@ export function LessonRunner({ title, source, dashboard, endpoint, studioEndpoin
     : stage === 3 || stage === 4 ? "Transfer " + (stage - 2) + " of 2"
       : stage === 5 ? "Lesson complete" : "Ready to begin";
   const progress = [0, 0, 25, 50, 75, 100][stage] ?? 0;
+  const status = error || sync || feedback?.message;
 
   return (
     <main className="oc-lesson">
@@ -119,12 +120,11 @@ export function LessonRunner({ title, source, dashboard, endpoint, studioEndpoin
       <h1 className="oc-lesson-title">{title}</h1>
       <p className="oc-lesson-source">Build on {source}.</p>
       <div className="oc-lesson-progress">
-        <div><span>{label}</span><span>{view?.xp ?? startingXp} XP</span></div>
+        <div><span>{label}</span><span className="oc-nowrap">{view?.xp ?? startingXp} XP</span></div>
         <ProgressBar value={progress} label="Lesson progress" />
       </div>
-      {error && <p className="oc-lesson-error" role="alert">{error}</p>}
-      {sync && <p className="oc-lesson-feedback" role="status">{sync}</p>}
-      {feedback && <p className="oc-lesson-feedback" role="status" data-correct={feedback.correct}>{feedback.message}</p>}
+      {status && <p className="oc-lesson-feedback" role={error ? "alert" : "status"}
+        data-correct={sync ? undefined : feedback?.correct} data-error={Boolean(error)}>{status}</p>}
       <AnimatePresence initial={false} mode="wait">
         <motion.section key={stage} className="oc-lesson-panel" aria-label={label}
           initial={reduceMotion ? false : { opacity: 0, x: 14 }}
@@ -140,17 +140,17 @@ export function LessonRunner({ title, source, dashboard, endpoint, studioEndpoin
           {(step?.kind === "anchor" || step?.kind === "transfer") &&
             <ChoiceCheck choice={step.choice} busy={busy} onChoose={index => void submit({ kind: "choice", index })} />}
           {step?.kind === "visual_bridge" &&
-            <VisualBridge step={step} busy={busy}
+            <VisualBridge step={step} busy={busy} showTitle={step.widget.title !== title}
               onPass={(mapping, visited) => void submit({ kind: "visual", mapping, visited })} />}
           {step?.kind === "code_sandbox" &&
-            <CodeSandbox exercise={step.exercise} title={step.title} concept={step.concept} busy={busy}
+            <CodeSandbox exercise={step.exercise} title={step.title === title ? undefined : step.title} concept={step.concept} busy={busy}
               onPass={evidence => void submit({ kind: "sandbox", evidence })} />}
           {step?.kind === "studio_critique" && view &&
             <StudioCritique lessonId={view.runId} stage={step.stage} prompt={step.prompt} sample={step.sample}
               strengthHint={step.strengthHint} rubric={step.rubric} endpoint={studioEndpoint}
               onPassed={receiptId => submit({ kind: "studio", receiptId })} />}
           {step?.kind === "complete" && view && <div className="oc-lesson-widget">
-            <h2>{step.mastered ? "Skill mastered" : "Progress saved"}</h2>
+            <h2>{step.mastered ? "Skill mastered" : "Transfer complete"}</h2>
             <p>{step.transferResults.filter(Boolean).length} of 2 transfer checks passed.</p>
             <div className="oc-lesson-actions">
               <TactileLink href={dashboard + "?" + new URLSearchParams({ progress: "lesson:" + view.runId })}>

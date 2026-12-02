@@ -130,7 +130,7 @@ export function OnboardingFlow({
     : draft.step === 2 ? !!draft.primaryGoal : subjectChoicesSchema.safeParse(draft.focusSubjects).success;
 
   return (
-    <main className="oc-onboarding">
+    <main className="oc-onboarding" data-account={email ? "" : undefined}>
       <div className="oc-onboarding-progress">
         <span>Step {draft.step} of 4</span>
         <ProgressBar value={draft.step * 25} label="Onboarding progress" />

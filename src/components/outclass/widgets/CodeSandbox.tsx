@@ -112,7 +112,7 @@ export function CodeSandbox({
   exercise, title, concept, busy, onPass,
 }: {
   exercise: SandboxExercise;
-  title: string;
+  title?: string;
   concept: string;
   busy: boolean;
   onPass: (evidence: SandboxEvidence) => void;
@@ -146,7 +146,7 @@ export function CodeSandbox({
 
   return (
     <div className="oc-lesson-widget">
-      <h2>{title}</h2>
+      {title && <h2>{title}</h2>}
       <p>{concept}</p>
       <div className="oc-sandbox-toolbar" aria-label="Sandbox modes">
         {modes.map(option => <button type="button" key={option.id} aria-pressed={option.id === mode}
@@ -201,12 +201,12 @@ export function CodeSandbox({
       </button>}
       {result && <TestResults key={runs} result={result} />}
       <div className="oc-lesson-actions">
-        <TactileButton variant="secondary" disabled={!ready || busy}
+        <TactileButton variant={result?.passed ? "secondary" : "primary"} disabled={!ready || busy}
           onClick={() => {
             setResult(gradeSandbox(exercise, evidence));
             setRuns(previous => previous + 1);
           }}>Run test cases</TactileButton>
-        <TactileButton disabled={!result?.passed || busy}
+        <TactileButton variant={result?.passed ? "primary" : "secondary"} disabled={!result?.passed || busy}
           onClick={() => onPass(evidence)}>Continue to transfer</TactileButton>
       </div>
     </div>

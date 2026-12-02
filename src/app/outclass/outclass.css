@@ -1,7 +1,7 @@
 .oc-shell {
   --oc-canvas: #080e1a;
   --oc-surface: #111827;
-  --oc-raised: #151f30;
+  --oc-raised: #192234;
   --oc-line: #26354c;
   --oc-text: #f1f5fd;
   --oc-muted: #aebbd0;
@@ -71,6 +71,9 @@
 .oc-nav-preview { color: var(--oc-muted); }
 .oc-nav-preview:hover,
 .oc-nav-sign-in:hover { color: var(--oc-blue-light); }
+
+.oc-shell:has(.oc-lesson, .oc-diagnostic, .oc-review-form, .oc-onboarding[data-account])
+  :is(.oc-nav-preview, .oc-nav-sign-in) { display: none; }
 
 .oc-sound {
   display: grid;
@@ -168,14 +171,14 @@
 .oc-button--primary:hover { background: #2d66dc; }
 
 .oc-button--secondary {
-  border-color: var(--oc-line);
-  border-bottom-color: #090f1b;
-  background: var(--oc-raised);
-  color: var(--oc-text);
+  border-bottom-width: 1px;
+  background: transparent;
+  color: #c4dcff;
 }
 
-.oc-button--secondary:hover { border-color: #48618b; }
+.oc-button--secondary:hover { background: var(--oc-raised); }
 .oc-button:disabled { cursor: default; opacity: 0.62; }
+.oc-nowrap, .oc-grade-chip { white-space: nowrap; }
 
 .oc-card {
   min-width: 0;

@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import { seededLesson } from "../generation/fallback";
 import { codeSandboxSchema, domainSandboxSchema, interactiveVisualSchema, isUsableLesson, visualBridgeSchema, type Question } from "../generation/schemas";
 import { seededSandbox, seededVisual } from "../generation/simulations";
+import { readTransferChoice } from "../generation/transfer-choice";
 import type { OutclassSkillNode } from "../types";
-import { passesAnalogy, transferChoices, visualPairs } from "./checks";
+import { passesAnalogy, visualPairs } from "./checks";
 import { lessonRouteId, readLessonRouteId } from "./route-id";
 import { evaluateSandboxExpression, gradeSandbox, makeSandbox, sandboxSnippet, sandboxTrace } from "./sandbox";
 
@@ -16,7 +17,7 @@ describe("Outclass lesson launch and transfer", () => {
     prompt: "Which value is larger?", options: ["One", "Four", "Three", "Two"], correctIndex: 1,
     explanation: "Four exceeds the other values.", transferHook: "Use a number line.", estimatedSeconds: 20,
   };
-  const lesson = seededLesson(source, target, question, question, "Compare the value at the end of each pattern.", "visual_bridge");
+  const lesson = seededLesson(source, target, question, question, "Compare the value at the end of each pattern.", "visual_bridge")!;
 
   it("validates stable links and different skill IDs", () => {
     expect(readLessonRouteId(lessonRouteId(first, second, "visual_bridge"))).toEqual({
@@ -34,13 +35,25 @@ describe("Outclass lesson launch and transfer", () => {
     expect(passesAnalogy(widget, [0, 1, 2], [0, 1])).toBe(false);
   });
 
-  it("uses the seeded multiple-choice options and a separate reasoning exercise", () => {
-    expect(transferChoices(lesson, 0)).toMatchObject({
+  it("uses two distinct seeded multiple-choice questions with their own options", () => {
+    expect(readTransferChoice(lesson.transfer[0])).toMatchObject({
       prompt: question.prompt, options: question.options, correctIndex: question.correctIndex,
     });
-    const reasoning = transferChoices(lesson, 1);
-    expect(reasoning.options[reasoning.correctIndex]).toBe(lesson.transfer[1].expectedResponse);
-    expect(new Set(reasoning.options).size).toBe(reasoning.options.length);
+    const transfer = readTransferChoice(lesson.transfer[1])!;
+    expect(transfer.prompt).not.toBe(question.prompt);
+    expect(transfer.options[transfer.correctIndex]).toBe(lesson.transfer[1].expectedResponse);
+    expect(new Set(transfer.options).size).toBe(4);
+    expect(transfer.options).not.toContain(question.explanation);
+  });
+
+  it("matches numbered decimal answers without treating them as integer answers", () => {
+    const question = {
+      prompt: "How many cups?\n1. 1\n2. 1.5\n3. 2\n4. 3",
+      expectedResponse: "1.5. Add one half cup to one cup.",
+    };
+    expect(readTransferChoice(question)?.correctIndex).toBe(1);
+    expect(readTransferChoice({ ...question, expectedResponse: "1.75" })).toBeNull();
+    expect(readTransferChoice({ ...question, prompt: "How many cups?" })).toBeNull();
   });
 
   it("accepts executable domain problems and keeps legacy full programs readable", () => {

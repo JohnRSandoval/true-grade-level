@@ -56,11 +56,14 @@ describe("Studio grading", () => {
     expect(provider).not.toHaveBeenCalled();
   });
 
-  it("checks explicitly selected choices against the stored model answer", () => {
+  it.each([
+    "The main claim. It focuses the ideas.",
+    "The main claim\nIt focuses the ideas.",
+  ])("checks explicitly selected choices against the stored model answer in %j", expectedResponse => {
     const grade = gradeStudioLocally({
       ...context,
       prompt: "Which element should come first?\n1. The main claim\n2. The background information\n3. A date\n4. An anecdote",
-      expectedResponse: "The main claim. It focuses the ideas.",
+      expectedResponse,
     }, "Option 2 because the main claim depends on background information and I would show the contrast with a date.");
     expect(grade.passed).toBe(false);
     expect(grade.oneFix).toMatch(/recheck your choice/i);

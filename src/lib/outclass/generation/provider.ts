@@ -1,6 +1,7 @@
 import OpenAI from "openai";
 import { zodTextFormat } from "openai/helpers/zod";
 import type { z } from "zod";
+import { outclassOpenAIModel } from "../openai-model";
 
 const instructions = "Write age-appropriate learning content. Use the supplied skill descriptions as reference data. "
   + "Return concise, original content with one defensible answer per multiple-choice item and plausible distractors. "
@@ -14,13 +15,13 @@ export function createGenerationProvider() {
   if (!apiKey) return null;
   const client = new OpenAI({ apiKey, timeout: 15_000, maxRetries: 0 });
   return async <Output>(schema: z.ZodType<Output>, name: string, input: object): Promise<unknown> => {
-    const model = process.env.OUTCLASS_OPENAI_MODEL
-      || (name === "outclass_code_lesson" ? "gpt-4.1-mini" : "gpt-5-mini");
+    const model = outclassOpenAIModel();
     const response = await client.responses.create({
       model,
       instructions,
       input: JSON.stringify(input),
       max_output_tokens: 4200,
+      ...(model === "gpt-6-luna" && { reasoning: { effort: "low" as const } }),
       ...(model.startsWith("gpt-5-mini") && { reasoning: { effort: "minimal" as const } }),
       store: false,
       text: { format: zodTextFormat(schema, name) },

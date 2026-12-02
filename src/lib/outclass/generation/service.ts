@@ -2,10 +2,10 @@ import { createHash, randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, OutclassItem, OutclassSkillNode } from "../types";
 import { formatGradeEquivalent } from "../grades";
-import { bridgeConcept, seededLesson } from "./fallback";
+import { bridgeConcept, seededLesson, seededTransfer } from "./fallback";
 import { getValidatedGeneration, type GenerationProvider } from "./provider";
 import {
-  isUsableLesson, isUsableQuestion, lessonSchema, lessonSchemaForWidget,
+  isUsableGeneratedQuestion, isUsableLesson, isUsableQuestion, lessonSchema, lessonSchemaForWidget,
   publicQuestionSchema, questionBatchSchema, questionSchema,
   type Lesson, type LessonRequest, type Question, type QuestionRequest,
 } from "./schemas";
@@ -51,6 +51,12 @@ async function bankQuestions(db: Db, node: string, { band, fallback, includeUnav
   const { data, error } = await query.order("id");
   if (error) throw error;
   return questionRows(data);
+}
+
+export async function replacementTransfer(db: Db, targetId: string, excludedPrompts: string[]) {
+  const [target, rows] = await Promise.all([skillNode(db, targetId), bankQuestions(db, targetId, {})]);
+  const questions = rows.sort((a, b) => Number(a.is_ai_generated) - Number(b.is_ai_generated)).map(row => row.payload);
+  return seededTransfer(target.slug, excludedPrompts, questions, questions[0]?.mentalMathOnly);
 }
 
 async function runOnce<T>(db: Db, key: string, work: () => Promise<T | null>): Promise<T | null> {
@@ -105,7 +111,7 @@ export async function generateQuestion(db: Db, request: QuestionRequest, provide
         difficulty: band,
         calibration: "Difficulty is an initial IRT estimate. -3 is introductory, 0 is typical for the skill, +3 is challenging.",
         excludePrompts: [...seenPrompts].slice(0, 36),
-      }, ({ items }) => items.length === needed && items.every(isUsableQuestion)
+      }, ({ items }) => items.length === needed && items.every(isUsableGeneratedQuestion)
         && new Set(items.map(item => item.prompt.toLowerCase())).size === items.length
         && items.every(item => !seenPrompts.has(item.prompt.toLowerCase())));
       if (!output) return null;
@@ -210,6 +216,9 @@ export async function generateLesson(
         target: describeSkill(target),
         bridge: concept,
         widget,
+        transfer: widget === "studio_critique"
+          ? "Use two open-response prompts that ask the learner to apply the skill in different examples."
+          : "End each transfer prompt with four numbered choices, one per line from 1. through 4. Each choice must answer that same question in the same form. Independently verify that exactly one choice is correct. Start expectedResponse with the correct choice verbatim, followed by a newline and the explanation.",
         ...(widget === "code_sandbox" && {
           sandbox: "Choose a specific real-world micro-problem that applies the target skill. Use 1–4 descriptive camelCase variables and a descriptive resultName. Explain the setup and units in scenario. Each testCases entry has a scenario label, values in the same order as variables, and a numeric or boolean expectedOutput. Include at least three distinct cases with different outputs and a boundary case. Verify solutionExpression and buggyExpression against every case. The solution must reference every variable, and the buggy expression must model a plausible misconception that fails at least one test. For conditional probability, use counts of success and failure within the filtered group and compute success count divided by group size. Avoid generic trigger checks or hard-coded test answers. Expressions only: arithmetic, comparisons, boolean operators, or conditionals. No function calls, arrays, property access, assignments, loops, or randomness.",
         }),
@@ -235,12 +244,16 @@ export async function generateLesson(
     if (finished) return finished;
   }
 
-  const [anchor, practice] = await Promise.all([
-    bankQuestions(db, source.id, { fallback: true }).then(rows => rows[0]?.payload),
-    bankQuestions(db, target.id, { fallback: true }).then(rows => rows[0]?.payload),
+  const [anchor, targetQuestions] = await Promise.all([
+    bankQuestions(db, source.id, { fallback: true }).then(rows => rows.map(row => row.payload).find(isUsableGeneratedQuestion)),
+    bankQuestions(db, target.id, { fallback: true }).then(rows => rows.map(row => row.payload).filter(isUsableGeneratedQuestion)),
   ]);
+  const [practice, ...alternatives] = targetQuestions;
   if (!anchor || !practice) throw new GenerationError(503, "A lesson is temporarily unavailable for these skills.");
-  const lesson = seededLesson(source, target, anchor, practice, concept, widget);
+  const lesson = seededLesson(source, target, anchor, practice, concept, widget, alternatives);
+  if (!lesson || !isUsableLesson(lesson, widget)) {
+    throw new GenerationError(503, "A lesson is temporarily unavailable for these skills.");
+  }
   const id = await store(lesson, false);
   if (!id) throw new GenerationError(503, "A lesson is temporarily unavailable for these skills.");
   return { id, lesson, source: "fallback" };

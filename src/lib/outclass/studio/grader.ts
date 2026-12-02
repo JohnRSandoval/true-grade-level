@@ -1,3 +1,4 @@
+import { readTransferChoice } from "../generation/transfer-choice";
 import { studioModelGradeSchema } from "./contracts";
 import type { StudioCriterion, StudioFeedback } from "./contracts";
 import type { OutclassSchoolStatus, OutclassSubjectId } from "../types";
@@ -42,12 +43,10 @@ function isTaskCopy(context: StudioContext, response: string): boolean {
 }
 
 function picksIncorrectOption(context: StudioContext, response: string): boolean {
-  const options = [...context.prompt.matchAll(/^\s*([1-4])\. (.+)$/gm)];
-  const expected = context.expectedResponse?.toLowerCase();
-  if (options.length !== 4 || !expected) return false;
-  const correct = options.find(([, , option]) => expected.startsWith(option.toLowerCase() + "."));
   const selected = response.match(/^(?:option\s+([1-4])\b|([1-4])[.):])(?:\s|$)/i);
-  return Boolean(correct && selected && correct[1] !== (selected[1] ?? selected[2]));
+  if (!selected || !context.expectedResponse) return false;
+  const choice = readTransferChoice({ prompt: context.prompt, expectedResponse: context.expectedResponse });
+  return Boolean(choice && choice.correctIndex + 1 !== Number(selected[1] ?? selected[2]));
 }
 
 function localQuote(response: string, reference: ReadonlySet<string>): string {

@@ -1,11 +1,18 @@
 import { createClient } from "@supabase/supabase-js";
 import { zodTextFormat } from "openai/helpers/zod";
 import { describe, expect, it, vi } from "vitest";
+import type { LessonRunRow } from "../lessons/database";
+import { showLessonRun, submitLessonRun } from "../lessons/service";
 import type { Database, OutclassItem, OutclassSkillNode } from "../types";
 import { seededLesson } from "./fallback";
 import { getValidatedGeneration } from "./provider";
 import { generateLesson, generateQuestion, questionDifficultyBand } from "./service";
-import { lessonSchema, lessonSchemaForWidget, questionBatchSchema, questionRequestSchema, widgetTypes, type Question } from "./schemas";
+import {
+  isUsableGeneratedQuestion, lessonSchema, lessonSchemaForWidget, questionBatchSchema, questionRequestSchema, widgetTypes,
+  type Question,
+} from "./schemas";
+
+vi.mock("server-only", () => ({}));
 
 const source: OutclassSkillNode = {
   id: "c1d24059-057a-4cc7-9e64-3c3aa9938a01", subject_id: "math", slug: "math-ratios",
@@ -31,6 +38,13 @@ const practice: Question = {
   explanation: "Double both quantities to preserve the shade.", estimatedSeconds: 35,
   transferHook: "Scale up a new batch of paint without changing its shade.",
 };
+const brokenSystem: Question = {
+  ...anchor,
+  prompt: "Solve the system: 2x + y = 7 and x - y = 1.",
+  options: ["x=3, y=1", "x=2, y=3", "x=4, y=-1", "x=1, y=5"],
+  correctIndex: 0,
+};
+const fixedSystem: Question = { ...brokenSystem, options: ["x=8/3, y=5/3", ...brokenSystem.options.slice(1)] };
 
 function seededItem(id: string, node: OutclassSkillNode, payload_json: Question): OutclassItem {
   return {
@@ -41,11 +55,12 @@ function seededItem(id: string, node: OutclassSkillNode, payload_json: Question)
   };
 }
 
-function testBank() {
+function testBank(initialRun?: LessonRunRow) {
   const rows = [
     seededItem("c1d24059-057a-4cc7-9e64-3c3aa9938a04", source, anchor),
     seededItem("c1d24059-057a-4cc7-9e64-3c3aa9938a05", target, practice),
   ];
+  let run = initialRun;
   const leases = new Set<string>();
   const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input));
@@ -60,6 +75,19 @@ function testBank() {
         return Response.json(equals("user_id") === learner ? [{ status: "mastered" }] : []);
       case "outclass_transfer_edges":
         return Response.json([{ bridge_concept: concept }]);
+      case "outclass_profiles":
+        return Response.json(equals("user_id") === learner ? [{ xp: 24 }] : []);
+      case "outclass_lesson_runs": {
+        if (!run || Object.entries(filters).some(([key, value]) =>
+          value.startsWith("eq.") && value.slice(3) !== String(run?.[key as keyof LessonRunRow]))) {
+          return Response.json([]);
+        }
+        if (init?.method === "PATCH") {
+          run = { ...run, ...JSON.parse(String(init.body)) };
+          return Response.json(run);
+        }
+        return Response.json([run]);
+      }
       case "outclass_claim_generation": {
         const key = JSON.parse(String(init?.body)).request_key;
         const available = !leases.has(key);
@@ -114,10 +142,63 @@ function testBank() {
 }
 
 describe("strength-to-gap generation", () => {
+  it("skips a bad cached linear-system anchor and retries the generated lesson", async () => {
+    const { db, rows } = testBank();
+    const widget = "visual_bridge";
+    const template = seededLesson(source, target, anchor, practice, concept, widget)!;
+    const badLesson = { ...template, anchor: brokenSystem };
+    const goodLesson = { ...template, anchor: fixedSystem };
+    rows.push({
+      ...rows[1], id: "cached-bad-system", item_type: widget, source_strength_node_id: source.id,
+      is_ai_generated: true, payload_json: badLesson,
+    });
+    const provider = vi.fn().mockResolvedValueOnce(badLesson).mockResolvedValueOnce(goodLesson);
+    const result = await generateLesson(db, learner, {
+      source_strength_node_id: source.id, target_gap_node_id: target.id, user_grade: null, preferred_widget: widget,
+    }, provider);
+    expect(result).toMatchObject({ source: "generated", lesson: { anchor: fixedSystem } });
+    expect(provider).toHaveBeenCalledTimes(2);
+    expect(rows.filter(row => row.is_ai_generated)).toHaveLength(2);
+  });
+
+  it("replaces an unnumbered transfer on resume and refreshes choices before grading", async () => {
+    const widget = "visual_bridge";
+    const lesson = seededLesson(source, target, anchor, practice, concept, widget)!;
+    lesson.transfer[0] = {
+      prompt: "Explain why these colors match.",
+      expectedResponse: "Match the proportions.",
+      hints: ["Compare the ratios.", "Check both colors."],
+    };
+    const timestamp = "2026-12-01T00:00:00Z";
+    const run: LessonRunRow = {
+      id: "c1d24059-057a-4cc7-9e64-3c3aa9938a06", user_id: learner, widget,
+      source_node_id: source.id, target_node_id: target.id, bank_item_id: null,
+      payload_json: lesson, stage: 3, version: 4, state_json: {},
+      created_at: timestamp, updated_at: timestamp, completed_at: null,
+    };
+    const { db } = testBank(run);
+    const route = { widget, sourceId: source.id, targetId: target.id } as const;
+    const stale = await submitLessonRun(db, learner, route, run.id, 4, { kind: "choice", index: 1 });
+    expect(stale).toMatchObject({ stale: true, run: { stage: 3, version: 5, state_json: {} } });
+    const view = await showLessonRun(db, learner, stale.run);
+    expect(view).toMatchObject({
+      stage: 3, version: 5, xp: 24,
+      step: { kind: "transfer", index: 1, choice: { prompt: practice.prompt, options: practice.options } },
+    });
+    const result = await submitLessonRun(db, learner, route, run.id, 5, { kind: "choice", index: practice.correctIndex });
+    expect(result).toMatchObject({
+      stale: false, run: { stage: 4, version: 6, state_json: { transfer_results: [true] } },
+    });
+  });
+
   it.each(widgetTypes)("validates, persists, and reuses a %s lesson", async widget => {
     const { db, rows } = testBank();
-    const lesson = seededLesson(source, target, anchor, practice, concept, widget);
-    const provider = vi.fn().mockResolvedValueOnce("{ malformed").mockResolvedValueOnce(JSON.stringify(lesson));
+    const lesson = seededLesson(source, target, anchor, practice, concept, widget)!;
+    const malformed = { ...lesson, transfer: [
+      { ...lesson.transfer[0], prompt: "Apply the skill to a new example." },
+      widget === "studio_critique" ? { ...lesson.transfer[1], prompt: "Apply the skill to a new example." } : lesson.transfer[1],
+    ] };
+    const provider = vi.fn().mockResolvedValueOnce(malformed).mockResolvedValueOnce(JSON.stringify(lesson));
     const request = {
       source_strength_node_id: source.id, target_gap_node_id: target.id,
       user_grade: 8, preferred_widget: widget,
@@ -150,7 +231,7 @@ describe("strength-to-gap generation", () => {
   it("skips a reported cached lesson and keeps an immutable item ID for new content", async () => {
     const { db, rows } = testBank();
     const widget = "visual_bridge";
-    const first = seededLesson(source, target, anchor, practice, concept, widget);
+    const first = seededLesson(source, target, anchor, practice, concept, widget)!;
     const replacement = { ...first, anchor: { ...first.anchor, prompt: "How much water goes with three cups of rice?" } };
     const provider = vi.fn().mockResolvedValueOnce(first).mockResolvedValueOnce(replacement);
     const request = { source_strength_node_id: source.id, target_gap_node_id: target.id, user_grade: null, preferred_widget: widget } as const;
@@ -172,6 +253,20 @@ describe("strength-to-gap generation", () => {
 });
 
 describe("diagnostic question generation", () => {
+  it("accepts only a unique, correctly keyed solution to a recognized linear system", () => {
+    expect(isUsableGeneratedQuestion(brokenSystem)).toBe(false);
+    expect(isUsableGeneratedQuestion(fixedSystem)).toBe(true);
+    expect(isUsableGeneratedQuestion({ ...fixedSystem, correctIndex: 1 })).toBe(false);
+    expect(isUsableGeneratedQuestion({
+      ...fixedSystem, options: [...fixedSystem.options.slice(0, 3), "(16/6, 10/6)"],
+    })).toBe(false);
+    expect(isUsableGeneratedQuestion({
+      ...fixedSystem,
+      prompt: "Solve the system of linear equations: x + y = 1; x − y = 0.",
+      options: ["(0.5, 0.5)", "(1, 0)", "(0, 1)", "x=1/0, y=0"],
+    })).toBe(true);
+  });
+
   it("rounds difficulty ties consistently with the SQL seed", () => {
     expect(questionDifficultyBand(-0.25)).toBe(-0.5);
     expect(questionDifficultyBand(0.25)).toBe(0.5);

@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { MAX_OUTCLASS_GRADE, MIN_OUTCLASS_GRADE } from "../grades";
 import { isRunnableSandbox } from "../lessons/sandbox";
+import { hasCorrectLinearSystemOption } from "./linear-system-answer";
+import { readTransferChoice } from "./transfer-choice";
 
 export const subjectIds = ["reading", "writing", "math", "science", "engineering", "arts"] as const;
 export const widgetTypes = ["visual_bridge", "code_sandbox", "studio_critique"] as const;
@@ -143,13 +145,19 @@ export function isUsableQuestion(item: Question): boolean {
   return new Set(item.options.map(option => option.toLowerCase())).size === 4;
 }
 
+export function isUsableGeneratedQuestion(item: Question): boolean {
+  return isUsableQuestion(item) && hasCorrectLinearSystemOption(item);
+}
+
 export function isUsableLesson(lesson: Lesson, kind: LessonWidget["kind"]): boolean {
-  if (!isUsableQuestion(lesson.anchor) || lesson.bridge.widget.kind !== kind) return false;
+  if (!isUsableGeneratedQuestion(lesson.anchor) || lesson.bridge.widget.kind !== kind) return false;
   const [first, second] = lesson.transfer;
-  if (first.prompt.toLowerCase() === second.prompt.toLowerCase()) return false;
   const { widget } = lesson.bridge;
+  if (widget.kind === "studio_critique") return first.prompt.toLowerCase() !== second.prompt.toLowerCase();
+  const firstChoice = readTransferChoice(first);
+  const secondChoice = readTransferChoice(second);
+  if (!firstChoice || !secondChoice || firstChoice.prompt.toLowerCase() === secondChoice.prompt.toLowerCase()) return false;
   if (widget.kind === "code_sandbox") return "variables" in widget && isRunnableSandbox(widget);
-  if (widget.kind !== "visual_bridge") return true;
   if (!("visualType" in widget)) return false;
   const { slider, checkpoints } = widget;
   const visualCopy = [widget.instructions, ...checkpoints.map(point => point.observation)].join("\n").toLowerCase();

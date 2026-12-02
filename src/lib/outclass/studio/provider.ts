@@ -2,6 +2,7 @@ import "server-only";
 
 import OpenAI from "openai";
 import { zodTextFormat } from "openai/helpers/zod";
+import { outclassOpenAIModel } from "../openai-model";
 import { studioModelGradeSchema } from "./contracts";
 import type { StudioProvider } from "./grader";
 
@@ -20,8 +21,10 @@ export function createStudioProvider(): StudioProvider | null {
 
   const client = new OpenAI({ apiKey, maxRetries: 0 });
   return async ({ context, response }, signal) => {
+    const model = outclassOpenAIModel();
     const result = await client.responses.create({
-      model: process.env.OUTCLASS_STUDIO_OPENAI_MODEL || "gpt-4.1-mini",
+      model,
+      ...(model === "gpt-6-luna" && { reasoning: { effort: "none" as const } }),
       instructions,
       input: JSON.stringify({ ...context, response }),
       store: false,

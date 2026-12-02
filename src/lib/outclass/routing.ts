@@ -30,7 +30,7 @@ export function outclassPath(path: string, brandedHost: boolean): string {
 }
 
 export function isProtectedOutclassPath(pathname: string): boolean {
-  return ["/dashboard", "/diagnostic", "/learn"].some(
+  return ["/dashboard", "/diagnostic", "/learn", "/review"].some(
     (root) => pathname === root || pathname.startsWith(root + "/"),
   );
 }

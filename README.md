@@ -53,13 +53,15 @@ The signed-in account shell creates a profile on first visit. Learners can read 
 
 ### Outclass onboarding and generation
 
-Apply migrations through `007_outclass_full_grade_range.sql`, run `supabase/seed_outclass.sql`, then run `supabase/seed_outclass_items.sql`. This adds K–5 and College Years 4–6 graph content while keeping the existing college tier and node IDs. Set `OUTCLASS_SUPABASE_SECRET_KEY` on the server if Outclass uses a dedicated project. A shared project can reuse the pilot's server-side key. Set `OPENAI_API_KEY` for dynamic generation and optionally override `OUTCLASS_OPENAI_MODEL`. The seed supplies a fallback question for each starter skill and supports lessons if OpenAI is unavailable. Starter difficulty values are initial estimates pending response calibration.
+Apply migrations through `008_outclass_progress.sql`, run `supabase/seed_outclass.sql`, then run `supabase/seed_outclass_items.sql`. This adds K–5 and College Years 4–6 graph content while keeping the existing college tier and node IDs. Set `OUTCLASS_SUPABASE_SECRET_KEY` on the server if Outclass uses a dedicated project. A shared project can reuse the pilot's server-side key. Set `OPENAI_API_KEY` for dynamic generation and optionally override `OUTCLASS_OPENAI_MODEL`. The seed supplies a fallback question for each starter skill and supports lessons if OpenAI is unavailable. Starter difficulty values are initial estimates pending response calibration.
 
 The generation API accepts a verified Supabase bearer token at `/api/outclass/generate-question` and `/api/outclass/generate-lesson`. For same-origin browser calls on the shared True Grade Level host, use `/outclass/api/generate-question` and `/outclass/api/generate-lesson` so the browser sends the scoped Outclass cookie. A branded Outclass host uses `/api/outclass/*` for same-origin calls. The question response contains only learner-facing fields. The grading key stays in the server-side bank.
 
 Onboarding lets users opt into importing an owned or explicitly shared True Grade Level result through `?import=<slug>` or the `true-grade-level-result-slug` local storage key. The profile stores four normalized subject priors for the diagnostic runner. The import does not award skill mastery.
 
 Schooling covers kindergarten through Grade 12 and College Years 1–6. Profiles encode kindergarten as 0, College Years 1–6 as 13–18, and out of school as a null grade. The guardian path covers Elementary, Middle School, and other learners who indicate they are under 13. It uses a confirmed guardian email and explicit approval before saving school and goal data. The browser-only draft resumes on the original browser and expires after one hour. Independent guardian verification and the production consent process are separate launch work. The duration selection hands off to the diagnostic route where the adaptive runner will be added.
+
+Outclass progress writes use server-scored outcomes and a stable event key per completed activity. The dashboard reports mastery recorded in the past seven days. Streaks follow UTC calendar days. A new mastery schedules review after one day. Successful reviews extend the interval to 3, 7, and 21 days. A missed review restarts at one day.
 
 ## Pilot measurements
 

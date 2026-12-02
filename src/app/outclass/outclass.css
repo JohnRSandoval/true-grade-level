@@ -354,6 +354,22 @@
 .oc-account .oc-account-switch { margin-block: 18px 0; }
 .oc-account .oc-account-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
 
+.oc-review-form { display: grid; gap: 15px; margin-bottom: 17px; }
+.oc-review-form fieldset { display: grid; gap: 7px; }
+.oc-review-form legend { margin-bottom: 9px; font-weight: 650; }
+.oc-review-form label {
+  display: flex;
+  min-height: 42px;
+  align-items: center;
+  gap: 9px;
+  border: 1px solid var(--oc-line);
+  border-radius: 8px;
+  padding: 7px 10px;
+  cursor: pointer;
+}
+.oc-review-form input { accent-color: var(--oc-cobalt); }
+.oc-review-form label:has(input:checked) { border-color: var(--oc-cobalt); background: var(--oc-raised); }
+
 @media (max-width: 950px) {
   .oc-width { width: calc(100% - 56px); }
   .oc-hero-break { display: none; }

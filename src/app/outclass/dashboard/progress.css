@@ -1,0 +1,73 @@
+.oc-dashboard {
+  width: min(760px, calc(100% - 40px));
+}
+
+.oc-progress-panels {
+  display: grid;
+  gap: 14px;
+  margin-top: 18px;
+}
+
+.oc-progress-card { padding: clamp(18px, 4vw, 27px); }
+.oc-progress-card h2 { font-size: 1.15rem; font-weight: 700; }
+.oc-progress-card .oc-button { margin-top: 0; }
+
+.oc-progress-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 18px;
+  margin-top: 15px;
+}
+.oc-progress-stats dt { color: var(--oc-muted); font-size: 0.78rem; }
+.oc-progress-stats dd { display: flex; align-items: center; gap: 4px; font-size: 1.22rem; font-weight: 700; }
+.oc-progress-stats svg, .oc-upgrade-numbers svg { color: var(--oc-amber); }
+.oc-progress-card .oc-time-to-mastery { margin-bottom: 0; font-size: 0.82rem; }
+
+.oc-badge-drawer summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.oc-badge-drawer summary > span { margin-left: auto; color: var(--oc-muted); font-size: 0.8rem; font-weight: 500; }
+.oc-badge-drawer ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(205px, 100%), 1fr)); gap: 9px; margin-top: 16px; }
+.oc-badge-drawer li { display: grid; gap: 3px; border: 1px solid var(--oc-line); border-radius: 8px; padding: 11px; }
+.oc-badge-drawer li span { color: var(--oc-blue-light); font-size: 0.76rem; }
+.oc-badge-drawer li p { margin: 0; font-size: 0.8rem; }
+
+.oc-progress-receipt, .oc-badge-toast {
+  border: 1px solid var(--oc-line);
+  border-radius: 9px;
+  padding: 11px 15px;
+  background: var(--oc-raised);
+}
+.oc-progress-receipt > span { margin-left: 12px; color: var(--oc-blue-light); }
+.oc-progress-receipt p { margin-bottom: 0; }
+.oc-badge-toast { color: #adf2d9; }
+
+.oc-upgrade-dialog {
+  position: fixed;
+  margin: auto;
+  width: min(420px, calc(100% - 36px));
+  max-height: calc(100svh - 32px);
+  overflow: auto;
+  border: 1px solid var(--oc-line);
+  border-radius: 15px;
+  padding: 24px;
+  background: var(--oc-surface);
+  color: var(--oc-text);
+}
+.oc-upgrade-dialog::backdrop { background: #080e1ad9; }
+.oc-upgrade-dialog h2 { font-size: 1.65rem; font-weight: 700; }
+.oc-upgrade-dialog ul { margin-block: 14px; }
+.oc-upgrade-dialog li span { color: var(--oc-muted); }
+
+.oc-mini-graph { width: 105px; height: 105px; }
+.oc-mini-graph polygon { fill: #162d50; stroke: var(--oc-line); }
+.oc-mini-graph line { stroke: var(--oc-line); }
+.oc-mini-graph circle { fill: var(--oc-muted); }
+.oc-mini-graph-active circle { fill: var(--oc-emerald); }
+.oc-mini-graph-active line { stroke: var(--oc-emerald); stroke-width: 2; }
+.oc-upgrade-numbers, .oc-upgrade-numbers span { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.oc-upgrade-numbers { gap: 14px; margin-bottom: 15px; }

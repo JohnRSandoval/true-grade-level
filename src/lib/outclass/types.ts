@@ -21,6 +21,7 @@ export type OutclassProfile = {
   streak_days: number;
   last_active_date: string | null;
   learning_velocity: number;
+  avg_days_to_mastery: number | null;
   parent_email: string | null;
   imported_subject_priors: Json | null;
 };
@@ -52,6 +53,9 @@ export type OutclassUserSkillState = {
   irt_theta: number;
   status: OutclassMasteryStatus;
   next_review_at: string | null;
+  first_practiced_at: string | null;
+  mastered_at: string | null;
+  review_stage: number;
   updated_at: string;
 };
 
@@ -84,6 +88,21 @@ export type OutclassUserAchievement = {
   user_id: string;
   achievement_id: string;
   unlocked_at: string;
+};
+
+export type OutclassProgressEvent = {
+  user_id: string;
+  event_key: string;
+  kind: "lesson" | "diagnostic" | "review";
+  occurred_at: string;
+  context: Json;
+  xp_awarded: number;
+  streak_days: number;
+  streak_advanced: boolean;
+  upgraded_skills: Json;
+  grade_up_subjects: OutclassSubjectId[];
+  earned_achievements: string[];
+  observed_mastery_seconds: number[];
 };
 
 type Table<Row, Required extends keyof Row, Relationships extends object[] = []> = {
@@ -127,12 +146,17 @@ export type Database = {
       outclass_user_achievements: Table<OutclassUserAchievement, "user_id" | "achievement_id", [
         Relationship<"outclass_user_achievements_achievement_id_fkey", "achievement_id", "outclass_achievements">,
       ]>;
+      outclass_progress_events: Table<OutclassProgressEvent, "user_id" | "event_key" | "kind" | "xp_awarded" | "streak_days" | "streak_advanced">;
     };
     Views: Record<never, never>;
     Functions: {
       outclass_take_generation_request: { Args: { learner_id: string }; Returns: boolean };
       outclass_claim_generation: { Args: { request_key: string; request_token: string }; Returns: boolean };
       outclass_release_generation: { Args: { request_key: string; request_token: string }; Returns: undefined };
+      outclass_record_progress: {
+        Args: { learner_id: string; activity_key: string; activity_kind: string; results: Json; activity_context: Json };
+        Returns: Json;
+      };
     };
     Enums: {
       outclass_school_status: OutclassSchoolStatus;

@@ -255,7 +255,7 @@ insert into public.outclass_achievements (id, title, description)
 values
   ('first-map', 'First map', 'Complete your first diagnostic.'),
   ('first-mastery', 'First mastery', 'Master your first skill.'),
-  ('first-bridge', 'First bridge', 'Complete a lesson that connects two subjects.'),
+  ('first-bridge', 'First Bridge Built', 'Complete your first strength-to-gap lesson.'),
   ('first-review', 'Make it stick', 'Complete your first scheduled review.'),
   ('first-upgrade', 'Skill upgrade', 'Raise a skill to a higher tier.'),
   ('three-day-streak', 'Three-day streak', 'Practice three days in a row.'),

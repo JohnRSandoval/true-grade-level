@@ -1,0 +1,5 @@
+.oc-pin-field { display: grid; gap: 7px; width: fit-content; }
+.oc-pin-entry { position: relative; display: inline-flex; width: fit-content; gap: 8px; }
+.oc-pin-entry span { display: grid; place-items: center; width: 45px; height: 50px; border-radius: 10px; background: #121928; border: 1px solid #546078; color: #e8dfff; font-size: 1.5rem; }
+.oc-pin-entry:focus-within span[data-active="true"] { outline: 2px solid #baa8fa; outline-offset: 2px; }
+.oc-pin-entry input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; opacity: 0; }

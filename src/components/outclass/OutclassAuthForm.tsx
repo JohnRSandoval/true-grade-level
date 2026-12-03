@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AppleAccountButton } from "./AppleAccountButton";
 import { getOutclassHost } from "@/lib/outclass/auth";
 import { isOutclassAuthConfigured } from "@/lib/outclass/auth-client";
 import { outclassEnrollment } from "@/lib/outclass/enrollment";
@@ -30,14 +31,15 @@ export async function OutclassAuthForm({
   const enrollment = outclassEnrollment();
   const validNotice = notice && Object.hasOwn(notices, notice) ? notices[notice] : undefined;
   const message = configured ? validNotice : notices.config;
-  const signupUrl = outclassPath("/onboarding", brandedHost);
+  const guardian = destination === "/guardian" || destination === "/onboarding?role=guardian";
+  const signupUrl = outclassPath(guardian ? "/onboarding?role=guardian" : "/onboarding", brandedHost);
   const authUrl = outclassPath("/auth", brandedHost);
 
   return (
     <main className="oc-account">
       <OutclassCard className="oc-account-card">
-        <h1>Sign in to Outclass</h1>
-        <p>Pick up where you left off.</p>
+        <h1>{guardian ? "Guardian login" : "Sign in to Outclass"}</h1>
+        <p>{guardian ? "Sign in to manage your family’s learner profiles." : "Pick up where you left off."}</p>
         {message && (
           <p role="status" className="oc-auth-message">
             {message}
@@ -64,6 +66,7 @@ export async function OutclassAuthForm({
         {enrollment.publicEmail && <p className="oc-account-switch">
           <Link className="oc-inline-link" href={outclassPath("/auth/recovery", brandedHost)}>Forgot password?</Link>
         </p>}
+        {enrollment.apple && <AppleAccountButton brandedHost={brandedHost} next={destination} />}
         {enrollment.google && <form action={authUrl} method="post" className="oc-auth-form oc-auth-fields">
           <input type="hidden" name="mode" value="login" />
           <input type="hidden" name="next" value={destination} />
@@ -76,7 +79,7 @@ export async function OutclassAuthForm({
           <TactileButton disabled={!configured} type="submit" variant="secondary">Continue with Google</TactileButton>
         </form>}
         <p className="oc-account-switch">
-          New to Outclass? <Link className="oc-inline-link" href={signupUrl}>Create an account</Link>
+          New to Outclass? <Link className="oc-inline-link" href={signupUrl}>{guardian ? "Create a guardian account" : "Create an account"}</Link>
         </p>
       </OutclassCard>
     </main>

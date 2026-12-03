@@ -4,6 +4,8 @@
   padding-block: clamp(28px, 6vw, 68px);
 }
 
+.oc-shell:has(.oc-family) .oc-nav-sign-in { display: none; }
+.oc-family > .oc-otto-guidance { margin-bottom: 18px; }
 .oc-family[hidden] { display: none; }
 .oc-family h1, .oc-family h2, .oc-family h3 {
   color: var(--oc-text);

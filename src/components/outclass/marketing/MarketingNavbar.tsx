@@ -8,6 +8,7 @@ const home = marketingPath("/");
 const marketingLinks: MarketingNavLink[] = [
   { label: "How it works", href: home + "#how-it-works", fragment: true },
   { label: "Free tools", href: home + "#free-tools", fragment: true },
+  { label: "iPhone app", href: marketingPath("/download") },
   { label: "Blog", href: marketingPath("/blog") },
 ];
 const signIn = { label: "Sign in", href: marketingPath("/login") };

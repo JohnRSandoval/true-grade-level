@@ -21,7 +21,7 @@ export default function PrivacyPage() {
       <section>
         <h2>AI prompts and feedback</h2>
         <p>When AI features are enabled, Outclass can send skill context to OpenAI to generate questions or bridge lessons. It can also send independent learners’ written submissions with the prompt and rubric for feedback. Outclass scores Studio submissions from guardian-managed learners locally. Keep names, contact details, and other private information out of lesson responses. Outclass does not sell student data.</p>
-        <p>When you choose to send a question in the iOS study companion, Outclass shares your recent chat, current activity and learning strengths with OpenAI to generate a reply. The conversation is kept in the open sheet and clears when you close it.</p>
+        <p>When you choose to send a question to Ask Otto on the web or in the iOS app, Outclass shares your recent chat, current activity and learning strengths with OpenAI to generate a reply. The conversation is kept in the open sheet and clears when you close it.</p>
       </section>
       <section>
         <h2>Cookies and email preferences</h2>
@@ -37,7 +37,7 @@ export default function PrivacyPage() {
       </section>
       <section>
         <h2>Privacy and deletion requests</h2>
-        <p>On iOS you can permanently delete your account from Profile or your guardian account screen. Deletion also removes the learning records and managed learner profiles associated with that account.</p>
+        <p>On the web and iOS, you can permanently delete your account from Profile or your guardian account screen. Deletion also removes the learning records and managed learner profiles associated with that account.</p>
         <p>Contact Outclass about reviewing, correcting, or deleting your account information. Parents and guardians should use the email associated with their guardian account. Keep passwords and assessment answers out of the request.</p>
         <p><OutclassContact /></p>
       </section>

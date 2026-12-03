@@ -39,6 +39,7 @@ export default async function LearnPage({ params }: { params: Promise<{ lessonId
   const initial = latest ? await showLessonRun(db, learnerId, latest) : null;
 
   return <LessonRunner
+    skillId={target.id} brandedHost={brandedHost}
     initial={initial}
     startingXp={profile?.xp ?? 0}
     source={source.title}

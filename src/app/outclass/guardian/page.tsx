@@ -4,6 +4,9 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { GuardianChildForm } from "@/components/outclass/GuardianChildForm";
+import { GuardianPin } from "@/components/outclass/GuardianPin";
+import { DeleteAccount } from "@/components/outclass/profile/DeleteAccount";
+import { OttoSpeechBubble } from "@/components/outclass/otto/OttoSpeechBubble";
 import { GuardianSessionGuard } from "@/components/outclass/GuardianSessionGuard";
 import { MasteryHexChart } from "@/components/outclass/MasteryHexChart";
 import { DiagnosticHistory } from "@/components/outclass/profile/DiagnosticHistory";
@@ -54,7 +57,7 @@ async function ChildInsights({ child, brandedHost, subjects }: {
     db.from("outclass_skill_nodes").select("*").order("grade_equivalent").order("slug"),
     db.from("outclass_user_skill_states").select("skill_node_id,status,mastery_prob").eq("user_id", child.id),
     db.from("outclass_diagnostic_sessions").select("completed_at,subject_scores_json").eq("user_id", child.id)
-      .eq("status", "completed").order("completed_at", { ascending: false }).limit(1).maybeSingle(),
+      .eq("status", "completed").neq("duration_minutes", 3).order("completed_at", { ascending: false }).limit(1).maybeSingle(),
     db.from("outclass_progress_events").select("upgraded_skills,observed_mastery_seconds").eq("user_id", child.id)
       .gte("occurred_at", new Date(now - 7 * 86_400_000).toISOString()),
   ]);
@@ -75,7 +78,7 @@ async function ChildInsights({ child, brandedHost, subjects }: {
   return <>
     <div className="oc-family-progress">
       <section aria-labelledby="guardian-mastery-heading">
-        <h2 id="guardian-mastery-heading">Mastery by subject</h2>
+        <h2 id="guardian-mastery-heading">Mastery constellation</h2>
         <MasteryHexChart grades={grades} subjects={subjects} />
       </section>
       <dl className="oc-family-stats">
@@ -123,8 +126,7 @@ export default async function GuardianDashboard({ searchParams }: { searchParams
       {message && <p role="alert">{message}</p>}
       <form action={action} method="post" className="oc-family-form">
         <input type="hidden" name="action" value="unlock" />
-        <label>Guardian PIN<input name="pin" type="password" inputMode="numeric" pattern="[0-9]{4}"
-          minLength={4} maxLength={4} autoComplete="off" required /></label>
+        <GuardianPin />
         <TactileButton type="submit">Unlock</TactileButton>
       </form>
       <a className="oc-inline-link" href={outclassPath("/dashboard", brandedHost)}>Back to child mode</a>
@@ -146,7 +148,7 @@ export default async function GuardianDashboard({ searchParams }: { searchParams
   return <main className="oc-family" id="outclass-guardian-dashboard">
     <GuardianSessionGuard />
     <header className="oc-family-header">
-      <div><h1>Guardian dashboard</h1><p>Follow each learner’s progress and hand off this device when it’s time to learn.</p></div>
+      <div><h1>Guardian dashboard</h1></div>
       <form method="post" action={outclassPath("/auth", brandedHost)}>
         <input type="hidden" name="mode" value="logout" />
         <TactileButton type="submit" variant="secondary"><LogOut size={16} aria-hidden="true" /> Sign out</TactileButton>
@@ -154,6 +156,7 @@ export default async function GuardianDashboard({ searchParams }: { searchParams
     </header>
     {message && <p className="oc-family-notice" role="status">{message}</p>}
     {children.error ? <p role="alert">Learner profiles couldn’t load. Please refresh.</p> : <>
+      {child && <OttoSpeechBubble mood="welcome">You’re viewing {child.display_name}’s map. Switch to child mode when it’s their turn to learn.</OttoSpeechBubble>}
       <nav className="oc-family-profiles" aria-label="Learner profiles">
         {profiles.map(profile => <a className="oc-family-profile-tab" key={profile.id}
           href={base + "?" + new URLSearchParams({ child: profile.id })} aria-current={profile.id === child?.id ? "page" : undefined}>
@@ -177,8 +180,9 @@ export default async function GuardianDashboard({ searchParams }: { searchParams
         </header>
         <ChildInsights child={child} brandedHost={brandedHost} subjects={subjects} />
       </OutclassCard> : <OutclassCard className="oc-family-empty">
-        <h2>Add your first learner</h2><p>Choose a nickname, grade, and focus subjects. Each learner gets a separate skill map.</p>
+        <h2>Add your first learner</h2><OttoSpeechBubble mood="welcome">Choose a nickname, grade and focus subjects. I’ll help each learner build their own map.</OttoSpeechBubble>
       </OutclassCard>}
     </>}
+    <DeleteAccount brandedHost={brandedHost} />
   </main>;
 }

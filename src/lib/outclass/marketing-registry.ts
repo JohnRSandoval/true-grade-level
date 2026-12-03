@@ -5,6 +5,7 @@ type MarketingPage = { path: string; title: string; section: string; lastModifie
 
 export const marketingPages: readonly MarketingPage[] = [
   { path: "/", title: "Learn from what you already know.", section: "Map your skills" },
+  { path: "/download", title: "Outclass for iPhone", section: "Get the app" },
   ...Object.values(outclassPersonas).map(persona => ({
     path: persona.path, title: persona.metaTitle, section: persona.audience,
   })),

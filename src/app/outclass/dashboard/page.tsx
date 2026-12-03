@@ -108,7 +108,7 @@ export default async function OutclassDashboard({
       event={receipt?.data ? progressCelebration(receipt.data) : null}
       childMode={isChild ? { name: profile.data?.display_name ?? null, guardian: outclassPath("/guardian", brandedHost) } : undefined}
       panels={{
-        learn: <LearnPanel path={path} bridges={bridges} points={points} subjects={core} hasBaseline={Boolean(baseline || history.length)}
+        learn: <LearnPanel mapSubjects={subjects} grades={grades} path={path} bridges={bridges} points={points} subjects={core} hasBaseline={Boolean(baseline || history.length)}
           dailyGoal={dailyGoal} review={review} momentum={momentum} brandedHost={brandedHost} />,
         map: <>
           {baseline && <ImportedSprintBaseline responses={baseline} bridge={originalBridge ?? bridges[0] ?? null} brandedHost={brandedHost} />}

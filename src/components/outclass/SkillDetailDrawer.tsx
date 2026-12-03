@@ -2,7 +2,7 @@
 
 import { ArrowRight, BookOpen, Check, FlaskConical, X } from "lucide-react";
 import { useEffect, useId, useRef } from "react";
-import { dashboardLessonPath, type DashboardBridge, type DashboardNode } from "@/lib/outclass/dashboard";
+import { dashboardLessonPath, type DashboardBridge, type DashboardNode, type SubjectGrades } from "@/lib/outclass/dashboard";
 import { formatGradeEquivalent } from "@/lib/outclass/grades";
 import type { MapEvidence } from "@/lib/outclass/mastery-graph";
 import { skillCheckPath } from "@/lib/outclass/skill-check-contract";
@@ -10,11 +10,14 @@ import { skillPracticeSteps } from "@/lib/outclass/skill-practice-steps";
 import { TactileLink } from "./ui/TactileButton";
 import "./skill-drawer.css";
 
-export function SkillDetailDrawer({ node, evidence, bridge, brandedHost, onClose }: {
+import { OttoCompanionDrawer } from "./otto/OttoCompanionDrawer";
+
+export function SkillDetailDrawer({ node, evidence, bridge, brandedHost, grades, onClose }: {
   node: DashboardNode;
   evidence: MapEvidence;
   bridge?: DashboardBridge;
   brandedHost: boolean;
+  grades: SubjectGrades;
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -49,6 +52,7 @@ export function SkillDetailDrawer({ node, evidence, bridge, brandedHost, onClose
           <BookOpen size={17} aria-hidden="true" /> Practice Bridge
         </TactileLink>
       </div>
+      <OttoCompanionDrawer brandedHost={brandedHost} grades={grades} skillId={node.id} title={node.title} stage="example" material={bridge?.concept ?? node.title} />
       {bridge && <p className="oc-skill-drawer-concept">{bridge.concept}</p>}
       <section className="oc-skill-subskills" aria-label="Skills to practice">
         <h3>Break down the skill</h3>

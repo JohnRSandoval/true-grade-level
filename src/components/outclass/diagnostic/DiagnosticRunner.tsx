@@ -14,6 +14,8 @@ import { OutclassCard } from "../ui/OutclassCard";
 import { TactileButton, TactileLink } from "../ui/TactileButton";
 import { DiagnosticReveal } from "./DiagnosticReveal";
 
+import { OttoMascot } from "../otto/OttoMascot";
+
 type Intent = { action: "start" } | { action: "resume" } | { action: "pause" } | { action: "tick" } | { action: "back" }
   | { action: "answer"; itemId: string; choice: number | null };
 
@@ -175,7 +177,7 @@ export function DiagnosticRunner({ duration, initial, endpoint, diagnosticPath, 
     return () => window.removeEventListener("keydown", keyboard);
   }, [answered, breakRemaining, busy, item, remaining, running, send]);
 
-  if (view?.completed && view.result) return <DiagnosticReveal view={view} dashboard={dashboard} subjects={active} />;
+  if (view?.completed && view.result) return <DiagnosticReveal brandedHost={brandedHost} view={view} dashboard={dashboard} subjects={active} />;
 
   const profile = durationOptions.find(option => option.value === duration);
   if (!view) {
@@ -226,6 +228,7 @@ export function DiagnosticRunner({ duration, initial, endpoint, diagnosticPath, 
               transition={{ duration: reduced ? 0 : 0.14, ease: "easeOut" }}>
               <div className="oc-diagnostic-topic">
                 <span>{outclassSubjectTitle(active, item.subject)}</span>
+                {item.mentalMathOnly && <span className="oc-mental-tag">Mental math only</span>}
                 {item.rising && <motion.span className="oc-diagnostic-rising"
                   initial={reduced ? false : { opacity: 0.45 }}
                   animate={{ opacity: 1 }} transition={{ duration: reduced ? 0 : 0.14 }}>
@@ -259,6 +262,7 @@ export function DiagnosticRunner({ duration, initial, endpoint, diagnosticPath, 
           </>
         ) : (
           <>
+            <OttoMascot mood="encouraging" size={76} />
             <h1>{breakRemaining === null ? "Diagnostic paused" : "Take a breather"}</h1>
             <p>{breakRemaining === null ? "Your answers and active time are saved."
               : `Your active timer is paused. Continue when the ${formatTimer(breakRemaining)} break is over.`}</p>

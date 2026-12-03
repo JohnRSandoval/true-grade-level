@@ -1,0 +1,62 @@
+.oc-otto { position: relative; display: inline-block; flex: none; vertical-align: middle; }
+.oc-otto img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.oc-otto-guidance { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.oc-otto-bubble { position: relative; border-radius: 15px; border: 1px solid #514774; padding: 10px 15px; background: #24223c; color: #e8e1ff; font-size: .92rem; font-weight: 550; line-height: 1.45; }
+.oc-otto-bubble::before { content: ""; position: absolute; top: calc(50% - 5px); left: -6px; width: 10px; height: 10px; transform: rotate(45deg); border: solid #514774; border-width: 0 0 1px 1px; background: inherit; }
+.oc-ask-otto { display: inline-flex; gap: 5px; align-items: center; justify-content: center; border: 1px solid #8e79be; border-radius: 50px; padding: 3px 14px 3px 6px; min-height: 43px; background: #31294c; box-shadow: 0 3px 0 #1a142a; color: #f3ecff; font-size: .9rem; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.oc-ask-otto:hover { background: #44365e; }
+.oc-otto-chat { position: fixed; inset: 0 0 0 auto; margin: 0; padding: 0; width: min(460px, 100%); max-width: none; height: 100dvh; max-height: none; border: 1px solid #443d5a; background: #111622; color: #edf1fb; box-shadow: -12px 0 60px #0006; }
+.oc-otto-chat::backdrop { background: #060912b8; }
+.oc-otto-chat[open] { animation: oc-chat-enter .19s ease-out; }
+@keyframes oc-chat-enter { from { transform: translateX(50px); opacity: .5; } }
+.oc-chat-layout { height: 100%; display: grid; grid-template-rows: auto minmax(0,1fr) auto; }
+.oc-chat-header { display: flex; align-items: center; gap: 11px; padding: 18px 21px; border-bottom: 1px solid #33334b; background: linear-gradient(110deg,#29233e,#171b2b); }
+.oc-chat-header small { color: #c6b4ec; font-size: .79rem; }
+.oc-chat-header h2 { font-weight: 750; font-size: 1.55rem; line-height: 1.15; }
+.oc-chat-close { margin-left: auto; display: grid; place-items: center; width: 44px; height: 44px; color: #cfccda; }
+.oc-chat-scroll { padding: 24px 21px; overflow-y: auto; overscroll-behavior: contain; }
+.oc-chat-topic { color: #bcb5d2; font-size: .82rem; overflow-wrap: anywhere; }
+.oc-chat-prompt { font-weight: 650; font-size: 1.25rem; margin: 5px 0 18px; }
+.oc-chat-starters { display: grid; gap: 8px; }
+.oc-chat-starters button { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; text-align: left; border-radius: 12px; background: #1e2333; border: 1px solid #3d4259; color: #e1dbf3; }
+.oc-chat-starters button:hover { border-color: #aa93d0; }
+.oc-chat-turn { margin: 14px 32px 14px 0; border-radius: 13px; padding: 10px 14px; background: #242638; }
+.oc-chat-turn[data-role="user"] { margin: 14px 0 14px 32px; background: #30294a; }
+.oc-chat-turn strong { font-size: .75rem; color: #cdb9f2; }
+.oc-chat-turn p { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+.oc-chat-error { color: #ffd5be; }
+.oc-chat-bottom { border-top: 1px solid #353b4d; padding: 12px 18px max(14px,env(safe-area-inset-bottom)); }
+.oc-chat-bottom p { color: #b5bdce; font-size: .75rem; line-height: 1.45; margin: 0 0 10px; }
+.oc-chat-bottom a { text-decoration: underline; }
+.oc-chat-bottom form { display: flex; gap: 5px; border: 1px solid #51556c; background: #191e2d; border-radius: 14px; padding: 4px; }
+.oc-chat-bottom input { min-width: 0; flex: 1; padding: 8px; background: transparent; font-size: 1rem; }
+.oc-chat-bottom button { display: grid; place-items: center; background: #bfa7ee; color: #1c1530; height: 42px; width: 42px; border-radius: 11px; }
+.oc-chat-bottom button:disabled { opacity: .45; }
+.oc-mental-tag { display: inline-flex; border-radius: 30px; padding: 3px 9px; background: #362d42; color: #e4cafc; font-size: .78rem; font-weight: 650; }
+@media (max-width: 620px) {
+  .oc-otto-chat { inset: auto 0 0; width: 100%; height: min(77dvh, 730px); border-radius: 23px 23px 0 0; }
+  .oc-otto-chat[open] { animation-name: oc-chat-rise; }
+  @keyframes oc-chat-rise { from { transform: translateY(45px); opacity: .6; } }
+}
+@media (prefers-reduced-motion: reduce) { .oc-otto-chat[open] { animation: none; } }
+.oc-onboarding .oc-otto-guidance { margin-bottom: 16px; }
+.oc-hero > .oc-otto-guidance { margin: -10px 0 15px; max-width: 380px; }
+.oc-hero .oc-otto-bubble { font-size: .96rem; }
+.oc-otto-nudge { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; margin: 12px 0 19px; border: 1px solid #413950; border-radius: 16px; background: linear-gradient(110deg,#211f35,#151b2a); }
+.oc-learn-map-preview { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,240px),1fr)); gap: 20px; align-items: center; padding: 19px; margin: 18px 0; border: 1px solid var(--oc-line); border-radius: 16px; background: var(--oc-surface); }
+.oc-learn-map-preview h2, .oc-learn-map-preview h3 { font-weight: 700; }
+.oc-learn-map-preview p { margin-block: 8px 12px; color: var(--oc-muted); }
+.oc-learn-map-preview .oc-mastery-chart { max-width: 390px; }
+.oc-otto-nudge .oc-otto-guidance { flex: 1 1 280px; }
+.oc-skill-drawer-inner > .oc-ask-otto, .oc-check-body > .oc-ask-otto { margin-block: 12px; }
+.oc-lesson > .oc-ask-otto { float: right; margin: 0 0 8px 12px; }
+.oc-upgrade-emblem { position: relative; }
+.oc-upgrade-emblem > .oc-otto { max-width: 100%; max-height: 100%; z-index: 1; }
+.oc-upgrade-emblem > .oc-mini-graph { position: absolute; right: -10%; bottom: 0; width: 39%; height: 39%; z-index: 2; }
+@media(max-width: 620px) {
+  .oc-hero > .oc-otto-guidance { margin-block: -5px 12px; }
+  .oc-hero > .oc-otto-guidance .oc-otto { max-width: 80px; max-height: 80px; }
+  .oc-otto-nudge { padding: 9px 12px 12px; }
+  .oc-otto-nudge .oc-ask-otto { margin-inline-start: auto; }
+  .oc-lesson > .oc-ask-otto { float: none; margin: 0 0 9px; }
+}

@@ -12,6 +12,8 @@ export function safeAcquisitionLabel(value: unknown) {
 function safeLanding(path: unknown) {
   if (typeof path !== "string" || path.length > 120) return undefined;
   const relative = stripOutclassPrefix(path);
+  // The shared acquisition RPC accepts onboarding with a referral label for app campaigns.
+  if (relative === "/download") return "/outclass/onboarding";
   return isOutclassMarketingPath(relative) || relative === "/onboarding" ? outclassPath(relative, false) : undefined;
 }
 
@@ -49,6 +51,7 @@ export function rememberAcquisition() {
     const safe = safeAcquisitionLabel(params.get(field));
     if (safe) touch[field] = safe;
   }
+  if (stripOutclassPrefix(window.location.pathname) === "/download") touch.ref ??= "ios-download";
   try {
     window.sessionStorage.setItem(acquisitionStorageKey, JSON.stringify(touch));
   } catch {

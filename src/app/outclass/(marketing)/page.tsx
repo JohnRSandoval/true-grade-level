@@ -1,5 +1,6 @@
 import { ArrowRight, Check, Plus, X } from "lucide-react";
 import { EmailLinkRedirect } from "@/components/outclass/EmailLinkRedirect";
+import { OttoSpeechBubble } from "@/components/outclass/otto/OttoSpeechBubble";
 import { LandingBridge } from "@/components/outclass/marketing/LandingBridge";
 import { LandingConstellation } from "@/components/outclass/marketing/LandingConstellation";
 import { FaqJsonLd, JsonLd } from "@/components/outclass/seo/JsonLd";
@@ -37,6 +38,7 @@ export default function OutclassHome() {
 
       <section className="oc-landing oc-width" aria-labelledby="oc-home-title">
         <div className="oc-hero">
+          <OttoSpeechBubble mood="waving" size={112}>I’m Otto. Let’s find what you’re ready to learn.</OttoSpeechBubble>
           <h1 id="oc-home-title">Learn from what<br className="oc-hero-break" /> you <em>already</em> know.</h1>
           <p className="oc-hero-copy">See where you stand in each subject. Then use a strength you have to learn your next skill.</p>
           <div className="oc-hero-actions">

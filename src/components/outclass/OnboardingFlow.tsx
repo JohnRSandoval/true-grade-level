@@ -9,7 +9,7 @@ import {
   outclassDraftKey, schoolOptions, subjectChoicesSchema, withOnboardingPreset,
   type OnboardingDraft, type OnboardingPreset,
 } from "@/lib/outclass/onboarding";
-import { outclassPath } from "@/lib/outclass/routing";
+import { outclassLoginPath, outclassPath } from "@/lib/outclass/routing";
 import { FIRST_COLLEGE_GRADE, formatGradeEquivalent } from "@/lib/outclass/grades";
 import { playOutclassSound } from "@/lib/outclass/sound";
 import { OutclassCard } from "./ui/OutclassCard";
@@ -17,10 +17,14 @@ import { ProgressBar } from "./ui/ProgressBar";
 import { TactileButton } from "./ui/TactileButton";
 import { outclassSpring } from "./ui/motion";
 import { AcquisitionInput, CaptureAcquisition } from "./marketing/Acquisition";
+import { AppleAccountButton } from "./AppleAccountButton";
 import { GuardianOnboarding } from "./GuardianOnboarding";
 import { SignupLegalNotice } from "./marketing/SignupLegalNotice";
 import type { SubjectOption } from "@/lib/outclass/subjects";
 import type { OutclassSubjectId } from "@/lib/outclass/types";
+
+import { OttoSpeechBubble } from "./otto/OttoSpeechBubble";
+import { guardianOnboardingDestination } from "@/lib/outclass/family-forms";
 
 const subjectIcons = { reading: BookOpen, writing: PenLine, math: Calculator, science: FlaskConical, engineering: Braces, arts: Palette };
 const titles = ["Where are you right now?", "What’s your main goal?", "Which subjects matter most?", "Set your baseline"] as const;
@@ -98,9 +102,10 @@ function onboardingDraft(draft: OnboardingDraft, preset: OnboardingPreset, subje
 }
 
 export function OnboardingFlow({
-  brandedHost, configured, enrollment, email, guardianState, importCandidate, notice, preset, initialRole, subjects,
+  brandedHost, configured, enrollment, guardianAttested, email, guardianState, importCandidate, notice, preset, initialRole, subjects,
 }: {
-  brandedHost: boolean; configured: boolean; enrollment: { guardian: boolean; google: boolean; publicEmail: boolean };
+  brandedHost: boolean; configured: boolean; enrollment: { guardian: boolean; apple: boolean; google: boolean; publicEmail: boolean };
+  guardianAttested: boolean;
   email: string | null; guardianState: "none" | "pending" | "approved"; importCandidate?: string; notice?: string;
   preset: OnboardingPreset;
   initialRole?: "learner" | "guardian";
@@ -187,19 +192,20 @@ export function OnboardingFlow({
     );
   }
 
-  if (role === "guardian") return <GuardianOnboarding brandedHost={brandedHost} configured={configured}
-    publicEmail={enrollment.publicEmail} email={email} status={status} onBack={() => setRole(null)} />;
+  if (role === "guardian") return <GuardianOnboarding attested={guardianAttested} brandedHost={brandedHost} configured={configured}
+    apple={enrollment.apple} google={enrollment.google} publicEmail={enrollment.publicEmail} email={email} status={status} onBack={() => setRole(null)} />;
 
   if (!role) return <main className="oc-onboarding">
     <CaptureAcquisition />
     <OutclassCard className="oc-onboarding-card">
+      <OttoSpeechBubble mood="waving">Hi, I’m Otto. Are we making a map for you or for a learner in your care?</OttoSpeechBubble>
       <h1>How will you use Outclass?</h1>
       <div className="oc-choice-grid oc-role-choices">
         <Choice checked={false} onSelect={() => setRole("learner")}>
           <BookOpen size={23} aria-hidden="true" />
           <strong>I’m a Learner</strong><span>Build a skill map and find what to learn next.</span>
         </Choice>
-        <Choice checked={false} onSelect={() => setRole("guardian")}>
+        <Choice checked={false} onSelect={() => email ? setRole("guardian") : window.location.assign(outclassLoginPath(brandedHost, guardianOnboardingDestination))}>
           <ShieldCheck size={23} aria-hidden="true" />
           <strong>I’m a Parent / Guardian</strong><span>Set up learner profiles and follow their progress.</span>
         </Choice>
@@ -214,6 +220,10 @@ export function OnboardingFlow({
         <span>Step {draft.step} of 4</span>
         <ProgressBar value={draft.step * 25} label="Onboarding progress" />
       </div>
+      <OttoSpeechBubble mood={draft.step === 4 ? "welcome" : "idle"}>{[
+        "Where are you learning these days? We can start there.", "What would you like to get out of your skill map?",
+        "Choose up to three subjects you’d like to explore first.", "Pick a time that fits your day. You can pause along the way.",
+      ][draft.step - 1]}</OttoSpeechBubble>
       <OutclassCard className="oc-onboarding-card">
         {notice === "sprint_unavailable" && <p role="status" className="oc-auth-message">{status}</p>}
         <AnimatePresence mode="wait" initial={false} custom={direction}>
@@ -360,6 +370,7 @@ export function OnboardingFlow({
                     <SignupLegalNotice />
                     <TactileButton type="submit" disabled={!configured}>Create account</TactileButton>
                   </form>}
+                  {enrollment.apple && <AppleAccountButton brandedHost={brandedHost} next="/onboarding" signup eligible={draft.age === "13_plus"} />}
                   {enrollment.google && <form action={authUrl} method="post" className="oc-auth-form">
                     <input type="hidden" name="mode" value="signup" />
                     <input type="hidden" name="next" value="/onboarding" />

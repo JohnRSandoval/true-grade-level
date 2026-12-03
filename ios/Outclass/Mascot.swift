@@ -30,10 +30,14 @@ struct MascotView: View {
                     case 0.78..<1.24: frame = 4
                     default: frame = 1
                     }
-                    return pose("mascot_idle_\(frame)").offset(y: moving ? 4 * sin(elapsed * 2 * .pi / 2.2) : 0)
+                    let bob = (1 - cos(elapsed * 2 * .pi / 2.2)) / 2
+                    let wave = phase < 1.24 ? pow(sin(.pi * phase / 1.24), 2) : 0
+                    let lift = moving ? 0.46 * bob + 0.54 * wave : 0
+                    return pose("mascot_idle_\(frame)", lift: lift)
                 }
             } else {
-                pose(asset).scaleEffect(animated && !reduceMotion && !revealed ? 0.82 : 1)
+                pose(asset, lift: mood == .celebrating ? 0.65 : 0,
+                     scale: animated && !reduceMotion && !revealed ? 0.82 : 1)
                     .task(id: mood) {
                         revealed = false
                         await Task.yield()
@@ -54,8 +58,21 @@ struct MascotView: View {
         }
     }
 
-    private func pose(_ name: String) -> some View {
-        Image(name).resizable().interpolation(.high).scaledToFit()
+    // All poses have their feet on the same baseline. Lift runs from rest (0) to peak float (1).
+    private func pose(_ name: String, lift: CGFloat, scale: CGFloat = 1) -> some View {
+        ZStack {
+            Image("mascot_ground_shadow")
+                .resizable().interpolation(.high)
+                .frame(width: size * 0.65, height: size * 0.11)
+                .scaleEffect(x: 1 - 0.28 * lift, y: 1 - 0.35 * lift)
+                .opacity(1 - 0.30 * Double(lift))
+                .position(x: size / 2, y: size * 0.918)
+
+            Image(name).resizable().interpolation(.high).scaledToFit()
+                .scaleEffect(scale, anchor: UnitPoint(x: 0.5, y: 0.925))
+                .offset(y: -size * 0.103 * lift)
+        }
+        .frame(width: size, height: size)
     }
 }
 

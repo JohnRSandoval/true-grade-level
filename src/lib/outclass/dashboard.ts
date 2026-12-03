@@ -1,3 +1,4 @@
+import { foundationPath } from "./mastery-graph";
 import { MAX_OUTCLASS_GRADE, MIN_OUTCLASS_GRADE } from "./grades";
 import { lessonRouteId } from "./lessons/route-id";
 import { outclassPath } from "./routing";
@@ -6,10 +7,10 @@ import type {
   Json, OutclassMasteryStatus, OutclassSkillNode, OutclassSubjectId, OutclassTransferEdge, OutclassWidget,
 } from "./types";
 
-type LearnerState = { skill_node_id: string; mastery_prob: number; status: OutclassMasteryStatus };
+type LearnerState = { skill_node_id: string; mastery_prob: number; status: OutclassMasteryStatus; missedPrompts?: string[] };
 type Diagnostic = { completed_at: string | null; subject_scores_json: Record<string, Json | undefined> };
 export type SubjectGrades = Record<string, number | null>;
-export type DashboardNode = OutclassSkillNode & { status: OutclassMasteryStatus; masteryProbability: number };
+export type DashboardNode = OutclassSkillNode & { status: OutclassMasteryStatus; masteryProbability: number; missedPrompts?: string[] };
 export type DashboardBridge = {
   source: DashboardNode;
   target: DashboardNode;
@@ -118,6 +119,7 @@ export function graphForLearner(nodes: OutclassSkillNode[], states: LearnerState
       ...node,
       status: state?.status ?? "unmapped",
       masteryProbability: state?.mastery_prob ?? 0,
+      ...(state?.missedPrompts && { missedPrompts: state.missedPrompts }),
     } satisfies DashboardNode;
   });
 }
@@ -148,8 +150,10 @@ export function dashboardBridges(nodes: DashboardNode[], edges: OutclassTransfer
     });
   }
 
+  const blocked = new Set(nodes.filter(node => node.status !== "mastered" && foundationPath(nodes, node.id).length > 0).map(n => n.id));
   const sorted = candidates.sort((left, right) =>
-    priority[left.target.status] - priority[right.target.status]
+    Number(blocked.has(left.target.id)) - Number(blocked.has(right.target.id))
+    || priority[left.target.status] - priority[right.target.status]
     || Number(focus.includes(right.target.subject_id)) - Number(focus.includes(left.target.subject_id))
     || Number(right.source.subject_id !== right.target.subject_id) - Number(left.source.subject_id !== left.target.subject_id)
     || Math.abs(left.target.grade_equivalent - left.source.grade_equivalent)

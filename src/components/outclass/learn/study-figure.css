@@ -1,0 +1,10 @@
+.oc-study-figure { margin: 12px 0; padding: 14px 16px; border: 1px solid #d5dcf0; border-radius: 18px; background: #f6f7ff; color: #202943 }
+.oc-study-figure figcaption { font-weight: 750 }
+.oc-study-figure svg { display: block; width: 100%; max-height: 165px }
+.oc-figure-keys { display: flex; gap: 5px; flex-wrap: wrap }
+.oc-figure-keys button { min-height: 38px; padding: 4px 9px; border: 1px solid #c7cbe4; color: #354261; border-radius: 9px; background: white; font: inherit; font-size: .85rem; cursor: pointer }
+.oc-figure-keys button[aria-pressed=true] { background: #413b88; color: white }
+.oc-study-figure output { display: block; margin-top: 7px; font-size: .9rem }
+.oc-answer-reaction { display: flex; align-items: center; gap: 12px; border: 1px solid #d5d5e8; border-radius: 16px; padding: 12px; margin: 12px 0; background: #f6f5fd }
+.oc-answer-reaction[data-correct=true] { background: #eef9f4; border-color: #b4d8c7 }
+.oc-answer-reaction strong { display: block }

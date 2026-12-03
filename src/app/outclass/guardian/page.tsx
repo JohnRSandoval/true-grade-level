@@ -1,3 +1,4 @@
+import { learnerSkillStates } from "@/lib/outclass/skill-evidence";
 import { ArrowRight, LogOut, ShieldCheck } from "lucide-react";
 import { randomUUID } from "node:crypto";
 import type { Metadata } from "next";
@@ -55,7 +56,7 @@ async function ChildInsights({ child, brandedHost, subjects }: {
   const [profile, catalog, skills, diagnostic, events] = await Promise.all([
     db.from("outclass_profiles").select("last_active_date").eq("user_id", child.id).maybeSingle(),
     db.from("outclass_skill_nodes").select("*").order("grade_equivalent").order("slug"),
-    db.from("outclass_user_skill_states").select("skill_node_id,status,mastery_prob").eq("user_id", child.id),
+    learnerSkillStates(db, child.id),
     db.from("outclass_diagnostic_sessions").select("completed_at,subject_scores_json").eq("user_id", child.id)
       .eq("status", "completed").neq("duration_minutes", 3).order("completed_at", { ascending: false }).limit(1).maybeSingle(),
     db.from("outclass_progress_events").select("upgraded_skills,observed_mastery_seconds").eq("user_id", child.id)

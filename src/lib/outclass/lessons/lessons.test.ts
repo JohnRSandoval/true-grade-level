@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { bridgeActivity, bridgeChoice, guidedPractice, nextBridgeActivity } from "./guided";
 import { seededLesson } from "../generation/fallback";
 import { codeSandboxSchema, domainSandboxSchema, interactiveVisualSchema, isUsableLesson, visualBridgeSchema, type Question } from "../generation/schemas";
 import { seededSandbox, seededVisual } from "../generation/simulations";
@@ -18,6 +19,33 @@ describe("Outclass lesson launch and transfer", () => {
     explanation: "Four exceeds the other values.", transferHook: "Use a number line.", estimatedSeconds: 20,
   };
   const lesson = seededLesson(source, target, question, question, "Compare the value at the end of each pattern.", "visual_bridge")!;
+
+  it("plays seven distinct activities with stable grading and keeps old runs on their saved four-stage path", () => {
+    let stage = 1;
+    let guided = guidedPractice("arts-color-mixture", "math-linear-graphs", lesson);
+    const seen: string[] = [];
+    const stages: number[] = [];
+    for (let index = 1; index <= 7; index++) {
+      expect(bridgeActivity(stage, guided)).toMatchObject({ number: index, total: 7 });
+      stages.push(stage);
+      const choice = bridgeChoice(lesson, stage, "stable-run", guided);
+      if (choice) {
+        expect(choice.publicChoice.options[choice.correct]).toBeTruthy();
+        expect(bridgeChoice(lesson, stage, "stable-run", JSON.parse(JSON.stringify(guided)))).toEqual(choice);
+        expect(choice.publicChoice).not.toHaveProperty("correct");
+        seen.push(choice.publicChoice.prompt);
+      }
+      const next = nextBridgeActivity(stage, guided);
+      stage = next.stage;
+      guided = next.guided!;
+    }
+    expect(stages).toEqual([1,1,1,2,3,3,4]);
+    expect(new Set(seen).size).toBeGreaterThanOrEqual(5);
+    expect(stage).toBe(5);
+    expect(nextBridgeActivity(1, undefined).stage).toBe(2);
+    expect(bridgeActivity(4, undefined)).toMatchObject({total:4,number:4});
+    expect(bridgeChoice(lesson, 1, "old-run", undefined)?.publicChoice.options).toEqual(lesson.anchor.options);
+  });
 
   it("validates stable links and different skill IDs", () => {
     expect(readLessonRouteId(lessonRouteId(first, second, "visual_bridge"))).toEqual({

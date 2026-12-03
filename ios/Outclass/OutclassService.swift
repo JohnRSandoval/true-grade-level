@@ -59,7 +59,7 @@ struct History: Decodable {
 }
 
 struct Diagnostic: Decodable, Identifiable {
-    struct Question: Decodable { let id, subject, prompt: String; let options: [String]; let mentalMathOnly: Bool? }
+    struct Question: Decodable { let id, subject, prompt: String; let options: [String]; let mentalMathOnly: Bool?; var exhibit: StudyExhibit? }
     struct Result: Decodable {
         struct Score: Decodable { let grade_equivalent: Double? }
         let scores: [String: Score]

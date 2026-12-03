@@ -1,6 +1,7 @@
 import "server-only";
 
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { optionOrder, promptKey } from "@/lib/outclass/option-order";
+import { randomBytes, randomUUID } from "node:crypto";
 import {
   initialDiagnosticTheta, mapSubjects, nextDiagnosticSubject, selectAdaptiveItem, subjectEstimates,
 } from "@/lib/outclass/adaptive";
@@ -107,32 +108,31 @@ async function calibratedQuestions(subject: OutclassSubjectId) {
   });
 }
 
-async function nextQuestion(attemptId: string, state: SprintState): Promise<SprintQuestion> {
+async function nextQuestion(attemptId: string, state: SprintState): Promise<SprintQuestion | null> {
   const active = new Set(state.subjects.map(subject => subject.id));
   const perSubject = state.responses.length < state.subjects.length * 2 ? 2 : 3;
   const budget = mapSubjects(subject => active.has(subject) ? perSubject : 0);
-  const subject = nextDiagnosticSubject(budget, state.responses);
-  if (!subject) throw new SprintError(503, "No more questions are available for this check.");
-
-  const past = state.responses.filter(response => response.subject === subject);
-  const estimate = subjectGrades(state)[subject];
-  const item = selectAdaptiveItem(await calibratedQuestions(subject), estimate.theta, state.grade, past, 10);
-  if (!item) throw new SprintError(503, "A question for this subject is temporarily unavailable.");
-
-  const seed = createHash("sha256").update(attemptId).update(item.id).digest();
-  const order = item.options.map((_, index) => index);
-  for (let index = order.length - 1; index > 0; index--) {
-    const other = seed[index] % (index + 1);
-    [order[index], order[other]] = [order[other], order[index]];
+  const estimates = subjectGrades(state);
+  for (let subject = nextDiagnosticSubject(budget, state.responses); subject; subject = nextDiagnosticSubject(budget, state.responses)) {
+    budget[subject] = 0;
+    const past = state.responses.filter(response => response.subject === subject);
+    const seen = new Set(past.map(item => promptKey(item.prompt)));
+    const pool = (await calibratedQuestions(subject)).filter(item => !seen.has(promptKey(item.prompt)));
+    const item = selectAdaptiveItem(pool, estimates[subject].theta, state.grade, past, 10);
+    if (!item) continue;
+    const order = optionOrder(attemptId, state.responses.length, item.id, item.correctIndex, item.options.length);
+    return { ...item, options: order.map(i => item.options[i]), correctIndex: order.indexOf(item.correctIndex) };
   }
-  return { ...item, options: order.map(index => item.options[index]), correctIndex: order.indexOf(item.correctIndex) };
+  return null;
 }
 
 async function newSprintState(id: string, grade: number, challengeToken: string | null): Promise<SprintState> {
   const subjects = assessmentSubjects(await getOutclassSubjects());
   if (!subjects.length) throw new SprintError(503, "No subjects are available for this check.");
   const state: SprintState = { grade, challengeToken, subjects, question: null, responses: [], extraQuestions: null };
-  return { ...state, question: await nextQuestion(id, state) };
+  const question = await nextQuestion(id, state);
+  if (!question) throw new SprintError(503, "No questions are available at this level.");
+  return { ...state, question };
 }
 
 function isIdle(attempt: SprintAttempt, now: Date) {
@@ -213,7 +213,8 @@ export async function continueSprint(attempt: SprintAttempt, input: Extract<Spri
     ? optionalSprintProbes(state.subjects.length, elapsed) : null);
   const next = { ...state, responses, extraQuestions, question: null };
   if (responses.length >= totalQuestions(next)) return save(next, scoreSprint(next, elapsed));
-  return save({ ...next, question: await nextQuestion(attempt.id, next) });
+  const question = await nextQuestion(attempt.id, next);
+  return question ? save({ ...next, question }) : save(next, scoreSprint(next, elapsed));
 }
 
 export async function shareSprint(attempt: SprintAttempt) {

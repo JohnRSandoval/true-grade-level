@@ -1,8 +1,13 @@
 import "server-only";
 
+import { z } from "zod";
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { recordOutclassProgress } from "./achievements";
+import { caseFeedback } from "./case-feedback";
+import { skillCases, type SkillProbe } from "./skill-cases";
+import { exhibitFor } from "./study-exhibits";
+import { optionOrder, promptKey } from "./option-order";
 import { skillCheckCompanions } from "./skill-check-companions";
 import { isUsableQuestion, questionSchema } from "./generation/schemas";
 import { checkResultSchema, type CheckQuestion, type CheckResult, type WorkedSkillExample } from "./skill-check-contract";
@@ -25,16 +30,18 @@ function permute(learner: string, slug: string, prompt: string, options: readonl
   }
   return {
     question: { prompt, options: order.map(index => options[index]), mentalMathOnly } satisfies CheckQuestion,
-    answer: order.indexOf(correctIndex),
+    answer: order.indexOf(correctIndex), explanation: options[correctIndex],
   };
 }
 
 export async function getCheckItems(
-  db: SupabaseClient<Database>, learner: string, nodeId: string, slug: string, day: string, assignedIds?: string[],
+  db: SupabaseClient<Database>, learner: string, nodeId: string, slug: string, day: string, assignedIds?: string[], legacy = false,
 ) {
   let query = db.from("outclass_item_bank").select("id,payload_json,generation_key")
     .eq("skill_node_id", nodeId).eq("item_type", "mcq");
-  query = assignedIds ? query.in("id", assignedIds) : query.eq("is_selectable", true);
+  const editionTwo = !legacy && (!assignedIds || assignedIds[0] === "check-v2");
+  const bankIds = assignedIds?.filter(id => /^[0-9a-f]{8}-/i.test(id));
+  query = bankIds?.length ? query.in("id", bankIds) : query.eq("is_selectable", true);
   const { data, error } = await query.order("is_ai_generated").order("id").limit(16);
   if (error) throw error;
 
@@ -42,6 +49,46 @@ export async function getCheckItems(
     const item = questionSchema.safeParse(row.payload_json).data;
     return item && isUsableQuestion(item) ? [{ ...item, id: row.id, seed: row.generation_key === "starter:" + slug }] : [];
   });
+  if (editionTwo) {
+    const seed = learner + ":" + slug + ":" + day;
+    const probes = new Map(questions.map(item => [item.id, {
+      prompt: item.prompt, options: [...item.options], correctIndex: item.correctIndex, mentalMathOnly: item.mentalMathOnly ?? false,
+      exhibit: undefined as CheckQuestion["exhibit"], explanation: item.explanation,
+    }]));
+    function add(ref: string, probe: SkillProbe | undefined, index: number) {
+      if (probe) probes.set(ref, { prompt: probe[0], options: probe.slice(1), correctIndex: 0,
+        mentalMathOnly: false, exhibit: exhibitFor(slug, index), explanation: caseFeedback(slug, index, probe[1]) });
+    }
+    add("companion", skillCheckCompanions[slug], -1);
+    skillCases[slug]?.forEach((probe, index) => add("case" + index, probe, index));
+    const rank = (id: string) => createHash("sha256").update(seed + ":" + id).digest("hex");
+    const poolRank = (id: string) => createHash("sha256").update(learner + ":" + slug + ":" + id).digest("hex");
+    const pool = [...probes.keys()].sort((a, b) => poolRank(a).localeCompare(poolRank(b)));
+    const offset = Math.floor(Date.parse(day) / 86_400_000) % Math.max(1, pool.length);
+    const rotated = [...pool.slice(offset), ...pool.slice(0, offset)];
+    const visual = rotated.find(id => probes.get(id)?.exhibit);
+    const ordered = visual ? [visual, ...rotated.filter(id => id !== visual)] : rotated;
+    const selected: string[] = [];
+    const prompts = new Set<string>();
+    const correctTexts = new Set<string>();
+    for (const preferNewAnswer of [true, false]) {
+      for (const id of ordered) {
+        const probe = probes.get(id)!;
+        const key = promptKey(probe.prompt), correct = promptKey(probe.options[probe.correctIndex]);
+        if (selected.length === 4 || prompts.has(key) || (preferNewAnswer && correctTexts.has(correct))) continue;
+        selected.push(id); prompts.add(key); correctTexts.add(correct);
+      }
+    }
+    const pinned = assignedIds?.slice(1) ?? selected.sort((a, b) => rank(a).localeCompare(rank(b)));
+    if (pinned.length !== 4 || pinned.some(id => !probes.has(id))) return null;
+    return { bankIds: ["check-v2", ...pinned], items: pinned.map((id, i) => {
+      const probe = probes.get(id)!;
+      const order = optionOrder(seed, i, id, probe.correctIndex, probe.options.length);
+      return { question: { prompt: probe.prompt, options: order.map(n => probe.options[n]),
+        mentalMathOnly: probe.mentalMathOnly, exhibit: probe.exhibit } as CheckQuestion,
+        answer: order.indexOf(probe.correctIndex), explanation: probe.explanation };
+    }) };
+  }
   const primary = assignedIds ? questions.find(item => item.id === assignedIds[0]) : questions.find(item => item.seed) ?? questions[0];
   if (!primary) return null;
   const alternate = skillCheckCompanions[slug];
@@ -57,6 +104,35 @@ export async function getCheckItems(
     items: [primary, secondary].map(({ prompt, options, correctIndex, mentalMathOnly }) =>
       permute(learner + ":" + day, slug, prompt, options, correctIndex, mentalMathOnly ?? undefined)),
   };
+}
+
+const checkpointSchema = z.object({
+  assignment: z.array(z.string()).length(5), index: z.number().int().min(0).max(3),
+  choice: z.number().int().min(0).max(3), correct: z.boolean(), message: z.string(),
+});
+type Checkpoint = z.infer<typeof checkpointSchema>;
+
+export async function readCheckpoints(db: SupabaseClient<Database>, learner: string, receipt: string) {
+  const { data, error } = await db.from("outclass_progress_events").select("context")
+    .eq("user_id", learner).eq("kind", "quick_verify").in("event_key", [0, 1, 2, 3].map(i => receipt + ":item:" + i));
+  if (error) throw error;
+  return data.map(row => checkpointSchema.parse(row.context)).sort((a, b) => a.index - b.index);
+}
+
+export async function recordCheckpoint(db: SupabaseClient<Database>, learner: string, nodeId: string, receipt: string,
+  point: Checkpoint, question: CheckQuestion, expected: number) {
+  let outcomes: Parameters<typeof recordOutclassProgress>[1]["results"] = [];
+  const misses = point.correct ? [] : [{ prompt: question.prompt, chosen: question.options[point.choice], answer: question.options[expected] }];
+  if (!point.correct) {
+    const { data, error } = await db.from("outclass_user_skill_states").select("irt_theta")
+      .eq("user_id", learner).eq("skill_node_id", nodeId).maybeSingle();
+    if (error) throw error;
+    outcomes = [{ skill_node_id: nodeId, irt_theta: data?.irt_theta ?? 0, status: "gap", mastery_prob: 0.3 }];
+  }
+  const event = await recordOutclassProgress(learner, { key: receipt + ":item:" + point.index,
+    kind: "quick_verify", context: { ...point, nodeId, partial: true, misses }, results: outcomes });
+  // The database returns the original receipt on retries or a concurrent submission.
+  return checkpointSchema.parse(z.object({ context: z.unknown() }).parse(event).context);
 }
 
 const foundations: Record<OutclassSubjectId, WorkedSkillExample> = {
@@ -86,7 +162,7 @@ export async function workedSkillExample(
     db.from("outclass_item_bank").select("generation_key,payload_json").eq("skill_node_id", first)
       .eq("item_type", "mcq").eq("is_ai_generated", false).eq("is_selectable", true).order("generation_key").limit(8),
   ]);
-  // Teach from a prerequisite example so the two target verification answers stay independent.
+  // Teach from a prerequisite example so the target verification answers stay independent.
   const seed = questionSchema.safeParse(items?.find(item => item.generation_key === "starter:" + source?.slug)?.payload_json).data;
   return seed && source ? {
     skill: source.title, prompt: seed.prompt, answer: seed.options[seed.correctIndex], explanation: seed.explanation,
@@ -103,6 +179,7 @@ export async function readCheckResult(db: SupabaseClient<Database>, learner: str
 
 export async function recordSkillCheck(
   db: SupabaseClient<Database>, learner: string, nodeId: string, receipt: string, correctCount: number,
+  totalCount = 2, misses: NonNullable<CheckResult["misses"]> = [],
 ) {
   const { data: state, error } = await db.from("outclass_user_skill_states").select("irt_theta")
     .eq("user_id", learner).eq("skill_node_id", nodeId).maybeSingle();
@@ -110,10 +187,11 @@ export async function recordSkillCheck(
   await recordOutclassProgress(learner, {
     kind: "quick_verify",
     key: receipt,
-    context: { correctCount },
-    results: correctCount === 2 ? [{
-      skill_node_id: nodeId, mastery_prob: 0.9, irt_theta: state?.irt_theta ?? 0, status: "mastered",
-    }] : [],
+    context: { nodeId, correctCount, totalCount, misses },
+    results: [{
+      skill_node_id: nodeId, mastery_prob: correctCount === totalCount ? 0.9 : (correctCount + 0.5) / (totalCount + 1),
+      irt_theta: state?.irt_theta ?? 0, status: correctCount === totalCount ? "mastered" : "gap",
+    }],
   });
   // Use the persisted winner if two tabs submit the same check simultaneously.
   const saved = await readCheckResult(db, learner, receipt);

@@ -1,3 +1,4 @@
+import { learnerSkillStates } from "@/lib/outclass/skill-evidence";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { dashboardBridges, dashboardGrades, graphForLearner } from "./dashboard";
 import { assessmentSubjects, type SubjectOption } from "./subjects";
@@ -9,7 +10,7 @@ import type { Database, OutclassSubjectId } from "./types";
 async function readMobileMap(db: SupabaseClient<Database>, learner: string, subjects: readonly SubjectOption[], isChild: boolean) {
   const [nodes, states, diagnostic, sprint] = await Promise.all([
     db.from("outclass_skill_nodes").select("*").order("grade_equivalent").order("slug"),
-    db.from("outclass_user_skill_states").select("skill_node_id,status,mastery_prob").eq("user_id", learner),
+    learnerSkillStates(db, learner),
     db.from("outclass_diagnostic_sessions").select("completed_at,subject_scores_json").eq("user_id", learner)
       .eq("status", "completed").neq("duration_minutes", 3).order("completed_at", { ascending: false }).limit(1).maybeSingle(),
     isChild ? null : db.from("outclass_diagnostic_sessions").select("completed_at,subject_scores_json").eq("user_id", learner)
@@ -54,7 +55,7 @@ export async function mobileLearnHome(db: SupabaseClient<Database>, learner: str
     bridges: edges.error && !path.length ? null : path.map(({ source, target, widget }) => ({
       id: lessonRouteId(source.id, target.id, widget), targetId: target.id, title: target.title,
       subject: target.subject_id, strength: source.title,
-      minutes: { visual_bridge: 4, code_sandbox: 5, studio_critique: 6 }[widget],
+      minutes: { visual_bridge: 7, code_sandbox: 8, studio_critique: 9 }[widget],
     })),
     completed: progress.data?.completed ?? null,
     review: review?.outclass_skill_nodes ? { id: review.skill_node_id, title: review.outclass_skill_nodes.title } : null,

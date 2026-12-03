@@ -1,11 +1,18 @@
 import "server-only";
 
+import { randomUUID } from "node:crypto";
+import { optionOrder, promptKey } from "./option-order";
+import { learnerSkillStates } from "./skill-evidence";
+import { caseFeedback } from "./case-feedback";
+import { skillCases } from "./skill-cases";
+import { exhibitFor } from "./study-exhibits";
+import { gradeToPriorTheta } from "./grades";
 import { z } from "zod";
 import {
   DIAGNOSTIC_BREAK_MS, diagnosticBudgets, diagnosticClockRunning, diagnosticTierRising,
   elapsedDiagnosticTime, initialDiagnosticTheta, mapSubjects, nextDiagnosticSubject,
   selectAdaptiveItem, settleDiagnosticClock, shouldTakeDiagnosticBreak, subjectEstimates,
-  itemSuccessProbability, type AdaptiveItem, type DiagnosticResponse, type Evidence,
+  gradeWindow, withinWindow, itemSuccessProbability, type AdaptiveItem, type DiagnosticResponse, type Evidence,
   type SubjectEstimate, type SubjectRecord,
 } from "./adaptive";
 import { createOutclassAdminClient } from "./admin";
@@ -23,11 +30,14 @@ import type {
 } from "./types";
 
 type Admin = NonNullable<ReturnType<typeof createOutclassAdminClient>>;
-type Skill = Pick<OutclassSkillNode, "id" | "subject_id" | "tier" | "grade_equivalent" | "irt_difficulty">;
-type BankItem = AdaptiveItem & { subject: OutclassSubjectId; payload: Question };
+type Skill = Pick<OutclassSkillNode, "id" | "slug" | "subject_id" | "tier" | "grade_equivalent" | "irt_difficulty">;
+type BankItem = AdaptiveItem & { subject: OutclassSubjectId; payload: Question; generationKey?: string | null };
 
 const stateSchema = z.object({
   version: z.literal(1),
+  presentationSeed: z.uuid().optional(),
+  startingGrades: z.partialRecord(z.enum(subjectIds), z.number().min(0).max(18)).optional(),
+  priorItems: z.array(z.string()).max(96).optional(),
   reportedGrade: z.number().min(0).max(18).nullable(),
   priors: z.record(z.enum(subjectIds), z.number().min(-3).max(3)),
   focus: z.array(z.enum(subjectIds)),
@@ -75,7 +85,7 @@ async function findSession(
 
 async function findItem(db: Admin, itemId: string, forSelection = false): Promise<BankItem | null> {
   let query = db.from("outclass_item_bank")
-    .select("id,skill_node_id,difficulty,payload_json,node:outclass_skill_nodes!outclass_item_bank_skill_node_id_fkey(subject_id,tier,grade_equivalent)")
+    .select("id,generation_key,skill_node_id,difficulty,payload_json,node:outclass_skill_nodes!outclass_item_bank_skill_node_id_fkey(subject_id,tier,grade_equivalent)")
     .eq("id", itemId).eq("item_type", "mcq");
   // Already assigned items stay readable for active sessions, Back and scoring.
   if (forSelection) query = query.eq("is_selectable", true);
@@ -87,7 +97,7 @@ async function findItem(db: Admin, itemId: string, forSelection = false): Promis
   return {
     id: data.id, skillNodeId: data.skill_node_id, difficulty: data.difficulty,
     subject: data.node.subject_id, grade: data.node.grade_equivalent, tier: data.node.tier,
-    payload: parsed.data,
+    payload: parsed.data, generationKey: data.generation_key,
   };
 }
 
@@ -96,28 +106,29 @@ async function historyEvidence(db: Admin, responses: readonly DiagnosticResponse
   if (!answeredIds.length) return responses.map(response => ({ ...response, correct: null }));
   const { data, error } = await db.from("outclass_item_bank").select("id,payload_json").in("id", answeredIds);
   if (error) throw error;
-  const correctById = new Map(data.flatMap(row => {
+  const questionById = new Map(data.flatMap(row => {
     const question = questionSchema.safeParse(row.payload_json);
-    return question.success ? [[row.id, question.data.correctIndex] as const] : [];
+    return question.success ? [[row.id, question.data] as const] : [];
   }));
 
   return responses.map(response => {
-    const correctChoice = correctById.get(response.item_id);
+    const question = questionById.get(response.item_id);
     return {
       ...response,
-      correct: response.choice === null || correctChoice === undefined ? null : response.choice === correctChoice,
+      prompt: question?.prompt,
+      correct: response.choice === null || !question ? null : response.choice === question.correctIndex,
     };
   });
 }
 
 async function subjectBank(db: Admin, subject: OutclassSubjectId) {
   const { data: skills, error: skillError } = await db.from("outclass_skill_nodes")
-    .select("id,subject_id,tier,grade_equivalent,irt_difficulty").eq("subject_id", subject);
+    .select("id,slug,subject_id,tier,grade_equivalent,irt_difficulty").eq("subject_id", subject);
   if (skillError) throw skillError;
   if (skills.length === 0) return { skills, items: [] };
   const byId = new Map<string, Skill>(skills.map(skill => [skill.id, skill]));
   const { data: items, error } = await db.from("outclass_item_bank")
-    .select("id,skill_node_id,difficulty,payload_json")
+    .select("id,generation_key,skill_node_id,difficulty,payload_json")
     .eq("item_type", "mcq").in("skill_node_id", [...byId.keys()]).eq("is_selectable", true)
     .order("is_ai_generated").order("id");
   if (error) throw error;
@@ -130,7 +141,7 @@ async function subjectBank(db: Admin, subject: OutclassSubjectId) {
       if (!skill || !parsed.success || !isUsableQuestion(parsed.data)) return [];
       return [{
         id: row.id, skillNodeId: skill.id, difficulty: row.difficulty,
-        subject, grade: skill.grade_equivalent, tier: skill.tier, payload: parsed.data,
+        subject, grade: skill.grade_equivalent, tier: skill.tier, payload: parsed.data, generationKey: row.generation_key,
       }];
     }),
   };
@@ -139,18 +150,57 @@ async function subjectBank(db: Admin, subject: OutclassSubjectId) {
 async function chooseNextItem(
   db: Admin, learner: string, duration: OutclassDiagnosticDuration, state: RunnerState, evidence: Evidence[],
 ): Promise<BankItem | null> {
-  const subject = nextDiagnosticSubject(diagnosticBudgets(duration, state.focus, state.assessedSubjects), evidence);
-  if (!subject) return null;
-  const history = evidence.filter(response => response.subject === subject);
-  const theta = subjectEstimates(state.priors, history)[subject].theta;
-  const { skills, items } = await subjectBank(db, subject);
-  const fallback = selectAdaptiveItem(items, theta, state.reportedGrade, history, duration);
-  if (!fallback || (history.length > 0 && Math.abs(fallback.difficulty - theta) > 0.5)) {
+  const budget = diagnosticBudgets(duration, state.focus, state.assessedSubjects);
+  const estimates = subjectEstimates(state.priors, evidence);
+  for (let subject = nextDiagnosticSubject(budget, evidence); subject; subject = nextDiagnosticSubject(budget, evidence)) {
+    budget[subject] = 0;
+    const { skills, items } = await subjectBank(db, subject);
+    const byId = new Map(items.map(item => [item.id, item]));
+    const history = evidence.filter(response => response.subject === subject).map(response => ({
+      ...response, itemGrade: response.itemGrade ?? byId.get(response.item_id)?.grade,
+    }));
+    const seenPrompts = new Set(history.map(entry => promptKey(byId.get(entry.item_id)?.payload.prompt ?? "")));
+    const prior = new Set(state.priorItems);
+    const fresh = items.filter(item => !seenPrompts.has(promptKey(item.payload.prompt)));
+    const theta = estimates[subject].theta;
+    const grade = state.startingGrades?.[subject] ?? state.reportedGrade;
+    const select = (pool: BankItem[]) => selectAdaptiveItem(pool, theta, grade, history, duration);
+    const unused = fresh.filter(item => !prior.has(item.id));
+    const recentAnswers = new Set(history.slice(-2).flatMap(h => {
+      const q = byId.get(h.item_id)?.payload;
+      return q ? [promptKey(q.options[q.correctIndex])] : [];
+    }));
+    const newBankItem = select(unused.filter(item => !recentAnswers.has(promptKey(item.payload.options[item.payload.correctIndex])))) ?? select(unused);
+    const fallback = newBankItem ?? select(fresh);
+    const window = gradeWindow(theta, grade, history);
+    const nearby = skills.filter(skill => withinWindow(skill.grade_equivalent, skill.tier, window))
+      .sort((a, b) => Math.abs(a.grade_equivalent - window.aim) - Math.abs(b.grade_equivalent - window.aim)
+        || Math.abs(a.irt_difficulty - theta) - Math.abs(b.irt_difficulty - theta));
+    const target = nearby[0];
+    // Give a second example at the right level before moving the learner just to find an unused item.
+    if (newBankItem && (!target || Math.abs(newBankItem.grade - window.aim) <= Math.abs(target.grade_equivalent - window.aim))) return newBankItem;
+    const knownPrompts = new Set(items.map(item => promptKey(item.payload.prompt)));
+    for (const skill of nearby) {
+      if (newBankItem && Math.abs(skill.grade_equivalent - window.aim) > Math.abs(newBankItem.grade - window.aim)) break;
+      const cases = skillCases[skill.slug] ?? [];
+      for (const [i, probe] of cases.entries()) {
+        if (knownPrompts.has(promptKey(probe[0])) || seenPrompts.has(promptKey(probe[0]))) continue;
+        const key = "case-v1:" + skill.slug + ":" + i;
+        const payload: Question = { prompt: probe[0], options: probe.slice(1), correctIndex: 0, estimatedSeconds: 45,
+          explanation: caseFeedback(skill.slug, i, probe[1]), transferHook: "Try the same idea with a new example." };
+        const { error } = await db.from("outclass_item_bank").upsert({ skill_node_id: skill.id, item_type: "mcq",
+          generation_key: key, difficulty: skill.irt_difficulty, is_ai_generated: false, payload_json: payload },
+          { onConflict: "generation_key", ignoreDuplicates: true });
+        if (error) break;
+        const stored = await db.from("outclass_item_bank").select("id").eq("generation_key", key).eq("is_selectable", true).maybeSingle();
+        const id = stored.data?.id;
+        if (id && !history.some(entry => entry.item_id === id) && !prior.has(id))
+          return { id, skillNodeId: skill.id, difficulty: skill.irt_difficulty,
+            grade: skill.grade_equivalent, tier: skill.tier, subject, payload, generationKey: key };
+      }
+    }
+    if (fallback) return fallback;
     const provider = createGenerationProvider();
-    const target = [...skills].sort((left, right) => Math.abs(left.irt_difficulty - theta)
-      - Math.abs(right.irt_difficulty - theta)
-      || Math.abs(left.grade_equivalent - (state.reportedGrade ?? 9)) - Math.abs(right.grade_equivalent - (state.reportedGrade ?? 9))
-      || left.id.localeCompare(right.id))[0];
     if (provider && target) {
       const { data: allowed } = await db.rpc("outclass_take_generation_request", { learner_id: learner });
       if (allowed) {
@@ -160,16 +210,23 @@ async function chooseNextItem(
             exclude_item_ids: history.map(response => response.item_id),
           }, provider);
           const item = await findItem(db, generated.id, true);
-          if (item && !history.some(response => response.item_id === item.id)) return item;
+          if (item && item.subject === subject && !seenPrompts.has(promptKey(item.payload.prompt)) && select([item])) return item;
         } catch {
-          // Seed questions stay available when live generation is unavailable.
+          // Continue with another assessed subject when this level has no more material.
         }
       }
     }
   }
+  return null;
+}
 
-  if (!fallback) throw new DiagnosticError(503, "This subject is temporarily out of questions. Your progress is saved.");
-  return fallback;
+function diagnosticExhibit(key: string | null | undefined) {
+  const match = key?.match(/^case-v1:([a-z-]+):(\d+)$/);
+  return match ? exhibitFor(match[1], Number(match[2])) : undefined;
+}
+
+function diagnosticOrder(item: BankItem, state: RunnerState, ordinal: number) {
+  return optionOrder(state.presentationSeed, ordinal, item.id, item.payload.correctIndex, item.payload.options.length);
 }
 
 async function renderView(db: Admin, row: OutclassDiagnosticSession, state = stateSchema.parse(row.runner_state)): Promise<DiagnosticView> {
@@ -196,7 +253,8 @@ async function renderView(db: Admin, row: OutclassDiagnosticSession, state = sta
     breakRemainingMs: state.breakUntilMs === null ? null : Math.max(0, state.breakUntilMs - now),
     completed,
     question: item ? {
-      id: item.id, subject: item.subject, prompt: item.payload.prompt, options: item.payload.options,
+      id: item.id, subject: item.subject, prompt: item.payload.prompt, options: diagnosticOrder(item, state, responses.length).map(i => item.payload.options[i]),
+      exhibit: diagnosticExhibit(item.generationKey),
       rising: diagnosticTierRising(recentSubject?.tier, item.tier),
       ...(item.payload.mentalMathOnly === true && { mentalMathOnly: true }),
     } : null,
@@ -218,19 +276,46 @@ export async function getDiagnosticView(
 async function startDiagnostic(db: Admin, learner: string, duration: OutclassDiagnosticDuration) {
   const existing = await findSession(db, learner, { duration });
   if (existing) return renderView(db, existing);
-  const [{ data: profile, error: profileError }, subjects] = await Promise.all([
+  const [{ data: profile, error: profileError }, subjects, previous] = await Promise.all([
     db.from("outclass_profiles").select("current_grade,focus_subjects,imported_subject_priors")
       .eq("user_id", learner).maybeSingle(),
     getOutclassSubjects(),
+    db.from("outclass_diagnostic_sessions").select("subject_scores_json,responses_json").eq("user_id", learner)
+      .eq("status", "completed").order("completed_at", { ascending: false }).order("id").limit(1).maybeSingle(),
   ]);
   if (profileError) throw profileError;
   const assessedSubjects = assessmentSubjects(subjects).map(subject => subject.id);
   if (!assessedSubjects.length) throw new DiagnosticError(503, "The diagnostic has no available subjects.");
   const reportedGrade = profile?.current_grade ?? null;
   const imported = importedScores.safeParse(profile?.imported_subject_priors);
+  if (previous.error) throw previous.error;
+  const startingGrades: Partial<SubjectRecord<number>> = {};
+  const priors = initialDiagnosticTheta(reportedGrade, imported.data ?? {});
+  function takePlacements(scores: OutclassDiagnosticSession["subject_scores_json"]) {
+    for (const subject of assessedSubjects) {
+      if (startingGrades[subject] !== undefined) continue;
+      const placement = z.object({ grade_equivalent: z.number().min(0).max(18) }).safeParse(scores[subject]).data;
+      if (placement) {
+        startingGrades[subject] = placement.grade_equivalent;
+        priors[subject] = gradeToPriorTheta(placement.grade_equivalent);
+      }
+    }
+  }
+  if (previous.data) {
+    takePlacements(previous.data.subject_scores_json);
+    // A skipped subject in the latest run should keep its most recent measured placement.
+    for (let offset = 1; assessedSubjects.some(s => startingGrades[s] === undefined); offset += 20) {
+      const older = await db.from("outclass_diagnostic_sessions").select("subject_scores_json").eq("user_id", learner)
+        .eq("status", "completed").order("completed_at", { ascending: false }).order("id").range(offset, offset + 19);
+      if (older.error) throw older.error;
+      for (const row of older.data) takePlacements(row.subject_scores_json);
+      if (older.data.length < 20) break;
+    }
+  }
+  const priorItems = z.array(z.object({ item_id: z.string() })).safeParse(previous.data?.responses_json).data;
   const state: RunnerState = {
     version: 1, reportedGrade,
-    priors: initialDiagnosticTheta(reportedGrade, imported.data ?? {}),
+    startingGrades, priors, presentationSeed: randomUUID(), priorItems: priorItems?.slice(-96).map(r => r.item_id),
     focus: profile?.focus_subjects ?? [],
     assessedSubjects,
     questionId: null, clock: { elapsedMs: 0, activeSinceMs: null },
@@ -271,8 +356,7 @@ async function skillResults(db: Admin, learner: string, scores: SubjectRecord<Su
   const answered = evidence.filter(response => response.correct !== null);
   const skillIds = [...new Set(answered.map(response => response.skill_node_id))];
   if (!skillIds.length) return [];
-  const { data, error } = await db.from("outclass_user_skill_states")
-    .select("skill_node_id,mastery_prob,status").eq("user_id", learner).in("skill_node_id", skillIds);
+  const { data, error } = await learnerSkillStates(db, learner, skillIds);
   if (error) throw error;
   const existing = new Map(data.map(state => [state.skill_node_id, state]));
   const outcomes = new Map<string, SkillOutcome>();
@@ -280,10 +364,9 @@ async function skillResults(db: Admin, learner: string, scores: SubjectRecord<Su
   for (const response of answered) {
     const skillId = response.skill_node_id;
     const old = existing.get(skillId);
-    if (old?.status === "mastered") continue;
     const theta = scores[response.subject].theta;
     const baseline = 0.43 + 0.28 * itemSuccessProbability(theta, response.difficulty);
-    const prior = outcomes.get(skillId)?.mastery_prob ?? Math.max(baseline, old?.mastery_prob ?? 0);
+    const prior = outcomes.get(skillId)?.mastery_prob ?? Math.min(0.85, Math.max(0.12, old?.mastery_prob ?? baseline));
     const masteredLikelihood = response.correct ? 0.92 : 0.08;
     const learningLikelihood = response.correct ? 0.25 : 0.75;
     const numerator = prior * masteredLikelihood;
@@ -310,7 +393,10 @@ async function completeDiagnostic(
   };
   const { error } = await db.rpc("outclass_complete_diagnostic", {
     learner_id: row.user_id, session_id: row.id, expected_revision: row.runner_revision,
-    final_state: finalState, final_responses: responses, final_scores: scores, skill_results: skills,
+    final_state: { ...finalState, skillEvidence: skills.map(skill => ({
+      id: skill.skill_node_id, status: skill.status, probability: skill.mastery_prob,
+      missed: finalEvidence.flatMap(e => e.skill_node_id === skill.skill_node_id && e.correct === false && e.prompt ? [e.prompt] : []),
+    })) }, final_responses: responses, final_scores: scores, skill_results: skills,
   });
   if (error) throw error;
   return restoreLaterRevision(db, row);
@@ -369,11 +455,12 @@ export async function performDiagnosticAction(learner: string, action: Diagnosti
   }
   const answer: DiagnosticResponse = {
     item_id: item.id, skill_node_id: item.skillNodeId, subject: item.subject,
-    difficulty: item.difficulty, tier: item.tier, choice: action.choice,
+    difficulty: item.difficulty, tier: item.tier, itemGrade: item.grade,
+    choice: action.choice === null ? null : diagnosticOrder(item, state, responses.length)[action.choice],
   };
   responses.push(answer);
   const evidence = await historyEvidence(db, responses.slice(0, -1));
-  evidence.push({ ...answer, correct: action.choice === null ? null : action.choice === item.payload.correctIndex });
+  evidence.push({ ...answer, prompt: item.payload.prompt, correct: answer.choice === null ? null : answer.choice === item.payload.correctIndex });
   const next = await chooseNextItem(db, learner, row.duration_minutes, state, evidence);
   if (!next) return completeDiagnostic(db, row, state, responses, evidence);
   state.questionId = next.id;

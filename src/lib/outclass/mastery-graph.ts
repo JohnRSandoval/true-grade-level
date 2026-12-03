@@ -18,10 +18,33 @@ export function prerequisiteMastery(nodes: DashboardNode[]): Map<string, MapEvid
       const prerequisite = nodesById.get(id);
       if (!prerequisite || visited.has(id)) continue;
       visited.add(id);
+      if (prerequisite.status !== "unmapped") continue;
       queue.push({ node: prerequisite, source });
       // Preserve direct observations of a gap or partial progress.
-      if (prerequisite.status === "unmapped") proof.set(id, { status: "inferred_mastered", source });
+      proof.set(id, { status: "inferred_mastered", source });
     }
   }
   return proof;
+}
+
+type PathNode = { id: string; title: string; status: string; prerequisite_ids: string[] };
+
+// Return an observed prerequisite gap and the actual chain of skills it supports.
+export function foundationPath(nodes: readonly PathNode[], targetId: string): { id: string; title: string }[] {
+  const byId = new Map(nodes.map(node => [node.id, node]));
+  const target = byId.get(targetId);
+  if (!target) return [];
+  const seen = new Set([targetId]);
+  const queue = [[target]];
+  for (const path of queue) {
+    for (const id of path[0].prerequisite_ids) {
+      const prior = byId.get(id);
+      if (!prior || seen.has(id)) continue;
+      seen.add(id);
+      const longer = [prior, ...path];
+      if (prior.status === "gap") return longer.map(({ id, title }) => ({ id, title }));
+      queue.push(longer);
+    }
+  }
+  return [];
 }

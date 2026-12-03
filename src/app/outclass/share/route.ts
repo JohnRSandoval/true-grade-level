@@ -1,3 +1,4 @@
+import { learnerSkillStates } from "@/lib/outclass/skill-evidence";
 import type { NextRequest } from "next/server";
 import { getOutclassAuthOrigin, getOutclassHost, getOutclassSession } from "@/lib/outclass/auth";
 import { createOutclassAdminClient } from "@/lib/outclass/admin";
@@ -40,7 +41,7 @@ export async function POST(request: NextRequest) {
     supabase.from("outclass_progress_events").select("upgraded_skills,observed_mastery_seconds")
       .eq("user_id", userId).gte("occurred_at", weekAgo),
     supabase.from("outclass_skill_nodes").select("*"),
-    supabase.from("outclass_user_skill_states").select("skill_node_id,mastery_prob,status").eq("user_id", userId),
+    learnerSkillStates(supabase, userId),
     supabase.from("outclass_diagnostic_sessions").select("completed_at,subject_scores_json").eq("user_id", userId)
       .eq("status", "completed").neq("duration_minutes", 3).order("completed_at", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("outclass_diagnostic_sessions").select("completed_at,subject_scores_json").eq("user_id", userId)

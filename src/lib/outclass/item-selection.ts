@@ -4,7 +4,9 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { getOutclassAdminCredentials } from "./admin";
 
-const selectedIdsSchema = z.array(z.uuid()).min(1).max(2);
+const selectedIdsSchema = z.union([z.array(z.uuid()).min(1).max(2),
+  z.tuple([z.literal("check-v2")]).rest(z.union([z.uuid(), z.enum(["companion", "case0", "case1", "case2"])]))
+    .refine(ids => ids.length === 5 && new Set(ids).size === 5)]);
 
 function signature(learner: string, activity: string, encoded: string) {
   const credentials = getOutclassAdminCredentials();
@@ -21,7 +23,7 @@ export function sealOutclassSelection(learner: string, activity: string, itemIds
 }
 
 export function readOutclassSelection(learner: string, activity: string, token: unknown) {
-  if (typeof token !== "string" || token.length > 250 || !/^[\w-]+\.[\w-]+$/.test(token)) return null;
+  if (typeof token !== "string" || token.length > 750 || !/^[\w-]+\.[\w-]+$/.test(token)) return null;
   const [encoded, supplied] = token.split(".");
   const signed = signature(learner, activity, encoded);
   const provided = Buffer.from(supplied, "base64url");

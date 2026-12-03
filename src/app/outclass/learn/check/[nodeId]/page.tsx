@@ -7,7 +7,7 @@ import { createOutclassAdminClient } from "@/lib/outclass/admin";
 import { requireOutclassAccount } from "@/lib/outclass/auth";
 import { sealOutclassSelection } from "@/lib/outclass/item-selection";
 import { outclassPath } from "@/lib/outclass/routing";
-import { checkDay, checkReceiptKey, getCheckItems, readCheckResult, workedSkillExample } from "@/lib/outclass/skill-check";
+import { checkDay, checkReceiptKey, getCheckItems, readCheckResult, readCheckpoints, workedSkillExample } from "@/lib/outclass/skill-check";
 import { skillCheckPath } from "@/lib/outclass/skill-check-contract";
 import { skillPracticeSteps } from "@/lib/outclass/skill-practice-steps";
 import "./skill-check.css";
@@ -37,14 +37,15 @@ export default async function SkillCheckPage({ params, searchParams }: {
   const receipt = checkReceiptKey(nodeId, day);
   const admin = createOutclassAdminClient();
   const initial = !practice && admin ? await readCheckResult(admin, learnerId, receipt) : null;
-  const checkItems = !practice && !initial && admin ? await getCheckItems(admin, learnerId, nodeId, node.slug, day) : null;
+  const saved = !practice && !initial && admin ? await readCheckpoints(admin, learnerId, receipt) : [];
+  const checkItems = !practice && !initial && admin ? await getCheckItems(admin, learnerId, nodeId, node.slug, day, saved[0]?.assignment) : null;
   const selection = checkItems ? sealOutclassSelection(learnerId, receipt, checkItems.bankIds) : null;
   const example = practice && admin ? await workedSkillExample(admin, node) : null;
 
   return <main className="oc-map-check">
     {practice ? <SkillPractice skillId={nodeId} brandedHost={brandedHost} title={node.title} steps={steps} focus={focus} check={check} map={map} example={example} />
       : <SkillCheck skillId={nodeId} brandedHost={brandedHost} title={node.title} day={day} questions={selection && checkItems ? checkItems.items.map(item => item.question) : []}
-        selection={selection} initial={initial}
+        selection={selection} initial={initial} savedAnswers={saved.map(p => p.choice)}
         endpoint={outclassPath(path + "/complete", brandedHost)} map={map} practice={skillCheckPath(nodeId, brandedHost, -1)} />}
   </main>;
 }

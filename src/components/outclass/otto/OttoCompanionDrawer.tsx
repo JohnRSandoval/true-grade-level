@@ -14,6 +14,7 @@ type StudyContext = {
   skillId?: string;
   material?: string;
   correctCount?: number;
+  totalCount?: number;
   grades?: SubjectGrades;
 };
 type Turn = { role: "user" | "assistant"; content: string };
@@ -28,7 +29,7 @@ export function OttoCompanionDrawer(props: StudyContext) {
   </>;
 }
 
-function Chat({ brandedHost, stage, title, skillId, material, correctCount, grades, close }: StudyContext & { close: () => void }) {
+function Chat({ brandedHost, stage, title, skillId, material, correctCount, totalCount, grades, close }: StudyContext & { close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const end = useRef<HTMLDivElement>(null);
   const request = useRef<AbortController | null>(null);
@@ -40,7 +41,7 @@ function Chat({ brandedHost, stage, title, skillId, material, correctCount, grad
   const [error, setError] = useState("");
   const [retryable, setRetryable] = useState(false);
   const starters = ["Explain using my strongest subject", "Give me a real-world example",
-    stage === "result" && correctCount !== 2 ? "Why did I miss this?" : stage === "practice" ? "Give me a small hint" : "What should I try next?"];
+    stage === "result" && correctCount !== (totalCount ?? 2) ? "Why did I miss this?" : stage === "practice" ? "Give me a small hint" : "What should I try next?"];
 
   useEffect(() => {
     dialog.current?.showModal();
@@ -67,7 +68,7 @@ function Chat({ brandedHost, stage, title, skillId, material, correctCount, grad
         method: "POST", signal: controller.signal, headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ companion_name: "Otto", skill_node_id: skillId ?? null,
           strengths: rankedPlacements(map).slice(0, 3),
-          context: { stage, material: (material ?? title).slice(0, 1600), correct_count: correctCount },
+          context: { stage, material: (material ?? title).slice(0, 1600), correct_count: correctCount, total_count: totalCount },
           turns: next.slice(-13) }),
       });
       const body = await response.json();

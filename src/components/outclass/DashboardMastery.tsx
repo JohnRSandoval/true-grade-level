@@ -3,6 +3,7 @@
 import { Check, Circle, Dot, Play, TriangleAlert } from "lucide-react";
 import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { MasteryHexChart } from "./MasteryHexChart";
+import { foundationPath } from "@/lib/outclass/mastery-graph";
 import { SkillDetailDrawer } from "./SkillDetailDrawer";
 import type { DashboardBridge, DashboardNode, SubjectGrades } from "@/lib/outclass/dashboard";
 import { prerequisiteMastery } from "@/lib/outclass/mastery-graph";
@@ -123,7 +124,7 @@ export function DashboardMastery({ brandedHost, grades, subjects, nodes, bridges
               </ol>
             </div>
           ) : <p className="oc-review-unavailable"><Circle size={14} aria-hidden="true" /> No skills are available in this tier.</p>}
-          {active && <SkillDetailDrawer grades={grades} node={active} bridge={activeBridge} brandedHost={brandedHost}
+          {active && <SkillDetailDrawer grades={grades} foundation={foundationPath(nodes, active.id)} node={active} bridge={activeBridge} brandedHost={brandedHost}
             evidence={evidence.get(active.id) ?? { status: active.status }} onClose={() => setSelectedId(null)} />}
         </section>}
       </div>

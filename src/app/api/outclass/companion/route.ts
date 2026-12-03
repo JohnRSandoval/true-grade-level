@@ -17,7 +17,8 @@ const request = z.strictObject({
   context: z.strictObject({
     stage: z.enum(["map", "example", "practice", "result"]),
     material: z.string().max(1600).optional(),
-    correct_count: z.number().int().min(0).max(2).optional(),
+    correct_count: z.number().int().min(0).max(8).optional(),
+    total_count: z.number().int().min(1).max(8).optional(),
   }),
   turns: z.array(turn).min(1).max(13).refine(turns =>
     turns.length % 2 === 1 && turns.every((t, i) => t.role === (i % 2 === 0 ? "user" : "assistant"))),

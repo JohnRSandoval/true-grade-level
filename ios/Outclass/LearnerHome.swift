@@ -136,6 +136,7 @@ struct DiagnosticView: View {
                             Label(q.subject.capitalized, systemImage: subjectIcons[q.subject] ?? "book")
                                 .font(.subheadline.bold()).foregroundStyle(Color.cobalt)
                             Text(q.prompt).font(.title2.weight(.bold)).accessibilityAddTraits(.isHeader)
+                            if let exhibit = q.exhibit { StudyFigure(exhibit: exhibit).id(q.id) }
                             if q.mentalMathOnly == true { Label("Mental math only", systemImage: "brain").font(.footnote) }
                             ForEach(q.options.indices, id: \.self) { index in
                                 ChoiceCard(title: q.options[index], icon: "\(index + 1).circle", selected: choice == index) { choice = index }

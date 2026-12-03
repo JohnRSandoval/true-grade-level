@@ -21,7 +21,7 @@ import { OttoSpeechBubble } from "./otto/OttoSpeechBubble";
 import { OttoCompanionDrawer } from "./otto/OttoCompanionDrawer";
 
 const subjectIcons = { reading: BookOpen, writing: PenLine, math: Calculator, science: FlaskConical, engineering: Braces, arts: Palette };
-const lessonMinutes = { visual_bridge: 4, code_sandbox: 5, studio_critique: 6 };
+const lessonMinutes = { visual_bridge: 7, code_sandbox: 8, studio_critique: 9 };
 
 export function LearnPanel({ path, bridges, points, dailyGoal, review, momentum, brandedHost, subjects, hasBaseline, grades, mapSubjects }: {
   grades: SubjectGrades;

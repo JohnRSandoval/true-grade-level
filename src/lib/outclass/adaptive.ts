@@ -26,10 +26,11 @@ export type DiagnosticResponse = {
   subject: OutclassSubjectId;
   difficulty: number;
   tier: OutclassSkillTier;
+  itemGrade?: number;
   choice: number | null;
 };
 
-export type Evidence = DiagnosticResponse & { correct: boolean | null };
+export type Evidence = DiagnosticResponse & { correct: boolean | null; prompt?: string };
 export type AdaptiveItem = {
   id: string;
   skillNodeId: string;
@@ -126,29 +127,41 @@ export function nextDiagnosticSubject(
     .sort((left, right) => counts[left] - counts[right] || budget[right] - budget[left])[0];
 }
 
+type CalibrationEvidence = DiagnosticResponse & { correct?: boolean | null };
+
+// Difficulty calibrations overlap between school tiers. Bound the curriculum first, then rank items inside it.
+export function gradeWindow(theta: number, startingGrade: number | null, history: readonly CalibrationEvidence[]) {
+  const scored = history.filter(response => typeof response.correct === "boolean");
+  const last = scored.at(-1);
+  const placement = startingGrade ?? Math.round(gradeFromTheta(theta));
+  if (!last) return { min: Math.max(0, placement - 2), max: Math.min(18, placement + 2), aim: placement, maxTier: 3 };
+  const legacyBand = { elementary: [0, 5], middle_school: [6, 8], high_school: [9, 12], college: [13, 18] }[last.tier];
+  const previous = last.itemGrade ?? Math.min(legacyBand[1], Math.max(legacyBand[0], placement));
+  const consecutive = scored.length > 1 && last.correct === scored.at(-2)?.correct;
+  const aim = Math.max(0, Math.min(18, previous + (last.correct ? 1 : -1) * (consecutive ? 2 : 1)));
+  return { min: Math.max(0, previous - (last.correct ? 1 : 3)),
+    max: Math.min(18, previous + (last.correct ? 2 : 0)), aim,
+    maxTier: Math.min(3, tierOrder.indexOf(last.tier) + (last.correct ? 1 : 0)) };
+}
+
+export function withinWindow(grade: number, tier: OutclassSkillTier, window: ReturnType<typeof gradeWindow>) {
+  return grade >= window.min && grade <= window.max && tierOrder.indexOf(tier) <= window.maxTier;
+}
+
 export function selectAdaptiveItem<T extends AdaptiveItem>(
-  items: readonly T[], theta: number, grade: number | null, history: readonly DiagnosticResponse[],
-  duration: OutclassDiagnosticDuration,
+  items: readonly T[], theta: number, grade: number | null, history: readonly CalibrationEvidence[],
+  _duration: OutclassDiagnosticDuration,
 ): T | undefined {
   const seenItems = new Set(history.map(response => response.item_id));
   const seenSkills = new Set(history.map(response => response.skill_node_id));
-  const seenTiers = new Set(history.map(response => response.tier));
-  const unseen = items.filter(item => !seenItems.has(item.id));
-  const gradeNear = grade !== null && history.length === 0
-    ? unseen.filter(item => Math.abs(item.grade - grade) <= 2) : [];
-  const candidates = gradeNear.length ? gradeNear : unseen;
-
+  const window = gradeWindow(theta, grade, history.map(response => ({ ...response,
+    itemGrade: response.itemGrade ?? items.find(item => item.id === response.item_id)?.grade })));
+  const candidates = items.filter(item => !seenItems.has(item.id) && withinWindow(item.grade, item.tier, window));
   function utility(item: T) {
-    const information = itemInformation(theta, item.difficulty);
-    const newSkill = seenSkills.has(item.skillNodeId) ? 0.82 : 1;
-    const breadth = duration >= 30 && history.length >= 2 && !seenTiers.has(item.tier) && Math.abs(theta - item.difficulty) <= 0.95
-      ? 1.08 : 1;
-    return information * newSkill * breadth;
+    return itemInformation(theta, item.difficulty) * (seenSkills.has(item.skillNodeId) ? 0.94 : 1)
+      / (1 + 0.18 * Math.abs(item.grade - window.aim));
   }
-
-  return candidates.sort((left, right) => utility(right) - utility(left)
-    || (history.length === 0 && grade !== null ? Math.abs(left.grade - grade) - Math.abs(right.grade - grade) : 0)
-    || left.id.localeCompare(right.id))[0];
+  return candidates.sort((a, b) => utility(b) - utility(a) || a.id.localeCompare(b.id))[0];
 }
 
 export function diagnosticTierRising(previous: OutclassSkillTier | undefined, next: OutclassSkillTier): boolean {

@@ -1,6 +1,8 @@
+import { foundationPath } from "@/lib/outclass/mastery-graph";
+import { learnerSkillStates } from "@/lib/outclass/skill-evidence";
 import { getOutclassHost, getOutclassSession } from "@/lib/outclass/auth";
 import { createOutclassAdminClient } from "@/lib/outclass/admin";
-import { checkDay, checkReceiptKey, getCheckItems, readCheckResult, workedSkillExample } from "@/lib/outclass/skill-check";
+import { checkDay, checkReceiptKey, getCheckItems, readCheckResult, readCheckpoints, workedSkillExample } from "@/lib/outclass/skill-check";
 import { sealOutclassSelection } from "@/lib/outclass/item-selection";
 import { z } from "zod";
 
@@ -19,11 +21,13 @@ export async function GET(request: Request) {
   if (nodeId === null) {
     const [nodes, states] = await Promise.all([
       session.database.from("outclass_skill_nodes").select("id,title,subject_id,grade_equivalent,prerequisite_ids").order("grade_equivalent").order("slug"),
-      session.database.from("outclass_user_skill_states").select("skill_node_id,status").eq("user_id", learner),
+      learnerSkillStates(session.database, learner),
     ]);
     if (nodes.error || states.error) return reply({ error: "Your skill map could not be loaded." }, 503);
-    const statuses = new Map(states.data.map(state => [state.skill_node_id, state.status]));
-    return reply({ skills: nodes.data.map(node => ({ ...node, status: statuses.get(node.id) ?? "unmapped" })) });
+    const statuses = new Map(states.data.map(state => [state.skill_node_id, state]));
+    const skills = nodes.data.map(node => ({ ...node, status: statuses.get(node.id)?.status ?? "unmapped",
+      missedPrompts: statuses.get(node.id)?.missedPrompts }));
+    return reply({ skills: skills.map(skill => ({ ...skill, foundation: foundationPath(skills, skill.id) })) });
   }
   if (!z.uuid().safeParse(nodeId).success) return reply({ error: "Unknown skill." }, 400);
   const db = createOutclassAdminClient();
@@ -35,11 +39,13 @@ export async function GET(request: Request) {
   const receipt = checkReceiptKey(nodeId, day);
   const result = await readCheckResult(db, learner, receipt);
   if (result) return reply({ day, result, questions: [] });
+  const expanded = new URL(request.url).searchParams.get("format") === "2";
+  const saved = expanded ? await readCheckpoints(db, learner, receipt) : [];
   const [items, example] = await Promise.all([
-    getCheckItems(db, learner, nodeId, node.data.slug, day),
+    getCheckItems(db, learner, nodeId, node.data.slug, day, saved[0]?.assignment, !expanded),
     workedSkillExample(db, node.data),
   ]);
   const selection = items && sealOutclassSelection(learner, receipt, items.bankIds);
   if (!items || !selection) return reply({ error: "Practice questions for this skill are temporarily unavailable." }, 503);
-  return reply({ day, selection, example, questions: items.items.map(item => item.question) });
+  return reply({ day, selection, example, ...(expanded && { savedAnswers: saved.map(p => p.choice) }), questions: items.items.map(item => item.question) });
 }

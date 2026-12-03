@@ -1,5 +1,7 @@
 "use client";
 
+import { StudyFigure } from "../learn/StudyFigure";
+
 import { motion, useReducedMotion } from "framer-motion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DIAGNOSTIC_LEASE_MS } from "@/lib/outclass/adaptive";
@@ -236,6 +238,7 @@ export function DiagnosticRunner({ duration, initial, endpoint, diagnosticPath, 
                 </motion.span>}
               </div>
               <h1 ref={heading} tabIndex={-1}>{item.prompt}</h1>
+              {item.exhibit && <StudyFigure key={item.id} exhibit={item.exhibit} />}
               <div className="oc-diagnostic-answers">
                 {item.options.map((option, index) => (
                   <TactileButton key={`${item.id}:${index}`} variant="secondary" disabled={busy || remaining <= 0}

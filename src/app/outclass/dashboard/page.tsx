@@ -1,3 +1,4 @@
+import { learnerSkillStates } from "@/lib/outclass/skill-evidence";
 import type { Metadata } from "next";
 import { AppShell } from "@/components/outclass/AppShell";
 import { DashboardMastery } from "@/components/outclass/DashboardMastery";
@@ -50,7 +51,7 @@ export default async function OutclassDashboard({
     typeof progress === "string" && progress.length <= 180 ? database.from("outclass_progress_events").select("*")
       .eq("user_id", learnerId).eq("event_key", progress).maybeSingle() : null,
     database.from("outclass_skill_nodes").select("*").order("grade_equivalent").order("slug"),
-    database.from("outclass_user_skill_states").select("skill_node_id,mastery_prob,status").eq("user_id", learnerId),
+    learnerSkillStates(database, learnerId),
     database.from("outclass_transfer_edges").select("*"),
     database.from("outclass_diagnostic_sessions").select("completed_at,subject_scores_json")
       .eq("user_id", learnerId).eq("status", "completed").neq("duration_minutes", 3).order("completed_at", { ascending: false }).limit(2),

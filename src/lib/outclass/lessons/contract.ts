@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { studyExhibitSchema, type StudyExhibit } from "../study-exhibits";
 import type { LessonWidget } from "../generation/schemas";
 import type { SandboxExercise } from "./sandbox";
 import type { VisualPair } from "./checks";
@@ -37,7 +38,15 @@ export const runFeedbackSchema = z.strictObject({
 
 export type RunFeedback = z.infer<typeof runFeedbackSchema>;
 
+export const guidedProbeSchema = z.object({
+  title: z.string(), prompt: z.string(), options: z.array(z.string()).length(4), correctIndex: z.number().int().min(0).max(3),
+  explanation: z.string(), exhibit: studyExhibitSchema.optional(), mentalMathOnly: z.boolean().optional(),
+});
+export type GuidedProbe = z.infer<typeof guidedProbeSchema>;
+
 export const runStateSchema = z.object({
+  guided: z.object({ lead: z.array(guidedProbeSchema).max(2), apply: z.array(guidedProbeSchema).max(1),
+    cursor: z.number().int().min(0).max(2) }).optional(),
   feedback: runFeedbackSchema.optional(),
   transfer_results: z.array(z.boolean()).max(2).default([]),
   mastery_prob: z.number().min(0).max(1).optional(),
@@ -46,7 +55,7 @@ export const runStateSchema = z.object({
 
 export type RunState = z.infer<typeof runStateSchema>;
 
-type Choice = { prompt: string; options: string[]; hints: string[]; mentalMathOnly?: boolean };
+type Choice = { prompt: string; options: string[]; hints: string[]; mentalMathOnly?: boolean; exhibit?: StudyExhibit };
 type Studio = Extract<LessonWidget, { kind: "studio_critique" }>;
 
 export type LessonStep =
@@ -63,6 +72,7 @@ export type LessonView = {
   version: number;
   stage: number;
   xp: number;
+  activity?: { number: number; total: number; title: string };
   feedback?: RunFeedback;
   step: LessonStep;
 };

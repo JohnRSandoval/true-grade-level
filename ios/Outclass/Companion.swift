@@ -8,6 +8,7 @@ struct StudyContext {
     var title = "Your learning map"
     var material: String?
     var score: Int?
+    var total: Int?
 
     func starters(_ subject: String?) -> [String] {
         let bridge = subject.map { "Explain it using \($0.capitalized)" } ?? "Connect this to something I know"
@@ -15,7 +16,7 @@ struct StudyContext {
         case .map: return ["Where should I start?", "How do my strengths connect?", "Give me a practice idea"]
         case .example: return [bridge, "Walk me through this example", "Give me a real-world example"]
         case .practice: return [bridge, "Give me a small hint", "Show me a similar problem"]
-        case .result: return [score == 2 ? "What can I try next?" : "Why did I miss this?", bridge, "Give me a real-world example"]
+        case .result: return [score == (total ?? 2) ? "What can I try next?" : "Why did I miss this?", bridge, "Give me a real-world example"]
         }
     }
 }
@@ -173,6 +174,7 @@ struct MascotCompanionSheet: View {
             var activity: [String: Any] = ["stage": context.stage.rawValue]
             activity["material"] = context.material.map { String($0.prefix(1400)) }
             activity["correct_count"] = context.score
+            activity["total_count"] = context.total
             let body: [String: Any] = [
                 "companion_name": Mascot.name,
                 "skill_node_id": context.skillID.map { $0 as Any } ?? NSNull(), "context": activity,

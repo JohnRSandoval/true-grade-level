@@ -12,8 +12,9 @@ import "./skill-drawer.css";
 
 import { OttoCompanionDrawer } from "./otto/OttoCompanionDrawer";
 
-export function SkillDetailDrawer({ node, evidence, bridge, brandedHost, grades, onClose }: {
+export function SkillDetailDrawer({ node, foundation, evidence, bridge, brandedHost, grades, onClose }: {
   node: DashboardNode;
+  foundation: { id: string; title: string }[];
   evidence: MapEvidence;
   bridge?: DashboardBridge;
   brandedHost: boolean;
@@ -44,9 +45,12 @@ export function SkillDetailDrawer({ node, evidence, bridge, brandedHost, grades,
           {proved && <Check size={17} aria-hidden="true" />}{detail}
         </p>
       </header>
+      {node.missedPrompts?.length ? <section><h3>What to revisit</h3><ul>{node.missedPrompts.map(p => <li key={p}>{p}</li>)}</ul></section> : null}
+      {foundation.length > 0 && <section><h3>Connected foundation</h3><p>{foundation.map(s => s.title).join(" → ")}</p>
+        <a className="oc-inline-link" href={skillCheckPath(foundation[0].id, brandedHost, -1)}>Practice {foundation[0].title}</a></section>}
       <div className="oc-skill-drawer-actions">
         <TactileLink href={skillCheckPath(node.id, brandedHost)}>
-          <FlaskConical size={17} aria-hidden="true" /> Quick Verify (1 min)
+          <FlaskConical size={17} aria-hidden="true" /> Skill check · 4 questions
         </TactileLink>
         <TactileLink href={practice} variant="secondary">
           <BookOpen size={17} aria-hidden="true" /> Practice Bridge

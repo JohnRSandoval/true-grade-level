@@ -1,5 +1,8 @@
 "use client";
 
+import { AnswerReaction } from "./AnswerReaction";
+import { StudyFigure } from "./StudyFigure";
+import type { StudyExhibit } from "@/lib/outclass/study-exhibits";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { LessonAction, LessonSubmission, LessonView, RunFeedback } from "@/lib/outclass/lessons/contract";
@@ -14,7 +17,7 @@ import { VisualBridge } from "../widgets/VisualBridge";
 import { OttoCompanionDrawer } from "../otto/OttoCompanionDrawer";
 import { OttoMascot } from "../otto/OttoMascot";
 
-type Choice = { prompt: string; options: string[]; hints: string[] };
+type Choice = { prompt: string; options: string[]; hints: string[]; exhibit?: StudyExhibit };
 
 function ChoiceCheck({ choice, busy, onChoose }: { choice: Choice; busy: boolean; onChoose: (index: number) => void }) {
   const [selected, setSelected] = useState<number | null>(null);
@@ -29,6 +32,7 @@ function ChoiceCheck({ choice, busy, onChoose }: { choice: Choice; busy: boolean
     <form className="oc-lesson-choice" onSubmit={submit}>
       <fieldset>
         <legend>{choice.prompt}</legend>
+        {choice.exhibit && <StudyFigure exhibit={choice.exhibit} />}
         {choice.options.map((option, index) => (
           <label key={option}>
             <input type="radio" name="lesson-choice" checked={selected === index}
@@ -78,7 +82,7 @@ export function LessonRunner({ skillId, brandedHost, title, source, dashboard, e
 
   useEffect(() => {
     if (stage > 0) stepHeading.current?.focus();
-  }, [stage]);
+  }, [stage, view?.version]);
 
   async function send(action: LessonAction) {
     if (pending.current) return;
@@ -116,17 +120,18 @@ export function LessonRunner({ skillId, brandedHost, title, source, dashboard, e
   }
 
   const step = view?.step;
-  const label = stage === 1 ? "Anchor" : stage === 2 ? "Interactive bridge"
+  const label = view?.activity?.title ?? (stage === 1 ? "Anchor" : stage === 2 ? "Interactive bridge"
     : stage === 3 || stage === 4 ? "Transfer " + (stage - 2) + " of 2"
-      : stage === 5 ? "Lesson complete" : "Ready to begin";
-  const progress = [0, 0, 25, 50, 75, 100][stage] ?? 0;
-  const status = error || sync || feedback?.message;
+      : stage === 5 ? "Lesson complete" : "Ready to begin");
+  const progress = view?.activity && stage < 5 ? 100 * (view.activity.number - 1) / view.activity.total : [0, 0, 25, 50, 75, 100][stage] ?? 0;
+  const status = error || sync;
 
   return (
     <main className="oc-lesson">
+      {feedback && !sync && <AnswerReaction key={String(view?.version) + ":" + feedback.correct} feedback={feedback} />}
       <div className="oc-lesson-toolbar">
         <a className="oc-inline-link" href={dashboard}>Back to dashboard</a>
-        {view && stage < 5 && <WorkpadDrawer key={view.runId} questionKey={String(stage)} canPin
+        {view && stage < 5 && <WorkpadDrawer key={view.runId} questionKey={String(view.version)} canPin
           mentalMathOnly={step?.kind === "anchor" || step?.kind === "transfer" ? step.choice.mentalMathOnly : undefined} />}
       </div>
       <OttoCompanionDrawer brandedHost={brandedHost} skillId={skillId} title={title}
@@ -151,7 +156,7 @@ export function LessonRunner({ skillId, brandedHost, title, source, dashboard, e
           transition={{ duration: reduceMotion ? 0 : .125, ease: "easeOut" }}>
           <h2 className="sr-only" ref={stepHeading} tabIndex={-1}>{label}</h2>
           {!step && <div className="oc-lesson-widget">
-            <p>Start with a quick check, try the interactive bridge, then practice the new skill twice.</p>
+            <p>Warm up with a skill you know, explore the connection, then try it in two transfer challenges.</p>
             <TactileButton disabled={busy} onClick={() => void send({ action: "start" })}>
               {busy ? "Preparing lesson…" : "Start lesson"}
             </TactileButton>

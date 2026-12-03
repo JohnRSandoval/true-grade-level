@@ -9,6 +9,8 @@ import { seededSandbox, seededVisual } from "../generation/simulations";
 import { readTransferChoice } from "../generation/transfer-choice";
 import { verifyStudioPass } from "../studio/service";
 import type { Database } from "../types";
+import { learnerSkillStates } from "../skill-evidence";
+import { bridgeActivity, bridgeChoice, currentPractice, guidedPractice, nextBridgeActivity } from "./guided";
 import { passesAnalogy, visualPairs } from "./checks";
 import { runStateSchema, type LessonStep, type LessonSubmission, type RunFeedback, type RunState } from "./contract";
 import { lessonDatabase, type LessonRunRow } from "./database";
@@ -43,8 +45,13 @@ async function readRun(db: Db, userId: string, runId: string, route: LessonRoute
 
 export async function openLessonRun(db: Db, userId: string, route: LessonRoute, restart: boolean) {
   const existing = await readLatestRun(db, userId, route);
-  if (existing && (!restart || existing.stage < 5 || runStateSchema.parse(existing.state_json).mastery_status === "mastered")) {
-    return existing;
+  if (existing) {
+    if (existing.stage < 5) return existing;
+    if (runStateSchema.parse(existing.state_json).mastery_status === "mastered") {
+      const current = await learnerSkillStates(db, userId, [route.targetId]);
+      if (current.error) throw current.error;
+      if (current.data[0]?.status !== "gap") return existing;
+    } else if (!restart) return existing;
   }
 
   const requestSlot = await db.rpc("outclass_take_generation_request", { learner_id: userId });
@@ -61,7 +68,13 @@ export async function openLessonRun(db: Db, userId: string, route: LessonRoute, 
     user_grade: profile?.current_grade ?? null,
   }, createGenerationProvider());
 
+  const { data: nodes, error: nodeError } = await db.from("outclass_skill_nodes").select("id,slug")
+    .in("id", [route.sourceId, route.targetId]);
+  if (nodeError) throw nodeError;
+  const slug = (id: string) => nodes.find(node => node.id === id)?.slug ?? "";
+  const guided = guidedPractice(slug(route.sourceId), slug(route.targetId), generated.lesson);
   const { data, error } = await lessonDatabase(db).from("outclass_lesson_runs").insert({
+    state_json: { guided, transfer_results: [] },
     source_node_id: route.sourceId,
     target_node_id: route.targetId,
     user_id: userId,
@@ -81,10 +94,10 @@ export async function openLessonRun(db: Db, userId: string, route: LessonRoute, 
 function currentStep(lesson: Lesson, run: LessonRunRow, state: RunState): LessonStep {
   const { widget, concept } = lesson.bridge;
 
-  if (run.stage === 1) {
-    const { prompt, options, transferHook, mentalMathOnly } = lesson.anchor;
-    return { kind: "anchor", choice: { prompt, options, hints: [transferHook], ...(mentalMathOnly === true && { mentalMathOnly }) } };
-  }
+  const choice = bridgeChoice(lesson, run.stage, run.id, state.guided);
+  if (choice) return run.stage === 1 || currentPractice(run.stage, state.guided)
+    ? { kind: "anchor", choice: choice.publicChoice }
+    : { kind: "transfer", index: run.stage - 2, choice: choice.publicChoice };
   if (run.stage === 2) {
     if (widget.kind === "visual_bridge") return { kind: widget.kind, concept, widget, pairs: visualPairs(widget) };
     if (widget.kind === "code_sandbox") return { kind: widget.kind, concept, title: widget.title, exercise: makeSandbox(widget) };
@@ -101,10 +114,7 @@ function currentStep(lesson: Lesson, run: LessonRunRow, state: RunState): Lesson
         strengthHint: challenge.hints.join(" "), rubric: widget.rubric,
       };
     }
-    const choice = readTransferChoice(challenge);
-    if (!choice) throw new LessonRunError(503, "This transfer question is temporarily unavailable.");
-    return { kind: "transfer", index: run.stage - 2, choice: { prompt: choice.prompt, options: choice.options, hints: challenge.hints,
-      ...(challenge.mentalMathOnly === true && { mentalMathOnly: true }) } };
+    throw new LessonRunError(503, "This transfer question is temporarily unavailable.");
   }
 
   return {
@@ -138,6 +148,7 @@ async function lessonForStage(db: Db, run: LessonRunRow) {
 }
 
 async function ensureTransferQuestion(db: Db, run: LessonRunRow): Promise<LessonRunRow> {
+  if (currentPractice(run.stage, runStateSchema.parse(run.state_json).guided)) return run;
   if ((run.stage !== 3 && run.stage !== 4) || run.widget === "studio_critique") return run;
   const lesson = lessonSchema.parse(run.payload_json);
   const index = run.stage - 3;
@@ -176,18 +187,19 @@ export async function showLessonRun(db: Db, userId: string, run: LessonRunRow) {
   return {
     runId: run.id, stage: run.stage, version: run.version, xp: profile?.xp ?? 0,
     itemId: run.stage < 5 ? run.bank_item_id ?? undefined : undefined,
-    feedback: run.stage === 2 ? undefined : state.feedback,
+    activity: bridgeActivity(run.stage, state.guided), feedback: state.feedback,
     step: currentStep(lesson, run, state),
   };
 }
 
 async function assess(
-  db: Db, userId: string, run: LessonRunRow, lesson: Lesson, submission: LessonSubmission,
+  db: Db, userId: string, run: LessonRunRow, lesson: Lesson, submission: LessonSubmission, state: RunState,
 ): Promise<RunFeedback | null> {
   const { widget } = lesson.bridge;
-  if (run.stage === 1 && submission.kind === "choice") {
-    if (submission.index >= lesson.anchor.options.length) return null;
-    return { correct: submission.index === lesson.anchor.correctIndex, message: lesson.anchor.explanation };
+  const choice = bridgeChoice(lesson, run.stage, run.id, state.guided);
+  if (choice) {
+    if (submission.kind !== "choice" || submission.index >= choice.publicChoice.options.length) return null;
+    return { correct: submission.index === choice.correct, message: choice.explanation };
   }
   if ((run.stage === 2 || run.stage === 3 || run.stage === 4)
     && widget.kind === "studio_critique" && submission.kind === "studio") {
@@ -207,11 +219,6 @@ async function assess(
       };
     }
   }
-  if ((run.stage === 3 || run.stage === 4) && widget.kind !== "studio_critique" && submission.kind === "choice") {
-    const transfer = readTransferChoice(lesson.transfer[run.stage - 3]);
-    if (!transfer || submission.index >= transfer.options.length) return null;
-    return { correct: submission.index === transfer.correctIndex, message: transfer.explanation };
-  }
   return null;
 }
 
@@ -226,7 +233,7 @@ export async function submitLessonRun(
 
   const lesson = await lessonForStage(db, run);
   const state = runStateSchema.parse(run.state_json);
-  const feedback = await assess(db, userId, run, lesson, submission);
+  const feedback = await assess(db, userId, run, lesson, submission, state);
   if (!feedback) throw new LessonRunError(400, "This submission does not match the current exercise.");
   if (!feedback.correct && (run.stage === 2 || submission.kind === "studio")) {
     return { run, stale: false, feedback };
@@ -244,13 +251,14 @@ export async function submitLessonRun(
     return { run: latest, stale: !finished };
   }
 
+  const nextActivity = nextBridgeActivity(run.stage, state.guided);
   const updatedState: RunState = {
-    ...state,
+    ...state, guided: nextActivity.guided,
     feedback,
-    transfer_results: run.stage === 3 ? [feedback.correct] : state.transfer_results,
+    transfer_results: run.stage === 3 && nextActivity.stage === 4 ? [feedback.correct] : state.transfer_results,
   };
   const { data: next, error } = await lessonDb.from("outclass_lesson_runs").update({
-    stage: run.stage + 1, version: version + 1, updated_at: new Date().toISOString(), state_json: updatedState,
+    stage: nextActivity.stage, version: version + 1, updated_at: new Date().toISOString(), state_json: updatedState,
   }).eq("id", run.id).eq("user_id", userId).eq("version", version).eq("stage", run.stage).select("*").maybeSingle();
   if (error) throw error;
   if (next) return { run: next, stale: false };

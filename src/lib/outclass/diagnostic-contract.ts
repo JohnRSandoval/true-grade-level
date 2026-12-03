@@ -1,3 +1,4 @@
+import type { StudyExhibit } from "./study-exhibits";
 import { z } from "zod";
 import { subjectIds } from "./generation/schemas";
 import { durationSchema } from "./onboarding";
@@ -28,6 +29,7 @@ export const diagnosticResponseSchema = z.object({
   subject: z.enum(subjectIds),
   difficulty: z.number().min(-3).max(3),
   tier: z.enum(["elementary", "middle_school", "high_school", "college"]),
+  itemGrade: z.number().min(0).max(18).optional(),
   choice: z.number().int().min(0).max(3).nullable(),
 });
 
@@ -59,6 +61,7 @@ export type DiagnosticView = {
     prompt: string;
     options: string[];
     rising: boolean;
+    exhibit?: StudyExhibit;
     mentalMathOnly?: boolean;
   } | null;
   result: { scores: SubjectRecord<SubjectEstimate>; velocity: number } | null;

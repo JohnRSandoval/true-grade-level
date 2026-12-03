@@ -1,3 +1,4 @@
+import { learnerSkillStates } from "../skill-evidence";
 import { createHash, randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, OutclassItem, OutclassSkillNode } from "../types";
@@ -180,11 +181,11 @@ export async function generateLesson(
   if (source.id === target.id) throw new GenerationError(400, "Choose two distinct skills.");
 
   const [state, edge] = await Promise.all([
-    db.from("outclass_user_skill_states").select("status").eq("user_id", learner).eq("skill_node_id", source.id).maybeSingle(),
+    learnerSkillStates(db, learner, [source.id]),
     db.from("outclass_transfer_edges").select("bridge_concept").eq("source_node_id", source.id).eq("target_node_id", target.id).maybeSingle(),
   ]);
   if (state.error || edge.error) throw state.error || edge.error;
-  if (state.data?.status !== "mastered") throw new GenerationError(403, "The source skill must be mastered by this learner.");
+  if (state.data?.[0]?.status !== "mastered") throw new GenerationError(403, "The source skill must be mastered by this learner.");
   if (!edge.data && !target.prerequisite_ids.includes(source.id)) {
     throw new GenerationError(400, "These skills are not connected in the graph.");
   }

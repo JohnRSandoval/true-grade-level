@@ -123,7 +123,7 @@ export function DashboardMastery({ brandedHost, grades, subjects, nodes, bridges
               </ol>
             </div>
           ) : <p className="oc-review-unavailable"><Circle size={14} aria-hidden="true" /> No skills are available in this tier.</p>}
-          {active && <SkillDetailDrawer node={active} bridge={activeBridge} brandedHost={brandedHost}
+          {active && <SkillDetailDrawer grades={grades} node={active} bridge={activeBridge} brandedHost={brandedHost}
             evidence={evidence.get(active.id) ?? { status: active.status }} onClose={() => setSelectedId(null)} />}
         </section>}
       </div>

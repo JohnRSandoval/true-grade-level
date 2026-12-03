@@ -31,6 +31,7 @@ export default async function OutclassOnboarding({ searchParams }: {
   const claims = auth?.error ? undefined : auth?.data?.claims;
   const family = claims?.sub ? await resolveOutclassFamily(claims) : undefined;
   if (family?.mode === "guardian") redirect(outclassPath("/guardian", brandedHost));
+  if (role === "guardian" && family?.mode === "learner" && family.canLearn) redirect(outclassPath("/dashboard", brandedHost));
   if (family?.mode === "child") redirect(outclassPath("/dashboard", brandedHost));
   const [profile, subjects, sprint] = await Promise.all([
     claims?.sub ? supabase?.from("outclass_profiles")
@@ -59,6 +60,7 @@ export default async function OutclassOnboarding({ searchParams }: {
     brandedHost={brandedHost}
     configured={configured}
     enrollment={enrollment}
+    guardianAttested={claims?.user_metadata?.outclass_guardian_attested === true}
     email={email}
     guardianState={guardianState}
     importCandidate={claimedSprintIntent ? undefined : importSlugSchema.safeParse(requestedImport).data}

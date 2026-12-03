@@ -9,6 +9,9 @@ import { MasteryHexChart } from "../MasteryHexChart";
 import { OutclassCard } from "../ui/OutclassCard";
 import { TactileLink } from "../ui/TactileButton";
 
+import { OttoMascot } from "../otto/OttoMascot";
+import { OttoCompanionDrawer } from "../otto/OttoCompanionDrawer";
+
 function deltaLabel(estimated: number | null, reported: number | null) {
   if (reported === null || estimated === null) return null;
   const delta = Math.floor(estimated) - reported;
@@ -16,7 +19,8 @@ function deltaLabel(estimated: number | null, reported: number | null) {
   return `${delta > 0 ? "+" : "−"}${Math.abs(delta)} grade ${Math.abs(delta) === 1 ? "level" : "levels"}`;
 }
 
-export function DiagnosticReveal({ view, dashboard, subjects }: {
+export function DiagnosticReveal({ view, dashboard, subjects, brandedHost }: {
+  brandedHost: boolean;
   view: DiagnosticView; dashboard: string; subjects: readonly SubjectOption<OutclassSubjectId>[];
 }) {
   const reduced = useReducedMotion();
@@ -29,6 +33,7 @@ export function DiagnosticReveal({ view, dashboard, subjects }: {
 
   return (
     <OutclassCard className="oc-account-card oc-diagnostic-results">
+      <OttoMascot mood="celebrating" size={86} />
       <h1>Your mastery map</h1>
       <p>{estimatedSubjects} of {subjects.length} {subjects.length === 1 ? "subject" : "subjects"} mapped. These are starting estimates and will improve as you practice.</p>
       <div className="oc-diagnostic-result-layout">
@@ -61,6 +66,8 @@ export function DiagnosticReveal({ view, dashboard, subjects }: {
       </div>
       <div className="oc-diagnostic-result-foot">
         <p><strong>{Number(result.velocity.toFixed(1))}</strong> skills upgraded in the last 7 days</p>
+        <OttoCompanionDrawer brandedHost={brandedHost} title="Your diagnostic results" stage="result" grades={grades}
+          material={subjects.map(({ id, title }) => title + ": " + result.scores[id].correct_count + " correct from " + result.scores[id].answered_count + " answered").join(". ")} />
         <TactileLink href={dashboardHref}>Continue to dashboard</TactileLink>
       </div>
     </OutclassCard>

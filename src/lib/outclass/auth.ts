@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { createOutclassAdminClient } from "./admin";
 import { createOutclassAuthClient } from "./auth-client";
 import { resolveOutclassFamily } from "./family";
+import { guardianOnboardingDestination } from "./family-forms";
 import {
   isOutclassHost,
   outclassLoginPath,
@@ -98,6 +99,7 @@ export async function outclassSignedInDestination(supabase: AuthClient, next: st
   const family = !error && data?.claims.sub ? await resolveOutclassFamily(data.claims) : null;
   const onboarding = next === "/onboarding" || next.startsWith("/onboarding?");
   if (family?.mode === "guardian") return "/guardian";
+  if (family?.mode === "learner" && !family.canLearn && next === "/guardian") return guardianOnboardingDestination;
   if (onboarding) return family?.mode === "child" ? "/dashboard" : next;
   return family?.canLearn ? next : "/onboarding";
 }

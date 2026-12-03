@@ -45,5 +45,5 @@ it("requires Apple authorization and revocation before deleting a linked account
   expect((await request({ confirm: true, apple_code: "wrong" })).status).toBe(503);
   expect(m.remove).not.toHaveBeenCalled();
   expect((await request({ confirm: true, apple_code: "code" })).status).toBe(200);
-  expect(m.revoke).toHaveBeenCalledWith("code", ["apple-id"]);
+  expect(m.revoke).toHaveBeenCalledWith("code", ["apple-id"], false);
 });

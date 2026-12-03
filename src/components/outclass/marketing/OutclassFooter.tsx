@@ -6,6 +6,7 @@ import "./outclass-footer.css";
 export function OutclassFooter() {
   const groups = [
     { title: "Product", links: [
+      { title: "iPhone app", href: marketingPath("/download") },
       { title: "Home", href: marketingPath("/") },
       { title: "How it works", href: marketingPath("/") + "#how-it-works" },
       { title: "10–60 minute diagnostics", href: marketingPath("/diagnostic") },
@@ -42,7 +43,7 @@ export function OutclassFooter() {
               <ul>
                 {group.links.map(link => (
                   <li key={link.href}>
-                    {link.href.includes("#") ? <a href={link.href}>{link.title}</a> : <Link href={link.href}>{link.title}</Link>}
+                    {link.href.includes("#") ? <a href={link.href}>{link.title}</a> : <Link href={link.href} prefetch={link.href === marketingPath("/diagnostic") ? false : undefined}>{link.title}</Link>}
                   </li>
                 ))}
               </ul>

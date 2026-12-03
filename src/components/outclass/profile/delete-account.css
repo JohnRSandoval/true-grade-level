@@ -1,0 +1,8 @@
+.oc-delete-account { margin-top: 20px; }
+.oc-delete-link { color: #ffb4af; min-height: 44px; font-size: .9rem; text-decoration: underline; text-underline-offset: 3px; }
+.oc-delete-dialog { position: fixed; margin: auto; inset: 0; width: min(440px, calc(100% - 32px)); border: 1px solid #58414b; border-radius: 17px; background: #191b27; color: #faf2f1; padding: 24px; }
+.oc-delete-dialog::backdrop { background: #050911c9; }
+.oc-delete-dialog h2 { font-size: 1.4rem; font-weight: 700; }
+.oc-delete-dialog p { margin: 12px 0; color: #dbd4d9; line-height: 1.55; }
+.oc-delete-dialog > div { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 20px; }
+.oc-delete-dialog .oc-delete-confirm { background: #922e39; border-color: #b65861 #92414a #5c2028; color: #fff; }

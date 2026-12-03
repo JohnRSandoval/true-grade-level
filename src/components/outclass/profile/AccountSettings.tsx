@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import { maxDisplayNameLength, maxPasswordLength, minPasswordLength, newPasswordError } from "@/lib/outclass/profile";
 import { outclassPath } from "@/lib/outclass/routing";
 import { TactileButton } from "../ui/TactileButton";
+import { DeleteAccount } from "./DeleteAccount";
 import "./profile-details.css";
 
 type Action = "display-name" | "password";
@@ -119,6 +120,7 @@ export function AccountSettings({ displayName, passwordAvailable, brandedHost }:
             </form>
           )}
       </div>
+      <DeleteAccount brandedHost={brandedHost} />
       {toast && createPortal(
         <aside className="oc-account-confirmation">
           <CircleCheck size={19} aria-hidden="true" />

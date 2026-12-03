@@ -11,6 +11,8 @@ import { subjectLabels } from "@/lib/outclass/onboarding";
 import type { OutclassSubjectId } from "@/lib/outclass/types";
 import { TactileButton } from "../ui/TactileButton";
 
+import { OttoMascot } from "../otto/OttoMascot";
+
 function UpgradeConstellation({ subjects }: { subjects: OutclassSubjectId[] }) {
   const vertices = subjectIds.map((subject, index) => {
     const angle = index * Math.PI / 3 - Math.PI / 2;
@@ -92,6 +94,7 @@ export function ProgressCelebration({ event, onContinue }: { event: Celebration;
       <header className="oc-upgrade-hero">
         <motion.div initial={reduceMotion ? false : { scale: .68, opacity: .4 }}
           animate={{ scale: 1, opacity: 1 }} className="oc-upgrade-emblem">
+          <OttoMascot mood="celebrating" size={80} />
           <UpgradeConstellation subjects={subjects} />
         </motion.div>
         <h2 id={headingId} ref={heading} tabIndex={-1}>{skills.length > 1 ? skills.length + " skills upgraded!" : "Level up!"}</h2>

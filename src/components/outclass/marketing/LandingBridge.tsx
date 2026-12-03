@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowRight, Check } from "lucide-react";
+import { OttoSpeechBubble } from "../otto/OttoSpeechBubble";
+import { ArrowRight } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useState } from "react";
 import { TactileButton, TactileLink } from "../ui/TactileButton";
@@ -51,9 +52,9 @@ export function LandingBridge({ href }: { href: string }) {
           aria-pressed={answer === choice} onClick={() => setAnswer(choice)}>{choice}</TactileButton>)}
       </div>
       <div className="oc-demo-outcome">
-        <p role="status" data-passed={passed || undefined}>{passed ? <>
-          <Check size={18} aria-hidden="true" /> Two of the three blue runs passed. You just used a filter to find a conditional probability.
-        </> : answer ? "Count only the blue runs. How many of those passed?" : ""}</p>
+        <div role="status">{answer && <OttoSpeechBubble mood={passed ? "celebrating" : "encouraging"}>{passed
+          ? "Two of the three blue runs passed. You just used a filter to find a conditional probability."
+          : "Count only the blue runs. How many of those passed?"}</OttoSpeechBubble>}</div>
         {passed && <TactileLink href={href}>Map your own skills <ArrowRight size={17} aria-hidden="true" /></TactileLink>}
       </div>
     </div>

@@ -7,7 +7,12 @@ import { WorkpadDrawer } from "../tools/WorkpadDrawer";
 import { ProgressBar } from "../ui/ProgressBar";
 import { TactileButton, TactileLink } from "../ui/TactileButton";
 
-export function SkillPractice({ title, steps, focus, check, map, example }: {
+import { OttoCompanionDrawer } from "../otto/OttoCompanionDrawer";
+import { OttoMascot } from "../otto/OttoMascot";
+
+export function SkillPractice({ skillId, brandedHost, title, steps, focus, check, map, example }: {
+  skillId: string;
+  brandedHost: boolean;
   title: string;
   steps: readonly string[];
   focus: number | null;
@@ -27,6 +32,7 @@ export function SkillPractice({ title, steps, focus, check, map, example }: {
       <div className="oc-check-body">
       <p className="oc-check-kicker">Practice bridge</p>
       <h1>{title}</h1>
+      <OttoCompanionDrawer brandedHost={brandedHost} skillId={skillId} title={title} stage={step ? "example" : "result"} material={[step, example?.prompt, example?.explanation].filter(Boolean).join(". ")} />
       {step ? <>
         <p>{focus === null ? "Build up the skill step by step. Use a fresh example you can explain."
           : "Work on this part of the skill with an example of your own."}</p>
@@ -53,6 +59,7 @@ export function SkillPractice({ title, steps, focus, check, map, example }: {
           </TactileButton>
         </div>
       </> : <>
+        <OttoMascot mood="celebrating" size={74} />
         <h2>Practice complete</h2>
         <p>Open Quick Verify to check this skill or view today’s result.</p>
         <TactileLink href={check}>Quick Verify <ArrowRight size={18} aria-hidden="true" /></TactileLink>

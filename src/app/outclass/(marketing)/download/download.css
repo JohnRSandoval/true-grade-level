@@ -1,0 +1,14 @@
+.oc-download { display: grid; grid-template-columns: 1fr minmax(0,.88fr); align-items: center; gap: clamp(28px,7vw,95px); padding-block: clamp(45px,9vw,112px); }
+.oc-download-copy { min-width: 0; }
+.oc-download-platform { display: flex; align-items: center; gap: 7px; color: #cabbf5; font-size: .94rem; font-weight: 650; }
+.oc-download h1 { margin: 18px 0; font-family: var(--font-space-grotesk),sans-serif; font-weight: 700; font-size: clamp(3.7rem,6.7vw,6.2rem); line-height: .99; letter-spacing: -.066em; }
+.oc-download h1 em { color: #c4abf6; font-style: normal; }
+.oc-download-copy > p:not(:first-child) { max-width: 39ch; font-size: 1.06rem; line-height: 1.65; color: var(--oc-muted); }
+.oc-download-status { display: block; color: #d7cdf0; margin: 23px 0 10px; font-size: .9rem; }
+.oc-download-copy > a { margin: 9px 10px 0 0; }
+.oc-download-art { position: relative; isolation: isolate; overflow: hidden; display: grid; justify-items: center; align-content: center; min-height: 390px; margin: 0; padding: 27px; border: 1px solid #494569; border-radius: 30px; background: radial-gradient(ellipse at 50% 60%,#38326c,transparent 65%),#171b30; }
+.oc-download-orbit { position: absolute; inset: 0; z-index: -1; opacity: .6; background: repeating-radial-gradient(ellipse at 50% 70%, transparent 0 61px, #7771a04f 62px, transparent 63px); }
+.oc-download-note { padding: 11px 15px; border-radius: 15px 15px 15px 2px; color: #eee8fd; background: #3a3254; border: 1px solid #685c83; font-size: .92rem; }
+.oc-download-art figcaption { font-weight: 700; font-size: 1.1rem; text-align: center; }
+.oc-download-art figcaption span { display: block; font-size: .78rem; font-weight: 500; color: #c4bad8; }
+@media(max-width:700px){ .oc-download { grid-template-columns: 1fr; } .oc-download-art { min-height: 330px; } }

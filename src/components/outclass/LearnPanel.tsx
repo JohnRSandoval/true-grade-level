@@ -3,21 +3,29 @@
 import { ArrowRight, BookOpen, Braces, Calculator, CircleCheck, Clock3, FlaskConical, Palette, PenLine, Route, Zap } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { dashboardLessonPath, type DashboardBridge } from "@/lib/outclass/dashboard";
+import { dashboardLessonPath, type DashboardBridge, type SubjectGrades } from "@/lib/outclass/dashboard";
 import type { DailyBridgeProgress } from "@/lib/outclass/daily-goal";
 import type { ProgressPoint } from "@/lib/outclass/progression";
 import { outclassPath } from "@/lib/outclass/routing";
 import { outclassSubjectTitle, type SubjectOption } from "@/lib/outclass/subjects";
 import type { OutclassSubjectId } from "@/lib/outclass/types";
 import { MomentumStats } from "./AppShell";
+import { MasteryHexChart } from "./MasteryHexChart";
+import { durationOptions } from "@/lib/outclass/onboarding";
 import { DailyGoalRing } from "./DailyGoalRing";
 import { ProgressionChart } from "./ProgressionChart";
 import { TactileLink } from "./ui/TactileButton";
 
+import { mapNudge } from "@/lib/outclass/otto";
+import { OttoSpeechBubble } from "./otto/OttoSpeechBubble";
+import { OttoCompanionDrawer } from "./otto/OttoCompanionDrawer";
+
 const subjectIcons = { reading: BookOpen, writing: PenLine, math: Calculator, science: FlaskConical, engineering: Braces, arts: Palette };
 const lessonMinutes = { visual_bridge: 4, code_sandbox: 5, studio_critique: 6 };
 
-export function LearnPanel({ path, bridges, points, dailyGoal, review, momentum, brandedHost, subjects, hasBaseline }: {
+export function LearnPanel({ path, bridges, points, dailyGoal, review, momentum, brandedHost, subjects, hasBaseline, grades, mapSubjects }: {
+  grades: SubjectGrades;
+  mapSubjects: readonly SubjectOption[];
   path: DashboardBridge[];
   bridges: DashboardBridge[];
   points: ProgressPoint[] | null;
@@ -43,6 +51,9 @@ export function LearnPanel({ path, bridges, points, dailyGoal, review, momentum,
   return (
     <section className="oc-app-panel oc-learn-panel" aria-labelledby="oc-learn-heading">
       <h1 id="oc-learn-heading">Learn</h1>
+      <div className="oc-otto-nudge"><OttoSpeechBubble>{mapNudge(grades, mapSubjects)}</OttoSpeechBubble>
+        <OttoCompanionDrawer brandedHost={brandedHost} stage="map" title="Your mastery map" grades={grades} />
+      </div>
       <div className="oc-learn-feature">
         <section className="oc-learn-hero" aria-labelledby="oc-learn-hero-title">
           <div className="oc-hero-subject">
@@ -65,6 +76,13 @@ export function LearnPanel({ path, bridges, points, dailyGoal, review, momentum,
         </section>
         {dailyGoal && <DailyGoalRing progress={dailyGoal} endpoint={outclassPath("/dashboard/daily-goal", brandedHost)} />}
       </div>
+      <section className="oc-learn-map-preview" aria-label="Mastery constellation and assessments">
+        <div><h2>Your mastery constellation</h2><MasteryHexChart grades={grades} subjects={mapSubjects} /></div>
+        <div><h3>Start or resume an assessment</h3><p>Choose how long you’d like to spend on your map.</p>
+          <div className="oc-mastery-durations">{durationOptions.map(option => <TactileLink key={option.value} variant="secondary"
+            href={outclassPath("/diagnostic?duration=" + option.value, brandedHost)}>{option.value} min</TactileLink>)}</div>
+        </div>
+      </section>
       <div className="oc-learn-momentum"><MomentumStats {...momentum} /></div>
       {points && <ProgressionChart points={points} />}
       {review ? (

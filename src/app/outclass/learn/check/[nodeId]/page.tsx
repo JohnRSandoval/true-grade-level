@@ -42,8 +42,8 @@ export default async function SkillCheckPage({ params, searchParams }: {
   const example = practice && admin ? await workedSkillExample(admin, node) : null;
 
   return <main className="oc-map-check">
-    {practice ? <SkillPractice title={node.title} steps={steps} focus={focus} check={check} map={map} example={example} />
-      : <SkillCheck title={node.title} day={day} questions={selection && checkItems ? checkItems.items.map(item => item.question) : []}
+    {practice ? <SkillPractice skillId={nodeId} brandedHost={brandedHost} title={node.title} steps={steps} focus={focus} check={check} map={map} example={example} />
+      : <SkillCheck skillId={nodeId} brandedHost={brandedHost} title={node.title} day={day} questions={selection && checkItems ? checkItems.items.map(item => item.question) : []}
         selection={selection} initial={initial}
         endpoint={outclassPath(path + "/complete", brandedHost)} map={map} practice={skillCheckPath(nodeId, brandedHost, -1)} />}
   </main>;

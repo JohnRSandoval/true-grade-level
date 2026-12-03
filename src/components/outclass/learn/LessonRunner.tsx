@@ -11,6 +11,9 @@ import { CodeSandbox } from "../widgets/CodeSandbox";
 import { StudioCritique } from "../widgets/StudioCritique";
 import { VisualBridge } from "../widgets/VisualBridge";
 
+import { OttoCompanionDrawer } from "../otto/OttoCompanionDrawer";
+import { OttoMascot } from "../otto/OttoMascot";
+
 type Choice = { prompt: string; options: string[]; hints: string[] };
 
 function ChoiceCheck({ choice, busy, onChoose }: { choice: Choice; busy: boolean; onChoose: (index: number) => void }) {
@@ -50,6 +53,8 @@ function ChoiceCheck({ choice, busy, onChoose }: { choice: Choice; busy: boolean
 }
 
 type Props = {
+  skillId: string;
+  brandedHost: boolean;
   title: string;
   source: string;
   dashboard: string;
@@ -60,7 +65,7 @@ type Props = {
   startingXp: number;
 };
 
-export function LessonRunner({ title, source, dashboard, endpoint, studioEndpoint, flagEndpoint, initial, startingXp }: Props) {
+export function LessonRunner({ skillId, brandedHost, title, source, dashboard, endpoint, studioEndpoint, flagEndpoint, initial, startingXp }: Props) {
   const [view, setView] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<RunFeedback | undefined>(initial?.feedback);
@@ -124,6 +129,10 @@ export function LessonRunner({ title, source, dashboard, endpoint, studioEndpoin
         {view && stage < 5 && <WorkpadDrawer key={view.runId} questionKey={String(stage)} canPin
           mentalMathOnly={step?.kind === "anchor" || step?.kind === "transfer" ? step.choice.mentalMathOnly : undefined} />}
       </div>
+      <OttoCompanionDrawer brandedHost={brandedHost} skillId={skillId} title={title}
+        stage={step?.kind === "complete" || feedback?.correct === false ? "result" : stage > 0 ? "practice" : "example"}
+        correctCount={step?.kind === "complete" ? step.transferResults.filter(Boolean).length : undefined}
+        material={[title, "Build on " + source, step?.kind === "anchor" || step?.kind === "transfer" ? step.choice.prompt : undefined, feedback?.message].filter(Boolean).join(". ")} />
       <h1 className="oc-lesson-title">{title}</h1>
       {stage <= 1 ? <p className="oc-lesson-source oc-lesson-connection">
         Use your strength in <strong>{source}</strong> to learn <strong>{title}</strong>.
@@ -132,6 +141,7 @@ export function LessonRunner({ title, source, dashboard, endpoint, studioEndpoin
         <div><span>{label}</span><span className="oc-nowrap">{view?.xp ?? startingXp} XP</span></div>
         <ProgressBar value={progress} label="Lesson progress" />
       </div>
+      {feedback?.correct === false && step?.kind !== "complete" && <OttoMascot mood="encouraging" size={66} />}
       {status && <p className="oc-lesson-feedback" role={error ? "alert" : "status"}
         data-correct={sync ? undefined : feedback?.correct} data-error={Boolean(error)}>{status}</p>}
       <AnimatePresence initial={false} mode="wait">
@@ -162,6 +172,7 @@ export function LessonRunner({ title, source, dashboard, endpoint, studioEndpoin
               strengthHint={step.strengthHint} rubric={step.rubric} endpoint={studioEndpoint}
               onPassed={receiptId => submit({ kind: "studio", receiptId })} />}
           {step?.kind === "complete" && view && <div className="oc-lesson-widget">
+            <OttoMascot mood={step.mastered ? "celebrating" : "encouraging"} size={92} />
             <h2>{step.mastered ? "Skill mastered" : "Transfer complete"}</h2>
             <p>{step.transferResults.filter(Boolean).length} of 2 transfer checks passed.</p>
             <div className="oc-lesson-actions">

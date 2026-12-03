@@ -1,4 +1,5 @@
 import SwiftUI
+import AVFoundation
 
 struct StudyContext {
     enum Stage: String { case map, example, practice, result }
@@ -38,6 +39,9 @@ struct MascotCompanionSheet: View {
     let context: StudyContext
     @EnvironmentObject private var app: Journey
     @Environment(\.dismiss) private var dismiss
+    @StateObject private var voice = CompanionVoice()
+    @AppStorage("outclass.voiceReplies") private var voiceReplies = false
+    @Environment(\.scenePhase) private var scene
     @FocusState private var typing: Bool
     private struct Turn: Identifiable {
         let id = UUID()
@@ -54,16 +58,16 @@ struct MascotCompanionSheet: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
+                HStack(spacing: 10) {
+                    MascotView(mood: voice.listening ? .listening : voice.speaking ? .explaining : isResponding ? .thinking : .welcome, size: 62)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(context.title).font(.system(.title3, design: .rounded, weight: .bold))
+                        Text("AI study companion").font(.subheadline).foregroundStyle(Color.secondaryInk)
+                    }
+                }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20)
                 ScrollViewReader { proxy in
                     ScrollView {
                         VStack(alignment: .leading, spacing: 16) {
-                            HStack(spacing: 10) {
-                                MascotView(mood: isResponding ? .thinking : .welcome, size: 72)
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(context.title).font(.system(.title3, design: .rounded, weight: .bold))
-                                    Text("AI study companion").font(.subheadline).foregroundStyle(Color.secondaryInk)
-                                }
-                            }
                             if turns.isEmpty {
                                 ForEach(context.starters(strengths.first?.subject), id: \.self) { prompt in
                                     Button { send(prompt) } label: {
@@ -84,12 +88,12 @@ struct MascotCompanionSheet: View {
                                     .padding(own ? .leading : .trailing, 25)
                                     .frame(maxWidth: .infinity, alignment: own ? .trailing : .leading)
                             }
-                            if isResponding { ProgressView("\(Mascot.name) is thinking…").font(.subheadline) }
+                            if isResponding { TypingBubble() }
                             if let error {
                                 VStack(alignment: .leading, spacing: 8) {
                                     Text(error).font(.callout)
-                                    Button("Try again") { respond() }
-                                }
+                                    Button("Try again") { respond() }.font(.subheadline.bold())
+                                }.padding(14).background(Color.lilac, in: RoundedRectangle(cornerRadius: 17))
                             }
                             Color.clear.frame(height: 1).id("end")
                         }.padding(20)
@@ -98,10 +102,31 @@ struct MascotCompanionSheet: View {
                         .onChange(of: error) { _, _ in proxy.scrollTo("end", anchor: .bottom) }
                 }
                 Divider()
-                HStack(alignment: .bottom, spacing: 10) {
-                    TextField("Ask a study question…", text: $draft, axis: .vertical)
+                if let notice = voice.notice {
+                    Text(notice).font(.footnote).foregroundStyle(Color.secondaryInk)
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.top, 6)
+                }
+                HStack(alignment: .bottom, spacing: 4) {
+                    TextField("Ask a study question…", text: Binding(get: { draft }, set: { value in
+                        voice.stop()
+                        draft = value
+                    }), axis: .vertical)
                         .focused($typing).lineLimit(1...4).padding(12)
                         .background(.white, in: RoundedRectangle(cornerRadius: 14))
+                    Button {
+                        if voice.listening || voice.requesting {
+                            voice.stop()
+                        } else {
+                            let prefix = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+                            Task { await voice.start { words in
+                                draft = [prefix, words].filter { !$0.isEmpty }.joined(separator: " ")
+                            } }
+                        }
+                    } label: {
+                        Image(systemName: voice.listening || voice.requesting ? "stop.circle.fill" : "mic.fill")
+                            .foregroundStyle(voice.listening ? Color.green : Color.cobalt).frame(width: 44, height: 44)
+                    }.accessibilityLabel(voice.listening || voice.requesting ? "Stop dictation" : "Dictate question")
+                        .disabled(isResponding)
                     Button { send(draft) } label: {
                         Image(systemName: "arrow.up.circle.fill").font(.system(size: 35))
                             .frame(width: 44, height: 44)
@@ -109,8 +134,24 @@ struct MascotCompanionSheet: View {
                         .disabled(isResponding || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || draft.utf16.count > 2000)
                 }.padding(.horizontal, 16).padding(.vertical, 10)
             }.background(Color.paper).navigationTitle("Ask \(Mascot.name)").navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
-        }.presentationDragIndicator(.visible).onDisappear { task?.cancel() }
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button {
+                            if voice.speaking { voice.stop() } else { voiceReplies.toggle() }
+                        } label: {
+                            Image(systemName: voice.speaking ? "stop.circle.fill" : voiceReplies ? "speaker.wave.2.fill" : "speaker.slash")
+                        }.accessibilityLabel(voice.speaking ? "Stop voice reply" : "Voice replies")
+                            .accessibilityValue(voiceReplies ? "On" : "Off")
+                    }
+                    ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                }
+        }.presentationDragIndicator(.visible).onDisappear { task?.cancel(); voice.stop() }
+            .onChange(of: scene) { _, phase in if phase == .background { voice.stop() } }
+            .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { event in
+                if event.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt == AVAudioSession.InterruptionType.began.rawValue {
+                    voice.stop()
+                }
+            }
     }
 
     private func send(_ text: String) {
@@ -125,6 +166,8 @@ struct MascotCompanionSheet: View {
     private func respond() {
         guard task == nil, turns.last?.role == "user" else { return }
         error = nil
+        voice.stop()
+        voice.notice = nil
         task = Task { @MainActor in
             defer { task = nil }
             var activity: [String: Any] = ["stage": context.stage.rawValue]
@@ -146,9 +189,31 @@ struct MascotCompanionSheet: View {
                 let answer = try app.api.decode(Answer.self, response)
                 try Task.checkCancellation()
                 turns.append(Turn(role: "assistant", content: answer.reply))
+                if voiceReplies && scene == .active && draft.isEmpty { voice.speak(answer.reply) }
             } catch is AccountExpired {
                 dismiss(); app.perform { throw AccountExpired() }
             } catch { if !Task.isCancelled { self.error = error.localizedDescription } }
         }
+    }
+}
+
+
+private struct TypingBubble: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var body: some View {
+        HStack(spacing: 6) {
+            MascotView(mood: .thinking, size: 24)
+            TimelineView(.animation(minimumInterval: 1 / 24.0, paused: reduceMotion)) { time in
+                HStack(spacing: 4) {
+                    ForEach(0..<3) { index in
+                        let beat = reduceMotion ? 0.6 : (1 + sin(time.date.timeIntervalSinceReferenceDate * 5 - Double(index))) / 2
+                        Circle().fill(Color.cobalt.opacity(0.4 + 0.5 * beat))
+                            .frame(width: 6, height: 6).offset(y: -3 * beat)
+                    }
+                }
+            }
+        }.padding(.horizontal, 12).padding(.vertical, 8)
+            .background(Color.lilac, in: RoundedRectangle(cornerRadius: 17))
+            .accessibilityElement(children: .ignore).accessibilityLabel("\(Mascot.name) is replying")
     }
 }

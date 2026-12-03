@@ -133,6 +133,7 @@ private struct CookieVault: SessionCookieStore {
 final class OutclassService {
     let base: URL
     private let client: URLSession
+    private let interactive: URLSession
     private let jar: HTTPCookieStorage
     private let vault: SessionCookieStore
     init(baseURL: URL? = nil, cookieStore: SessionCookieStore? = nil) {
@@ -145,6 +146,10 @@ final class OutclassService {
         vault = cookieStore ?? CookieVault(base: base)
         vault.restore(into: jar)
         client = URLSession(configuration: config, delegate: StopRedirects(), delegateQueue: nil)
+        config.httpCookieStorage = jar
+        config.timeoutIntervalForRequest = 15
+        config.timeoutIntervalForResource = 15
+        interactive = URLSession(configuration: config, delegate: StopRedirects(), delegateQueue: nil)
     }
 
     var hasSession: Bool { (jar.cookies(for: base.appendingPathComponent("dashboard")) ?? []).contains {
@@ -183,7 +188,14 @@ final class OutclassService {
                 request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             }
         }
-        let (data, response) = try await client.data(for: request)
+        let bounded = ["onboarding/mobile", "dashboard/profile/history", "api/companion", "api/outclass/companion"].contains(path)
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await (bounded ? interactive : client).data(for: request)
+        } catch let failure as URLError where failure.code == .timedOut {
+            throw ServiceError("That took longer than expected. Please try again.")
+        }
         guard let http = response as? HTTPURLResponse else { throw ServiceError("Outclass did not respond. Please retry.") }
         try vault.save(jar.cookies ?? [])
         return (data, http)

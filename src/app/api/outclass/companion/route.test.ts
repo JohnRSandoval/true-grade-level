@@ -57,3 +57,17 @@ it("holds guardian-linked profiles until child chat is enabled and honors the ge
   expect((await request()).status).toBe(429);
   expect(m.provider).not.toHaveBeenCalled();
 });
+
+it("returns a JSON retry response when the provider stalls", async () => {
+  vi.useFakeTimers();
+  try {
+    m.provider.mockImplementation(() => new Promise(() => {}));
+    const result = request();
+    await vi.advanceTimersByTimeAsync(13_500);
+    const response = await result;
+    expect(response.status).toBe(504);
+    expect(await response.json()).toEqual({ error: expect.stringContaining("Try") });
+  } finally {
+    vi.useRealTimers();
+  }
+});

@@ -6,7 +6,7 @@ struct LearnDashboard: View {
     let recalibrate: () -> Void
 
     private var plan: DailyPlan? { app.settings?.dailyPlan }
-    private var mapped: Bool { !app.records.isEmpty }
+    private var mapped: Bool { plan != nil || !app.records.isEmpty }
     private var hero: DailyPlan.Bridge? { plan?.bridges?.first }
     private var nudge: String {
         guard mapped else { return "Let’s find out where you’re already ahead." }
@@ -130,6 +130,7 @@ struct LearnDashboard: View {
             }
             HStack {
                 if let streak = app.settings?.streak {
+                    if [3, 7].contains(streak) { MascotView(mood: .victory, size: 38) }
                     Label("\(streak)-day streak", systemImage: "flame.fill").foregroundStyle(Color(red: 0.58, green: 0.25, blue: 0.12))
                         .padding(.horizontal, 9).padding(.vertical, 5).background(.orange.opacity(0.11), in: Capsule())
                 }

@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum MascotMood {
-    case idle, waving, welcome, thinking, celebrating, encouraging
+    case idle, waving, welcome, thinking, celebrating, encouraging, listening, explaining, studying, victory
 }
 
 enum Mascot {
@@ -35,6 +35,11 @@ struct MascotView: View {
                     let lift = moving ? 0.46 * bob + 0.54 * wave : 0
                     return pose("mascot_idle_\(frame)", lift: lift)
                 }
+            } else if [.thinking, .listening, .explaining, .studying, .victory].contains(mood) {
+                let moving = animated && !reduceMotion
+                TimelineView(.animation(minimumInterval: 1 / 24.0, paused: !moving)) { time in
+                    reaction(moving ? max(0, time.date.timeIntervalSince(start)) : 0)
+                }
             } else {
                 pose(asset, lift: mood == .celebrating ? 0.65 : 0,
                      scale: animated && !reduceMotion && !revealed ? 0.82 : 1)
@@ -47,10 +52,15 @@ struct MascotView: View {
                     }
             }
         }.frame(width: size, height: size).accessibilityHidden(true)
+            .onChange(of: mood) { _, _ in start = Date() }
     }
 
     private var asset: String {
         switch mood {
+        case .listening: "mascot_listening"
+        case .explaining: "mascot_explaining"
+        case .studying: "mascot_studying"
+        case .victory: "mascot_victory"
         case .thinking: "mascot_thinking"
         case .celebrating: "mascot_celebrating"
         case .encouraging: "mascot_encouraging"
@@ -58,8 +68,34 @@ struct MascotView: View {
         }
     }
 
+    private func reaction(_ elapsed: TimeInterval) -> some View {
+        let period = mood == .explaining ? 1.1 : 2.4
+        let pulse = (1 - cos(elapsed * 2 * .pi / period)) / 2
+        // A damped hop settles on its own, even when the reward stays on screen.
+        let hop = abs(sin(elapsed * 7.2)) * exp(-elapsed * 2.1)
+        let lift = mood == .victory ? 1.8 * hop : 0.28 * pulse
+        return ZStack {
+            if mood == .listening {
+                Circle().stroke(Color.mint.opacity(0.42 - pulse * 0.24), lineWidth: max(1, size * 0.025))
+                    .scaleEffect(0.78 + pulse * 0.15)
+            }
+            pose(asset, lift: lift, scale: 1 + (mood == .studying ? 0.025 * pulse : 0),
+                 tilt: mood == .listening ? 3 * pulse : 0)
+            if mood == .victory && elapsed > 0 && elapsed < 1 {
+                ForEach(0..<5) { i in
+                    let angle = Double(i) * 0.68 - 2.9
+                    Image(systemName: "sparkle").font(.system(size: size * 0.085))
+                        .foregroundStyle(i.isMultiple(of: 2) ? Color.mint : .orange)
+                        .offset(x: cos(angle) * size * (0.24 + elapsed * 0.24),
+                                y: sin(angle) * size * (0.28 + elapsed * 0.22))
+                        .opacity(1 - elapsed)
+                }
+            }
+        }
+    }
+
     // All poses have their feet on the same baseline. Lift runs from rest (0) to peak float (1).
-    private func pose(_ name: String, lift: CGFloat, scale: CGFloat = 1) -> some View {
+    private func pose(_ name: String, lift: CGFloat, scale: CGFloat = 1, tilt: Double = 0) -> some View {
         ZStack {
             Image("mascot_ground_shadow")
                 .resizable().interpolation(.high)
@@ -70,6 +106,7 @@ struct MascotView: View {
 
             Image(name).resizable().interpolation(.high).scaledToFit()
                 .scaleEffect(scale, anchor: UnitPoint(x: 0.5, y: 0.925))
+                .rotationEffect(.degrees(tilt), anchor: .bottom)
                 .offset(y: -size * 0.103 * lift)
         }
         .frame(width: size, height: size)

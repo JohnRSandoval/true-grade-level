@@ -103,6 +103,10 @@ struct DiagnosticView: View {
                     Spacer()
                     Text("Skill assessment").font(.headline)
                     Spacer()
+                    if let question = v.question, v.running, !v.completed, v.breakRemainingMs == nil,
+                       QuestionToolsButton.available(subject: question.subject, mentalMathOnly: question.mentalMathOnly) {
+                        QuestionToolsButton().id(question.id)
+                    }
                     TimelineView(.periodic(from: .now, by: 1)) { context in
                         let elapsed = v.running ? context.date.timeIntervalSince(app.diagnosisReceived) : 0
                         let seconds = max(0, Int(ceil(Double(v.remainingMs) / 1000 - elapsed)))

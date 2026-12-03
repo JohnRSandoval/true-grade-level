@@ -24,12 +24,17 @@ export function OttoMascot({ mood = "idle", size = 64 }: { mood?: OttoMood; size
     return () => window.clearTimeout(timer);
   }, [mood, reduced, wave]);
 
-  return <motion.span key={mood} aria-hidden="true" className="oc-otto" style={{ width: size, height: size }}
+  return <span aria-hidden="true" className="oc-otto" style={{ width: size, height: size }}>
+    <motion.img alt="" draggable={false} src="/outclass/otto/ground-shadow.png"
+      style={{ inset: "auto", left: "17.5%", top: "86.3%", width: "65%", height: "11%" }}
+      animate={wave && !reduced ? { scaleX: [1, .78, 1], opacity: [1, .74, 1] } : {}}
+      transition={{ duration: 2.2, ease: "easeInOut", repeat: Infinity }} />
+    <motion.span key={mood} style={{ position: "absolute", inset: 0 }}
     initial={wave || reduced ? false : { scale: .84 }}
     animate={wave && !reduced ? { y: [0, -6, 0] } : { scale: 1 }}
     transition={wave ? { duration: 2.2, ease: "easeInOut", repeat: Infinity } : { type: "spring", stiffness: 400, damping: 18 }}>
     {(wave ? frames.map(n => "idle_" + n) : [mood]).map((pose, i) =>
       <img key={pose} alt="" draggable={false} src={"/outclass/otto/" + pose + ".png"}
         style={{ visibility: !wave || (reduced ? i === 0 : frame === i) ? "visible" : "hidden" }} />)}
-  </motion.span>;
+  </motion.span></span>;
 }

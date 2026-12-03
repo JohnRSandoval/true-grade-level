@@ -1,3 +1,5 @@
+import type { NextRequest } from "next/server";
+import { withinMobileDeadline } from "@/lib/outclass/response-deadline";
 import { z } from "zod";
 import { generationRoute } from "@/lib/outclass/generation/http";
 import { GenerationError } from "@/lib/outclass/generation/service";
@@ -31,7 +33,7 @@ const instructions = [
   "Do not request identifying details, secrets, contact information or off-platform contact. Never imply you are a person.",
 ].join(" ");
 
-export const POST = generationRoute(request, async (db, learner, input, provider) => {
+const handle = (signal: AbortSignal) => generationRoute(request, async (db, learner, input, provider) => {
   if (!provider) throw new GenerationError(503, "The study companion is currently unavailable.");
   const [skill, strengths, profile] = await Promise.all([
     input.skill_node_id ? db.from("outclass_skill_nodes").select("title,subject_id")
@@ -54,4 +56,8 @@ export const POST = generationRoute(request, async (db, learner, input, provider
   const parsed = answer.safeParse(typeof output === "string" ? JSON.parse(output) : output);
   if (!parsed.success) throw new GenerationError(503, "The companion couldn’t finish its reply. Please try again.");
   return parsed.data;
-}, instructions);
+}, instructions, signal);
+
+export function POST(request: NextRequest) {
+  return withinMobileDeadline(signal => handle(signal)(request), "The reply took too long. Try your question again.");
+}

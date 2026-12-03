@@ -1,3 +1,4 @@
+import { withinMobileDeadline } from "@/lib/outclass/response-deadline";
 import { getOutclassHost, getOutclassSession } from "@/lib/outclass/auth";
 import { isOutclassAuthConfigured } from "@/lib/outclass/auth-client";
 import { outclassEnrollment } from "@/lib/outclass/enrollment";
@@ -15,7 +16,11 @@ function reply(body: object, status = 200) {
 }
 
 // The onboarding mount receives the same scoped guardian-request cookie as the web wizard.
-export async function GET() {
+export function GET() {
+  return withinMobileDeadline(bootstrap, "Your learning map took too long to load. Please try again.");
+}
+
+async function bootstrap() {
   const subjects = await getOutclassSubjects();
   const common = {
     configured: isOutclassAuthConfigured(),

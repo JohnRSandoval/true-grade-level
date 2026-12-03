@@ -13,9 +13,9 @@ async function readMobileMap(db: SupabaseClient<Database>, learner: string, subj
     db.from("outclass_diagnostic_sessions").select("completed_at,subject_scores_json").eq("user_id", learner)
       .eq("status", "completed").neq("duration_minutes", 3).order("completed_at", { ascending: false }).limit(1).maybeSingle(),
     isChild ? null : db.from("outclass_diagnostic_sessions").select("completed_at,subject_scores_json").eq("user_id", learner)
-      .eq("duration_minutes", 3).eq("status", "completed").maybeSingle(),
+      .eq("duration_minutes", 3).eq("status", "completed").order("completed_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
-  if (nodes.error || states.error || diagnostic.error || sprint?.error) return null;
+  if (nodes.error || states.error || diagnostic.error || (sprint?.error && !diagnostic.data)) return null;
   const graph = graphForLearner(nodes.data, states.data);
   return {
     graph,
@@ -51,7 +51,7 @@ export async function mobileLearnHome(db: SupabaseClient<Database>, learner: str
   const bridges = dashboardBridges(map.graph.filter(node => assessed.has(node.subject_id)), edges.data ?? [], focus);
   const path = mixedDailyPath(bridges, focus, progress.data?.completed ?? 0);
   return { ...base, dailyPlan: {
-    bridges: edges.error ? null : path.map(({ source, target, widget }) => ({
+    bridges: edges.error && !path.length ? null : path.map(({ source, target, widget }) => ({
       id: lessonRouteId(source.id, target.id, widget), targetId: target.id, title: target.title,
       subject: target.subject_id, strength: source.title,
       minutes: { visual_bridge: 4, code_sandbox: 5, studio_critique: 6 }[widget],

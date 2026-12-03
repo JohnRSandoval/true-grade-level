@@ -184,10 +184,19 @@ private struct CheckScreen: View {
                             else { submit(check) }
                         }.disabled(answers[index] == nil)
                     }
-                } else { ProgressView("Opening skill…") }
+                } else { MascotSpeechBubble(mood: .studying, message: "Opening your skill…") }
             }.padding(22).frame(maxWidth: .infinity, alignment: .leading)
         }.background(Color.paper).navigationTitle(skill.title).navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { AskMascotButton(context: studyContext) } }
+            .toolbar {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    if let check, result == nil, problem == nil, (!practice || check.example == nil),
+                       check.questions.indices.contains(index),
+                       QuestionToolsButton.available(subject: skill.subject_id, mentalMathOnly: check.questions[index].mentalMathOnly) {
+                        QuestionToolsButton().id("\(skill.id)-\(check.day)-\(index)")
+                    }
+                    AskMascotButton(context: studyContext)
+                }
+            }
             .task { await load() }
     }
 
@@ -225,7 +234,7 @@ private struct SkillReward: View {
         VStack(spacing: 16) {
             ZStack {
                 Circle().fill(.white.opacity(0.11)).frame(width: 120, height: 120)
-                MascotView(mood: result.correctCount == 2 ? .celebrating : .encouraging, size: 132)
+                MascotView(mood: result.correctCount == 2 ? .victory : .encouraging, size: 132)
             }.accessibilityHidden(true)
             Text("\(result.correctCount) of 2 correct").font(.system(.largeTitle, design: .rounded, weight: .heavy))
             Text(result.correctCount == 2 ? "You mastered this skill." : "Your check is saved. Keep practicing to build mastery.")

@@ -28,7 +28,11 @@
 		</dict>
 	</array>
 	<key>CFBundleVersion</key>
-	<string>3</string>
+	<string>4</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Use the microphone to dictate a study question to Otto.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Turn your spoken question into text you can review before sending.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>

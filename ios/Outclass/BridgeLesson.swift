@@ -56,7 +56,7 @@ struct BridgeLesson: View {
             VStack(alignment: .leading, spacing: 16) {
                 if let run {
                     if run.step.kind == "complete" {
-                        MascotSpeechBubble(mood: run.step.mastered == true ? .celebrating : .encouraging,
+                        MascotSpeechBubble(mood: run.step.mastered == true ? .victory : .encouraging,
                                           message: run.step.mastered == true ? "You mastered \(bridge.title)!" : "You’ve practiced a new connection.")
                         Text("Bridge complete").font(.largeTitle.bold())
                         Text("\(run.step.transferResults?.filter { $0 }.count ?? 0) of 2 transfer checks passed.")
@@ -75,7 +75,7 @@ struct BridgeLesson: View {
                         }.id("\(run.runId)-\(run.version)")
                     }
                 } else if failure == nil {
-                    ProgressView("Opening your bridge…").frame(maxWidth: .infinity)
+                    MascotSpeechBubble(mood: .studying, message: "Opening your bridge…")
                 }
                 if let failure {
                     Text(failure).foregroundStyle(Color.secondaryInk)
@@ -129,7 +129,7 @@ private struct BridgeActivity: View {
                 ForEach(question.options.indices, id: \.self) { i in
                     ChoiceCard(title: question.options[i], icon: "\(i + 1).circle", selected: choice == i) { choice = i }
                 }
-                if !question.hints.isEmpty { DisclosureGroup("Show hint") { Text(question.hints.joined(separator: "\n")) } }
+                if !question.hints.isEmpty { DisclosureGroup("Show hint") { MascotSpeechBubble(mood: .studying, message: question.hints.joined(separator: "\n")) } }
                 NextButton(title: "Check my answer", busy: busy) {
                     if let choice { Task { await submit(["kind": "choice", "index": choice]) } }
                 }.disabled(choice == nil)
@@ -172,14 +172,14 @@ private struct BridgeActivity: View {
                 }
                 if !exercise.sourceCode.isEmpty { Text(exercise.sourceCode).font(.footnote.monospaced()) }
                 TextField("Enter your expression", text: $draft, axis: .vertical).autocorrectionDisabled().textInputAutocapitalization(.never).fieldSurface()
-                if let hints = exercise.domain?.hints { DisclosureGroup("Show hint") { Text(hints.joined(separator: "\n")) } }
+                if let hints = exercise.domain?.hints { DisclosureGroup("Show hint") { MascotSpeechBubble(mood: .studying, message: hints.joined(separator: "\n")) } }
                 NextButton(title: "Run checks", busy: busy) {
                     Task { await submit(["kind": "sandbox", "evidence": ["mode": "fill", "expression": draft]]) }
                 }.disabled(draft.isEmpty || draft.count > 240)
             } else if run.step.kind == "studio_critique" {
                 Text(run.step.prompt ?? "Studio critique").font(.title3.bold())
                 if let sample = run.step.sample { Text(sample).fieldSurface() }
-                if let hint = run.step.strengthHint { DisclosureGroup("Show strength hint") { Text(hint) } }
+                if let hint = run.step.strengthHint { DisclosureGroup("Show strength hint") { MascotSpeechBubble(mood: .studying, message: hint) } }
                 if let rubric = run.step.rubric {
                     DisclosureGroup("Scoring criteria") {
                         ForEach(rubric.indices, id: \.self) { i in Text("\(rubric[i].criterion) · \(rubric[i].guidance)") }

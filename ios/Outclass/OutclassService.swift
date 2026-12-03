@@ -25,6 +25,24 @@ struct Bootstrap: Decodable {
     let childMode, guardianAttested: Bool?
     let children: [Child]?
     let xp, streak, goal: Int?
+    let dailyPlan: DailyPlan?
+    let ongoingAssessment: OngoingAssessment?
+}
+
+struct OngoingAssessment: Decodable {
+    let id: String
+    let revision, minutes: Int
+}
+
+struct DailyPlan: Decodable {
+    struct Bridge: Decodable, Identifiable, Hashable {
+        let id, targetId, title, subject, strength: String
+        let minutes: Int
+    }
+    struct Review: Decodable, Identifiable, Hashable { let id, title: String }
+    let bridges: [Bridge]?
+    let completed: Int?
+    let review: Review?
 }
 
 struct History: Decodable {

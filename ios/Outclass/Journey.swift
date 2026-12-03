@@ -308,6 +308,12 @@ final class Journey: ObservableObject {
         diagnostic = next.view; diagnosisReceived = Date(); screen = .diagnostic
     }
 
+    func resumeAssessment(_ session: OngoingAssessment) async throws {
+        let body: [String: Any] = ["action": "resume", "sessionId": session.id, "revision": session.revision]
+        let next = try api.decode(ResponseView.self, await api.request("diagnostic/session", json: body))
+        diagnostic = next.view; diagnosisReceived = Date(); screen = .diagnostic
+    }
+
     func diagnosticAction(_ name: String, choice: Int? = nil) async throws {
         guard let view = diagnostic else { return }
         var body: [String: Any] = ["action": name, "sessionId": view.id, "revision": view.revision]

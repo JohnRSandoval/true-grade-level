@@ -20,11 +20,11 @@ iOS shows Google alongside an enabled Apple provider. To enable Google, use the 
 
 1. Tap **Build my skill map**. Choose a school setting, grade or age as applicable, goal, one to three subjects, and an assessment length. Selections survive a restart for one hour.
 2. Sign in with an existing test account or create one when enrollment is enabled. An existing learner lands on their dashboard. A new learner reviews and saves their plan. Elementary, middle-school and under-13 learners follow the guardian approval flow.
-3. Answer a diagnostic question, leave, and resume the same duration. Completion adds the result to the web and iOS assessment history for that learner.
+3. Start a first assessment or resume a saved one from **Learn**. After completion, Learn shows daily bridges from mastered skills, goal progress, and any due retention check. Tap the constellation to open **Skills**. Recalibration is available at the bottom of Learn and in **Profile**. Bridge completions use the same lesson receipts and daily goal as the web dashboard.
 4. With the mobile routes deployed, open **Skills**, choose a skill, review the example and submit a check. The existing web completion route records the result and XP. Continue to the next skill or see earned badges in **Badges**. Assessment history is inside **Profile**.
 5. For a family, choose **I’m setting up for a child**. Log in with a guardian account or choose the account creation link when email enrollment is open. An eligible guardian can establish a PIN, create learner profiles, review a child’s mastery and history, and explicitly enter child mode. Returning to guardian mode requires the guardian PIN.
 
-Use the web app for the founder admin portal, public sprint import, generated bridge lesson widgets, and public map sharing.
+Use the web app for the founder admin portal, public sprint import and public map sharing.
 
 ## Mascot and study companion
 

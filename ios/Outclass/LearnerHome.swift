@@ -4,37 +4,22 @@ struct LearnerHome: View {
     @EnvironmentObject var app: Journey
     @State private var pin = ""
     @State private var dailyTarget = 3
+    private enum Tab { case learn, skills, badges, profile }
+    @State private var tab = Tab.learn
+    @State private var recalibrating = false
+
     var body: some View {
-        TabView {
+        TabView(selection: $tab) {
             NavigationStack {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 20) {
-                        MascotSpeechBubble(mood: .idle, message: MapPlacement.nudge(app.mapGrades))
-                        MasteryRadar(grades: app.mapGrades, subjects: app.mapSubjects)
-                        Text("Assessment length").font(.headline)
-                        Picker("Assessment length", selection: $app.desiredMinutes) {
-                            ForEach(durations, id: \.self) { Text("\($0) min").tag($0) }
-                        }.pickerStyle(.segmented)
-                        NextButton(title: "Start or resume assessment", busy: app.busy) { app.perform { try await app.startDiagnostic() } }
-                        if let latest = app.records.first {
-                            Text("Latest assessment").font(.title2.bold())
-                            GradeList(grades: latest.grades)
-                        }
-                    }.padding(22)
-                }.background(Color.paper)
-                    .navigationTitle(app.settings?.name.map { "Welcome, \($0)." } ?? "Your learning map")
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbarBackground(Color.paper, for: .navigationBar).toolbarBackground(.visible, for: .navigationBar)
-                    .toolbar { ToolbarItem(placement: .topBarTrailing) { AskMascotButton(context: StudyContext()) } }
-                    .refreshable { do { try await app.refresh() } catch { app.error = error.localizedDescription } }
-            }.tabItem { Label("Learn", systemImage: "book.fill") }
+                LearnDashboard(openSkills: { tab = .skills }, recalibrate: { recalibrating = true })
+            }.tabItem { Label("Learn", systemImage: "book.fill") }.tag(Tab.learn)
 
-            SkillsView().tabItem { Label("Skills", systemImage: "point.3.connected.trianglepath.dotted") }
-
-            BadgeShelf().tabItem { Label("Badges", systemImage: "rosette") }
+            SkillsView().tabItem { Label("Skills", systemImage: "point.3.connected.trianglepath.dotted") }.tag(Tab.skills)
+            BadgeShelf().tabItem { Label("Badges", systemImage: "rosette") }.tag(Tab.badges)
             NavigationStack {
                 Form {
-                    Section {
+                    Section("Skill map") {
+                        Button(app.records.isEmpty ? "Start an assessment" : "Recalibrate your skill map") { recalibrating = true }
                         NavigationLink("Assessment history") {
                             List {
                                 HistoryRows(records: app.records)
@@ -72,7 +57,18 @@ struct LearnerHome: View {
                     }
                     LegalLinks(base: app.api.base)
                 }.navigationTitle("Profile").onAppear { dailyTarget = app.settings?.goal ?? 3 }
-            }.tabItem { Label("Profile", systemImage: "person.crop.circle.fill") }
+            }.tabItem { Label("Profile", systemImage: "person.crop.circle.fill") }.tag(Tab.profile)
+        }
+        .sheet(isPresented: $recalibrating) {
+            NavigationStack {
+                ScrollView {
+                    AssessmentLauncher(first: app.records.isEmpty) { recalibrating = false }
+                        .padding(22)
+                }
+                .background(Color.paper).navigationTitle(app.records.isEmpty ? "First assessment" : "Recalibrate your map")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { recalibrating = false } } }
+            }.presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
         }
     }
 }

@@ -3,13 +3,20 @@ import SwiftUI
 struct MasteryRadar: View {
     let grades: [String: Double?]
     let subjects: [Option]
+    var compact = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let sky = Color(red: 0.10, green: 0.12, blue: 0.27)
     private let star = Color(red: 0.55, green: 0.94, blue: 0.85)
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
-            Label("Mastery constellation", systemImage: "sparkles").font(.headline)
+            HStack {
+                Label("Mastery constellation", systemImage: "sparkles").font(.headline)
+                if compact {
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(star)
+                }
+            }
             Canvas { context, size in
                 let center = CGPoint(x: size.width / 2, y: size.height / 2)
                 let radius = min(size.width * 0.30, size.height * 0.34)
@@ -41,11 +48,14 @@ struct MasteryRadar: View {
                     context.draw(label, at: point(index, radius + 20))
                 }
                 context.fill(polygon(points), with: .color(star.opacity(0.22)))
-                context.stroke(polygon(points), with: .color(star), lineWidth: 2)
+                context.drawLayer { glow in
+                    glow.addFilter(.shadow(color: star.opacity(0.7), radius: 4))
+                    glow.stroke(polygon(points), with: .color(star), lineWidth: 2)
+                }
                 for (index, p) in points.enumerated() where levels[index] != nil {
                     context.fill(Path(ellipseIn: CGRect(x: p.x-3.5, y: p.y-3.5, width: 7, height: 7)), with: .color(star))
                 }
-            }.frame(height: 216).overlay {
+            }.frame(height: compact ? 154 : 216).overlay {
                 if !grades.values.contains(where: { $0 != nil }) {
                     Image(systemName: "sparkle").foregroundStyle(star)
                         .symbolEffect(.pulse, options: .repeating, isActive: !reduceMotion)

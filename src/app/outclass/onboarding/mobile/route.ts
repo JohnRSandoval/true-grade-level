@@ -4,7 +4,7 @@ import { outclassEnrollment } from "@/lib/outclass/enrollment";
 import { readGuardianRequestState } from "@/lib/outclass/guardian";
 import { guardianProfileState } from "@/lib/outclass/onboarding";
 import { activeStreak } from "@/lib/outclass/progress-metrics";
-import { mobileMasteryGrades } from "@/lib/outclass/mobile-map";
+import { mobileLearnHome } from "@/lib/outclass/mobile-map";
 import { getOutclassSubjects } from "@/lib/outclass/subject-store";
 import { assessmentSubjects } from "@/lib/outclass/subjects";
 
@@ -34,7 +34,7 @@ export async function GET() {
     return reply({ ...common, destination: "guardian", children: children.data });
   }
   const profile = await session.database.from("outclass_profiles")
-    .select("school_status,parent_email,guardian_verified_at,display_name,xp,streak_days,last_active_date,daily_bridge_goal")
+    .select("school_status,parent_email,guardian_verified_at,display_name,xp,streak_days,last_active_date,daily_bridge_goal,focus_subjects")
     .eq("user_id", session.learnerId ?? session.accountId).maybeSingle();
   if (profile.error) return reply({ error: "Your learner profile could not be loaded." }, 503);
   const p = profile.data;
@@ -43,7 +43,7 @@ export async function GET() {
     ...common, destination: session.learnerId ? "home" : "setup",
     guardianState: state === "none" ? await readGuardianRequestState(session.accountId) : state,
     guardianAttested: session.claims.user_metadata?.outclass_guardian_attested === true,
-    grades: session.learnerId ? await mobileMasteryGrades(session.database, session.learnerId, subjects, session.isChild) : null,
+    ...(session.learnerId && await mobileLearnHome(session.database, session.learnerId, subjects, session.isChild, p?.focus_subjects ?? [])),
     mapSubjects: subjects, childMode: session.isChild, name: p?.display_name, goal: p?.daily_bridge_goal ?? 3,
     xp: p?.xp ?? 0, streak: activeStreak(p?.streak_days ?? 0, p?.last_active_date ?? null),
   });

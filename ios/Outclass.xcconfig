@@ -1,0 +1,3 @@
+// The empty expansion preserves the double slash in an xcconfig URL.
+CODE_SIGN_ENTITLEMENTS = Outclass/Outclass.entitlements
+OUTCLASS_BASE_URL = https:/$()/true-grade-level.vercel.app/outclass

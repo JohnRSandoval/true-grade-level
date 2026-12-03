@@ -94,7 +94,7 @@ export async function POST(request: NextRequest) {
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
-      options: { emailRedirectTo: confirmation.href, data: { outclass_acquisition: acquisition } },
+      options: { emailRedirectTo: confirmation.href, data: { outclass_acquisition: acquisition, ...(guardian && { outclass_guardian_attested: true }) } },
     });
     if (error) return notice("signup");
     if (!data.session) {

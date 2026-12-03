@@ -29,7 +29,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   try {
     const receipt = checkReceiptKey(nodeId, input.day);
     const existing = await readCheckResult(db, learner, receipt);
-    if (existing) return reply({ result: existing });
+    if (existing) return reply({ result: existing, alreadySaved: true });
     const selectedIds = readOutclassSelection(learner, receipt, input.selection);
     if (input.day !== checkDay() || !selectedIds) return reply({ error: "Reload to start today’s check." }, 409);
 

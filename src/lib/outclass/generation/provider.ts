@@ -10,7 +10,7 @@ const instructions = "Write age-appropriate learning content. Use the supplied s
   + "Sandbox exercises must model the target skill using domain-specific inputs and test assertions. "
   + "Use the supplied expression grammar. Code examples must not access files, networks, or the environment.";
 
-export function createGenerationProvider() {
+export function createGenerationProvider(systemInstructions = instructions) {
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) return null;
   const client = new OpenAI({ apiKey, timeout: 15_000, maxRetries: 0 });
@@ -18,7 +18,7 @@ export function createGenerationProvider() {
     const model = outclassOpenAIModel();
     const response = await client.responses.create({
       model,
-      instructions,
+      instructions: systemInstructions,
       input: JSON.stringify(input),
       max_output_tokens: 4200,
       ...(model === "gpt-6-luna" && { reasoning: { effort: "low" as const } }),

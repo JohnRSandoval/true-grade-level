@@ -13,6 +13,7 @@ export function generationRoute<Input>(
     input: Input,
     provider: ReturnType<typeof createGenerationProvider>,
   ) => Promise<unknown>,
+  instructions?: string,
 ) {
   return async (request: NextRequest): Promise<Response> => {
     const send = (value: unknown, status: number, headers: Record<string, string> = {}) =>
@@ -49,7 +50,7 @@ export function generationRoute<Input>(
       const permitted = await db.rpc("outclass_take_generation_request", { learner_id: learner });
       if (permitted.error) throw permitted.error;
       if (!permitted.data) return send({ error: "Too many requests. Try again shortly." }, 429, { "Retry-After": "60" });
-      return send(await generate(db, learner, input.data, createGenerationProvider()), 200);
+      return send(await generate(db, learner, input.data, createGenerationProvider(instructions)), 200);
     } catch (error) {
       return error instanceof GenerationError
         ? send({ error: error.message }, error.status)

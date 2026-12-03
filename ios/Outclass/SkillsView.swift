@@ -80,9 +80,16 @@ struct SkillsView: View {
     private func load() async {
         loading = true; problem = nil
         defer { loading = false }
-        do { catalog = try app.api.decode(SkillCatalog.self, await app.api.request("mobile/skills")).skills }
+        do {
+            let reply = try await app.api.request("mobile/skills")
+            guard reply.1.statusCode != 404 else {
+                problem = "This server doesn’t offer the skill path in the app yet."
+                return
+            }
+            catalog = try app.api.decode(SkillCatalog.self, reply).skills
+        }
         catch is AccountExpired { app.perform { throw AccountExpired() } }
-        catch { problem = error.localizedDescription }
+        catch { if !Task.isCancelled { problem = error.localizedDescription } }
     }
 }
 

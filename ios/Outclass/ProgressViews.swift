@@ -230,7 +230,14 @@ struct BadgeShelf: View {
     }
     private func load() async {
         problem = nil
-        do { shelf = try app.api.decode(Shelf.self, await app.api.request("mobile/badges")) }
+        do {
+            let reply = try await app.api.request("mobile/badges")
+            guard reply.1.statusCode != 404 else {
+                problem = "This server doesn’t offer badges in the app yet."
+                return
+            }
+            shelf = try app.api.decode(Shelf.self, reply)
+        }
         catch is AccountExpired { app.perform { throw AccountExpired() } }
         catch { if !Task.isCancelled { problem = error.localizedDescription } }
     }

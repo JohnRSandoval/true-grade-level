@@ -29,11 +29,9 @@ struct LearnerHome: View {
                     .refreshable { do { try await app.refresh() } catch { app.error = error.localizedDescription } }
             }.tabItem { Label("Learn", systemImage: "mountain.2.fill") }
 
-            if app.settings != nil {
-                SkillsView().tabItem { Label("Skills", systemImage: "point.3.connected.trianglepath.dotted") }
-            }
+            SkillsView().tabItem { Label("Skills", systemImage: "point.3.connected.trianglepath.dotted") }
 
-            if app.settings != nil { BadgeShelf().tabItem { Label("Badges", systemImage: "rosette") } }
+            BadgeShelf().tabItem { Label("Badges", systemImage: "rosette") }
             NavigationStack {
                 Form {
                     Section {

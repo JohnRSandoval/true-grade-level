@@ -12,18 +12,20 @@ struct WelcomeView: View {
                 }.font(.subheadline.bold()).padding(.horizontal, 15).frame(minHeight: 44)
                     .background(.white, in: Capsule()).overlay { Capsule().strokeBorder(Color.rule) }
             }.padding(.horizontal, 24).padding(.top, 6)
-            ScrollView {
-                VStack(alignment: .leading, spacing: 23) {
-                    SummitArt().aspectRatio(4.0 / 3.0, contentMode: .fit)
-                        .frame(maxWidth: .infinity).clipShape(RoundedRectangle(cornerRadius: 26))
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Find your\nstarting point.").font(.system(.largeTitle, design: .rounded, weight: .heavy))
-                            .fontWidth(.expanded).tracking(-1.7).accessibilityAddTraits(.isHeader)
-                        Text("See where you’re strong, find the gaps, and choose what to learn next.")
-                            .font(.body).foregroundStyle(Color.secondaryInk).lineSpacing(3)
-                    }
-                }.padding(24)
-            }.scrollBounceBehavior(.basedOnSize)
+            GeometryReader { space in
+                ScrollView {
+                    VStack(spacing: 24) {
+                        MascotSpeechBubble(mood: .waving,
+                            message: "Hi! I’m \(Mascot.name). Let’s map where you’re already ahead.", above: true)
+                        VStack(spacing: 10) {
+                            Text("Find your starting point.").font(.system(.largeTitle, design: .rounded, weight: .heavy))
+                                .tracking(-1.2).accessibilityAddTraits(.isHeader)
+                            Text("See where you’re strong, find the gaps, and choose what to learn next.")
+                                .foregroundStyle(Color.secondaryInk).lineSpacing(3)
+                        }.multilineTextAlignment(.center)
+                    }.padding(24).frame(maxWidth: .infinity, minHeight: space.size.height)
+                }.scrollBounceBehavior(.basedOnSize)
+            }
             NextButton(title: "Build my skill map") { app.parentIntent = false; app.screen = .setup }
                 .padding(.horizontal, 24).padding(.top, 10)
             Button("I’m setting up for a child") {
@@ -38,6 +40,8 @@ struct SetupView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let titles = ["Where are you learning?", "Let’s place your starting point.", "What brings you here?",
                           "Pick your focus subjects.", "How much time do you have?"]
+    private let prompts = ["Let’s start with your school.", "Where should we begin?", "What would you like to work on?",
+                           "Pick a few favorites.", "We’ll go at your pace."]
     private let descriptions = ["Your school setting helps us choose the first questions.",
         "Your answers can take your map above or below your current grade.",
         "Choose the goal you’d like your map to support.", "Choose one to three subjects for your first skill map.",
@@ -51,6 +55,7 @@ struct SetupView: View {
             }.padding(.horizontal, 20).padding(.vertical, 8)
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
+                    MascotSpeechBubble(mood: .idle, message: prompts[app.draft.step])
                     PageTitle(title: titles[app.draft.step], description: descriptions[app.draft.step])
                     VStack(alignment: .leading, spacing: 9) { choices }
                     if let info = app.info { Text(info).font(.callout).foregroundStyle(Color.secondaryInk) }
@@ -98,7 +103,7 @@ struct SetupView: View {
             }
         case 2:
             ForEach(Array(goals.enumerated()), id: \.offset) { i, goal in
-                ChoiceCard(title: goal.title, icon: ["mountain.2.fill", "puzzlepiece.extension.fill", "briefcase.fill", "safari.fill"][i],
+                ChoiceCard(title: goal.title, icon: ["arrow.up.forward.circle.fill", "puzzlepiece.extension.fill", "briefcase.fill", "safari.fill"][i],
                            tint: accentPalette[i], selected: app.draft.goal == goal.id) { app.draft.goal = goal.id }
             }
         case 3:

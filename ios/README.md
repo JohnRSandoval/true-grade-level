@@ -26,8 +26,16 @@ iOS shows Google alongside an enabled Apple provider. To enable Google, use the 
 
 Use the web app for the founder admin portal, public sprint import, generated bridge lesson widgets, and public map sharing.
 
-## Illustration
+## Mascot and study companion
 
-The bundled welcome illustration is `Outclass/Assets.xcassets/Summit.imageset/Summit.jpg`. It was created with the built-in image generator using this prompt.
+The eight transparent poses in the asset catalog come from the supplied idle and reaction sheets. Change `Mascot.name` in `Mascot.swift` to rename the companion throughout the app. Reduce Motion uses a still pose.
 
-> A tactile isometric miniature mountain skill map for a premium learning app. Layered cobalt and periwinkle folded paper peaks on a pale periwinkle square map tile, a curved dotted climbing trail with three small white waypoints leading to a vivid tangerine pennant on the highest summit. Two tiny dark pine trees, subtle cartographic contour lines. Minimal editorial paper sculpture, soft directional studio light and contact shadows, playful confident silhouette. Center the entire model with generous breathing room on a seamless pale lavender blue background. Landscape 4:3 composition, no letters, no numbers, no text.
+Learn uses the same diagnostic, imported baseline and mastered-skill placements as the web dashboard. Older deployments fall back to assessment history. Ask the companion from Learn or a skill. Tapping a starter or the send arrow sends the question directly. The privacy policy describes the data used by the provider. The backend adds mastered skills for the active learner. Chat history lasts for the open sheet.
+
+For App Store distribution, obtain explicit permission before sharing personal data with third-party AI, as required by [App Review Guideline 5.1.2(i)](https://developer.apple.com/app-store/review/guidelines/#data-use-and-sharing). This build includes the provider disclosure in the privacy policy.
+
+Deploy the companion route with the existing generation provider and rate-limit migration. The mounted route is `/outclass/api/companion` for path-scoped cookies. The canonical route is `/api/outclass/companion`. Guardian-linked or elementary/middle-school chat defaults off. Enable `OUTCLASS_COMPANION_CHILD_CHAT_ENABLED` only after configuring approved Zero Data Retention and the appropriate consent for this use.
+
+## Account deletion
+
+Profile and guardian account screens include permanent deletion. The server verifies the current account and blocks child-mode requests. For Apple-linked accounts, configure `OUTCLASS_APPLE_CLIENT_ID` and a current Apple client-secret JWT in `OUTCLASS_APPLE_CLIENT_SECRET`. The app requests a fresh Apple authorization code so the server can revoke access before deleting the shared account.

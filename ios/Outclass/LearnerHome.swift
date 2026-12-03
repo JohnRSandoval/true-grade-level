@@ -9,9 +9,8 @@ struct LearnerHome: View {
             NavigationStack {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
-                        Text(app.records.isEmpty ? "Take a first assessment to see your strengths across subjects." : "Pick up your assessment or measure your progress with a new one.")
-                            .foregroundStyle(Color.secondaryInk)
-                        SummitArt().frame(height: 180).clipShape(RoundedRectangle(cornerRadius: 20))
+                        MascotSpeechBubble(mood: .idle, message: MapPlacement.nudge(app.mapGrades))
+                        MasteryRadar(grades: app.mapGrades, subjects: app.mapSubjects)
                         Text("Assessment length").font(.headline)
                         Picker("Assessment length", selection: $app.desiredMinutes) {
                             ForEach(durations, id: \.self) { Text("\($0) min").tag($0) }
@@ -26,8 +25,9 @@ struct LearnerHome: View {
                     .navigationTitle(app.settings?.name.map { "Welcome, \($0)." } ?? "Your learning map")
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbarBackground(Color.paper, for: .navigationBar).toolbarBackground(.visible, for: .navigationBar)
+                    .toolbar { ToolbarItem(placement: .topBarTrailing) { AskMascotButton(context: StudyContext()) } }
                     .refreshable { do { try await app.refresh() } catch { app.error = error.localizedDescription } }
-            }.tabItem { Label("Learn", systemImage: "mountain.2.fill") }
+            }.tabItem { Label("Learn", systemImage: "book.fill") }
 
             SkillsView().tabItem { Label("Skills", systemImage: "point.3.connected.trianglepath.dotted") }
 
@@ -66,6 +66,7 @@ struct LearnerHome: View {
                                 pin = ""; try app.check(url); try await app.refresh()
                             } }.disabled(pin.count != 4)
                         } else {
+                            DeleteAccountButton()
                             Button("Sign out", role: .destructive) { app.perform { try await app.logout() } }
                         }
                     }

@@ -4,6 +4,7 @@ import { outclassEnrollment } from "@/lib/outclass/enrollment";
 import { readGuardianRequestState } from "@/lib/outclass/guardian";
 import { guardianProfileState } from "@/lib/outclass/onboarding";
 import { activeStreak } from "@/lib/outclass/progress-metrics";
+import { mobileMasteryGrades } from "@/lib/outclass/mobile-map";
 import { getOutclassSubjects } from "@/lib/outclass/subject-store";
 import { assessmentSubjects } from "@/lib/outclass/subjects";
 
@@ -15,10 +16,11 @@ function reply(body: object, status = 200) {
 
 // The onboarding mount receives the same scoped guardian-request cookie as the web wizard.
 export async function GET() {
+  const subjects = await getOutclassSubjects();
   const common = {
     configured: isOutclassAuthConfigured(),
     enrollment: outclassEnrollment(),
-    subjects: assessmentSubjects(await getOutclassSubjects()),
+    subjects: assessmentSubjects(subjects),
   };
   const session = await getOutclassSession(await getOutclassHost());
   if (!common.configured || session.status === "signed-out") {
@@ -41,7 +43,8 @@ export async function GET() {
     ...common, destination: session.learnerId ? "home" : "setup",
     guardianState: state === "none" ? await readGuardianRequestState(session.accountId) : state,
     guardianAttested: session.claims.user_metadata?.outclass_guardian_attested === true,
-    childMode: session.isChild, name: p?.display_name, goal: p?.daily_bridge_goal ?? 3,
+    grades: session.learnerId ? await mobileMasteryGrades(session.database, session.learnerId, subjects, session.isChild) : null,
+    mapSubjects: subjects, childMode: session.isChild, name: p?.display_name, goal: p?.daily_bridge_goal ?? 3,
     xp: p?.xp ?? 0, streak: activeStreak(p?.streak_days ?? 0, p?.last_active_date ?? null),
   });
 }

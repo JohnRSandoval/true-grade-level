@@ -26,6 +26,7 @@ struct AccountView: View {
                 if app.signedIn {
                     PageTitle(title: "You’re signed in.", description: "Finish your profile to start mapping your skills.")
                     NextButton(title: "Finish setup") { app.screen = .setup }
+                    DeleteAccountButton()
                     Button("Sign out") { app.perform { try await app.logout() } }
                 } else {
                     PageTitle(title: app.signup ? (app.parentIntent ? "Create a guardian account." : "Create your account.") : (app.parentIntent ? "Guardian login" : "Log in to Outclass."),
@@ -187,6 +188,7 @@ struct GuardianView: View {
                             try app.check(url); try await app.refresh(destination: url.lastPathComponent)
                         }
                     }.disabled(pin.count != 4 || pin != confirmPin)
+                    DeleteAccountButton()
                     Button("Sign out") { app.perform { try await app.logout() } }
                 } else if app.screen == .family {
                     PageTitle(title: "Your learners", description: "Choose a learner to see their mastery map and assessment history.")
@@ -207,6 +209,7 @@ struct GuardianView: View {
                     if let children = app.settings?.children, children.count < 3 {
                         NextButton(title: "Add a learner") { addingLearner = true }
                     }
+                    DeleteAccountButton()
                     Button("Sign out") { app.perform { try await app.logout() } }
                 } else if app.screen == .waiting {
                     PageTitle(title: "Check with your guardian.", description: "Ask your guardian to open the approval email and finish setup. Then come back here to sign in.")

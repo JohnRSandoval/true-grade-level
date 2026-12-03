@@ -26,6 +26,7 @@ struct PrimaryStyle: ButtonStyle {
         configuration.label.font(.headline.weight(.bold)).frame(maxWidth: .infinity).padding(.vertical, 17)
             .foregroundStyle(enabled ? Color.white : Color.secondaryInk)
             .background(enabled ? Color.cobalt : Color.rule, in: RoundedRectangle(cornerRadius: 16))
+            .compositingGroup()
             .shadow(color: enabled ? Color(red: 0.13, green: 0.15, blue: 0.49) : .clear,
                     radius: 0, y: configuration.isPressed ? 0 : 3)
             .offset(y: configuration.isPressed ? 3 : 0)
@@ -104,15 +105,6 @@ struct ProgressTrail: View {
         }
     }
 }
-struct SummitArt: View {
-    var body: some View {
-        Color.clear
-            .overlay { Image("Summit").resizable().scaledToFit() }
-            .clipped()
-            .accessibilityHidden(true)
-    }
-}
-
 let subjectIcons = ["math": "function", "science": "atom", "reading": "book.fill", "writing": "pencil",
                     "engineering": "gearshape.2.fill", "arts": "paintpalette.fill"]
 let accentPalette: [Color] = [.cobalt, Color(red: 0.12, green: 0.43, blue: 0.38),

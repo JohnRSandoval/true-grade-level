@@ -101,6 +101,14 @@ final class Journey: ObservableObject {
     private var draftKey: String { "outclass.draft." + api.base.absoluteString }
     var subjects: [Option] { settings?.subjects ?? starterSubjects }
 
+    var mapGrades: [String: Double?] { settings?.grades ?? records.first?.grades ?? [:] }
+    var mapSubjects: [Option] { settings?.mapSubjects ?? subjects }
+
+    func finishAccountDeletion() throws {
+        defer { resetAccount(); clearDraft(); info = nil; error = nil; screen = .welcome }
+        try api.clearCookies()
+    }
+
     init() {
         screen = api.hasSession ? .restoring : .welcome
         if let data = UserDefaults.standard.data(forKey: draftKey),
@@ -140,6 +148,7 @@ final class Journey: ObservableObject {
         let reply = try await api.request("onboarding/mobile")
         if reply.1.statusCode == 404 {
             // Older web deployments already serve auth, profile saves, history and diagnostics.
+            settings = nil
             signedIn = api.hasSession
             if !signedIn { screen = .welcome; return }
             if hint == "guardian" { screen = .family; return }

@@ -138,6 +138,24 @@ private struct CheckScreen: View {
     @State private var index = 0
     @State private var practice = true
     @State private var problem: String?
+    private var studyContext: StudyContext {
+        var context = StudyContext(stage: .practice, skillID: skill.id, title: skill.title)
+        if let result {
+            context.stage = .result
+            context.score = result.correctCount
+            context.material = check?.questions.enumerated().compactMap { i, q in
+                guard let answer = answers[i], q.options.indices.contains(answer) else { return nil }
+                return "\(q.prompt) — Learner chose: \(q.options[answer])"
+            }.joined(separator: "\n")
+        } else if practice, let example = check?.example {
+            context.stage = .example
+            context.material = [example.prompt, example.answer, example.explanation].joined(separator: "\n")
+        } else if let check, check.questions.indices.contains(index) {
+            context.material = check.questions[index].prompt
+        }
+        return context
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
@@ -168,7 +186,9 @@ private struct CheckScreen: View {
                     }
                 } else { ProgressView("Opening skill…") }
             }.padding(22).frame(maxWidth: .infinity, alignment: .leading)
-        }.background(Color.paper).navigationTitle(skill.title).navigationBarTitleDisplayMode(.inline).task { await load() }
+        }.background(Color.paper).navigationTitle(skill.title).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { AskMascotButton(context: studyContext) } }
+            .task { await load() }
     }
 
     private func load() async {
@@ -204,15 +224,9 @@ private struct SkillReward: View {
     var body: some View {
         VStack(spacing: 16) {
             ZStack {
-                ForEach(0..<8) { i in
-                    Capsule().fill(i.isMultiple(of: 2) ? Color.mint : Color.yellow)
-                        .frame(width: 3, height: 9).offset(y: -52).rotationEffect(.degrees(Double(i) * 45))
-                }
-                Image(systemName: result.correctCount == 2 ? "trophy.fill" : "star.circle.fill")
-                    .font(.system(size: 42)).foregroundStyle(.yellow)
-                    .frame(width: 84, height: 84).background(.white.opacity(0.12), in: Circle())
-            }.frame(height: 120).accessibilityHidden(true)
-                .scaleEffect(!fresh || revealed || reduceMotion ? 1 : 0.65)
+                Circle().fill(.white.opacity(0.11)).frame(width: 120, height: 120)
+                MascotView(mood: result.correctCount == 2 ? .celebrating : .encouraging, size: 132)
+            }.accessibilityHidden(true)
             Text("\(result.correctCount) of 2 correct").font(.system(.largeTitle, design: .rounded, weight: .heavy))
             Text(result.correctCount == 2 ? "You mastered this skill." : "Your check is saved. Keep practicing to build mastery.")
                 .multilineTextAlignment(.center)
@@ -226,6 +240,6 @@ private struct SkillReward: View {
                                        startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 24))
             .onAppear {
                 withAnimation(fresh && !reduceMotion ? .spring(duration: 0.65) : nil) { revealed = true }
-            }.sensoryFeedback(.success, trigger: revealed) { _, current in current && fresh }
+            }.sensoryFeedback(.success, trigger: revealed) { _, current in current && fresh && result.correctCount == 2 }
     }
 }

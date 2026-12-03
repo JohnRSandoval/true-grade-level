@@ -3,6 +3,7 @@ import SwiftUI
 struct MasteryRadar: View {
     let grades: [String: Double?]
     let subjects: [Option]
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let sky = Color(red: 0.10, green: 0.12, blue: 0.27)
     private let star = Color(red: 0.55, green: 0.94, blue: 0.85)
 
@@ -44,7 +45,12 @@ struct MasteryRadar: View {
                 for (index, p) in points.enumerated() where levels[index] != nil {
                     context.fill(Path(ellipseIn: CGRect(x: p.x-3.5, y: p.y-3.5, width: 7, height: 7)), with: .color(star))
                 }
-            }.frame(height: 216).accessibilityHidden(true)
+            }.frame(height: 216).overlay {
+                if !grades.values.contains(where: { $0 != nil }) {
+                    Image(systemName: "sparkle").foregroundStyle(star)
+                        .symbolEffect(.pulse, options: .repeating, isActive: !reduceMotion)
+                }
+            }.accessibilityHidden(true)
             if !grades.values.contains(where: { $0 != nil }) {
                 Text("Subject placements appear after an assessment.").font(.footnote)
             }

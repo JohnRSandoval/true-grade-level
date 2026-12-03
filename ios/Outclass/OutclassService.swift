@@ -19,6 +19,8 @@ struct Bootstrap: Decodable {
     let configured: Bool
     let enrollment: Enrollment
     let subjects: [Option]
+    let grades: [String: Double?]?
+    let mapSubjects: [Option]?
     let guardianState, name: String?
     let childMode, guardianAttested: Bool?
     let children: [Child]?

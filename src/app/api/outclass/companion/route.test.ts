@@ -59,6 +59,7 @@ it("holds guardian-linked profiles until child chat is enabled and honors the ge
 });
 
 it("returns a JSON retry response when the provider stalls", async () => {
+  vi.stubEnv("VERCEL_GIT_COMMIT_SHA", "aabbccddeeff12345");
   vi.useFakeTimers();
   try {
     m.provider.mockImplementation(() => new Promise(() => {}));
@@ -66,6 +67,7 @@ it("returns a JSON retry response when the provider stalls", async () => {
     await vi.advanceTimersByTimeAsync(13_500);
     const response = await result;
     expect(response.status).toBe(504);
+    expect(response.headers.get("X-Outclass-Revision")).toBe("aabbccddeeff");
     expect(await response.json()).toEqual({ error: expect.stringContaining("Try") });
   } finally {
     vi.useRealTimers();

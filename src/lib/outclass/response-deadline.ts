@@ -5,16 +5,21 @@ export async function withinMobileDeadline(work: (signal: AbortSignal) => Promis
     status, headers: { "Cache-Control": "private, no-store" },
   });
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let response: Response;
   try {
-    return await Promise.race([
+    response = await Promise.race([
       new Promise<Response>(resolve => {
         timer = setTimeout(() => { controller.abort(); resolve(unavailable(504)); }, 13_500);
       }),
       work(controller.signal),
     ]);
   } catch {
-    return unavailable(503);
+    response = unavailable(503);
   } finally {
     clearTimeout(timer);
   }
+  // Lets support check which backend a device reached without inspecting the learner's session.
+  const revision = process.env.VERCEL_GIT_COMMIT_SHA;
+  if (revision) response.headers.set("X-Outclass-Revision", revision.slice(0, 12));
+  return response;
 }

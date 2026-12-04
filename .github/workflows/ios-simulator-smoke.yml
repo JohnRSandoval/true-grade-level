@@ -1,0 +1,30 @@
+name: iOS simulator smoke check
+
+on:
+  push:
+    branches: [fix/sprint-lesson-handoff]
+
+permissions:
+  contents: read
+
+jobs:
+  simulator:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Build and launch Outclass on an iPhone
+        shell: bash
+        run: |
+          simulator=$(xcrun simctl list devices available -j | jq -er \
+            'first(.devices[][] | select(.isAvailable and (.name | startswith("iPhone "))) | .udid)')
+          build_dir="$RUNNER_TEMP/outclass-build"
+          xcodebuild -project ios/Outclass.xcodeproj -scheme Outclass \
+            -configuration Debug -destination "id=$simulator" \
+            -derivedDataPath "$build_dir" -quiet \
+            CODE_SIGNING_ALLOWED=NO OUTCLASS_BASE_URL=http://localhost:3000/outclass build
+          xcrun simctl bootstatus "$simulator" -b
+          xcrun simctl install "$simulator" "$build_dir/Build/Products/Debug-iphonesimulator/Outclass.app"
+          xcrun simctl launch "$simulator" com.outclass.learning

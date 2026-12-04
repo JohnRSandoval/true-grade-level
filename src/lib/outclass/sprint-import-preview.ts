@@ -1,6 +1,6 @@
 import type { SprintResult } from "@/lib/sprint/contract";
 import { z } from "zod";
-import { dashboardBridges, graphForLearner } from "./dashboard";
+import { dashboardBridges, graphForLearner, type DashboardBridge, type DashboardNode } from "./dashboard";
 import { subjectIds } from "./generation/schemas";
 import type { OutclassMasteryStatus, OutclassSkillNode, OutclassSubjectId, OutclassTransferEdge } from "./types";
 
@@ -62,4 +62,11 @@ export function sprintImportPreview(result: SprintResult, nodes: OutclassSkillNo
 export function sprintImportBridge(responses: ImportEvidence[], nodes: OutclassSkillNode[], edges: OutclassTransferEdge[]) {
   const graph = graphForLearner(nodes, sprintImportStates(responses));
   return dashboardBridges(graph, edges, sprintImportFocus(responses))[0] ?? null;
+}
+
+export function savedSprintBridge(responses: ImportEvidence[], nodes: DashboardNode[], edges: OutclassTransferEdge[], bridges: DashboardBridge[]) {
+  const original = sprintImportBridge(responses, nodes, edges);
+  if (original && nodes.some(node => node.id === original.source.id && node.status === "mastered")
+    && nodes.some(node => node.id === original.target.id && node.status !== "mastered")) return original;
+  return bridges[0] ?? null;
 }

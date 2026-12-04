@@ -22,7 +22,7 @@ import { activeStreak, rollingMastery } from "@/lib/outclass/progress-metrics";
 import { mixedDailyPath, progressionSeries, utcProgressionStart } from "@/lib/outclass/progression";
 import { dueReview } from "@/lib/outclass/reviews";
 import { outclassPath } from "@/lib/outclass/routing";
-import { sprintBaselineResponses, sprintImportBridge } from "@/lib/outclass/sprint-import-preview";
+import { savedSprintBridge, sprintBaselineResponses } from "@/lib/outclass/sprint-import-preview";
 import { getOutclassSubjects } from "@/lib/outclass/subject-store";
 import { assessmentSubjects } from "@/lib/outclass/subjects";
 import "./progress.css";
@@ -72,12 +72,10 @@ export default async function OutclassDashboard({
   const focus = profile.data?.focus_subjects ?? [];
   const core = assessmentSubjects(subjects);
   const assessed = new Set(core.map(subject => subject.id));
-  const bridges = dashboardBridges(nodes.filter(node => assessed.has(node.subject_id)), transfers.data ?? [], focus);
+  const activeNodes = nodes.filter(node => assessed.has(node.subject_id));
+  const edges = transfers.data ?? [];
+  const bridges = dashboardBridges(activeNodes, edges, focus);
   const baseline = sprintBaselineResponses.safeParse(sprint?.data?.responses_json).data;
-  const suggested = baseline ? sprintImportBridge(baseline,
-    (catalog.data ?? []).filter(node => assessed.has(node.subject_id)), transfers.data ?? []) : null;
-  const originalBridge = suggested && nodes.some(node => node.id === suggested.source.id && node.status === "mastered")
-    && nodes.some(node => node.id === suggested.target.id && node.status !== "mastered") ? suggested : null;
   const dailyGoal = daily.data && !profile.error ? {
     target: profile.data?.daily_bridge_goal ?? defaultDailyBridgeGoal,
     completed: daily.data.completed,
@@ -112,7 +110,8 @@ export default async function OutclassDashboard({
         learn: <LearnPanel mapSubjects={subjects} grades={grades} path={path} bridges={bridges} points={points} subjects={core} hasBaseline={Boolean(baseline || history.length)}
           dailyGoal={dailyGoal} review={review} momentum={momentum} brandedHost={brandedHost} />,
         map: <>
-          {baseline && <ImportedSprintBaseline responses={baseline} bridge={originalBridge ?? bridges[0] ?? null} brandedHost={brandedHost} />}
+          {baseline && <ImportedSprintBaseline responses={baseline}
+            bridge={savedSprintBridge(baseline, activeNodes, edges, bridges)} brandedHost={brandedHost} />}
           <DashboardMastery brandedHost={brandedHost} grades={grades} subjects={subjects} nodes={nodes} bridges={bridges}
             initialSubject={focus[0]} grade={grade} share={share} />
         </>,

@@ -7,7 +7,11 @@ struct LearnDashboard: View {
 
     private var plan: DailyPlan? { app.settings?.dailyPlan }
     private var mapped: Bool { plan != nil || !app.records.isEmpty }
-    private var hero: DailyPlan.Bridge? { plan?.bridges?.first }
+    private var baseline: SprintBaseline? { app.settings?.sprintBaseline }
+    private var dailyBridges: [DailyPlan.Bridge] {
+        (plan?.bridges ?? []).filter { $0.id != baseline?.bridge?.id }
+    }
+    private var hero: DailyPlan.Bridge? { baseline?.bridge ?? dailyBridges.first }
     private var nudge: String {
         guard mapped else { return "Let’s find out where you’re already ahead." }
         guard let hero else { return MapPlacement.nudge(app.mapGrades) }
@@ -39,9 +43,10 @@ struct LearnDashboard: View {
                     Button(action: openSkills) {
                         MasteryRadar(grades: app.mapGrades, subjects: app.mapSubjects, compact: true)
                     }.buttonStyle(.plain).accessibilityHint("Opens the Skills tab")
-                    if let hero {
+                    if let baseline { baselineCard(baseline) }
+                    if baseline?.bridge == nil, let hero {
                         bridgeCard(hero)
-                    } else {
+                    } else if hero == nil {
                         VStack(alignment: .leading, spacing: 10) {
                             Text(plan?.bridges == nil ? "Your daily bridges couldn’t load." : "No bridges are ready yet.")
                                 .font(.headline)
@@ -52,9 +57,11 @@ struct LearnDashboard: View {
                         }.frame(maxWidth: .infinity, alignment: .leading).fieldSurface()
                     }
                     momentum
-                    if let bridges = plan?.bridges, bridges.count > 1 {
-                        Text("Pick another subject").font(.title3.bold()).accessibilityAddTraits(.isHeader)
-                        ForEach(bridges.dropFirst()) { bridge in
+                    let alternatives = baseline?.bridge == nil ? Array(dailyBridges.dropFirst()) : dailyBridges
+                    if !alternatives.isEmpty {
+                        Text(baseline?.bridge == nil ? "Pick another subject" : "Other bridges")
+                            .font(.title3.bold()).accessibilityAddTraits(.isHeader)
+                        ForEach(alternatives) { bridge in
                             NavigationLink(value: bridge) {
                                 HStack(spacing: 12) {
                                     subjectIcon(bridge.subject)
@@ -101,6 +108,32 @@ struct LearnDashboard: View {
         Image(systemName: subjectIcons[subject] ?? "book.fill").font(.title3.bold())
             .foregroundStyle(Color.cobalt).frame(width: 42, height: 42)
             .background(Color.lilac, in: RoundedRectangle(cornerRadius: 13))
+    }
+
+    private func baselineCard(_ baseline: SprintBaseline) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label("3-minute baseline saved", systemImage: "checkmark.circle")
+                .font(.headline).accessibilityAddTraits(.isHeader)
+            Text("Your sprint results are on your map.").font(.subheadline)
+            if let bridge = baseline.bridge {
+                Text("Use \(bridge.strength) to practice \(bridge.title).").font(.subheadline)
+                NavigationLink(value: bridge) { Label("Start your bridge", systemImage: "arrow.right") }
+                    .buttonStyle(PrimaryStyle())
+            }
+            if !baseline.missed.isEmpty {
+                DisclosureGroup("Review \(baseline.missed.count) missed \(baseline.missed.count == 1 ? "question" : "questions")") {
+                    ForEach(baseline.missed) { question in
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(question.prompt).font(.subheadline.bold())
+                            if let answer = question.chosenAnswer { Text("Your answer: \(answer)") }
+                            else { Text("Skipped this question.") }
+                            Text("Correct answer: \(question.correctAnswer)")
+                            Text(question.explanation)
+                        }.font(.subheadline).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 6)
+                    }
+                }
+            }
+        }.frame(maxWidth: .infinity, alignment: .leading).fieldSurface()
     }
 
     private func bridgeCard(_ bridge: DailyPlan.Bridge) -> some View {

@@ -118,6 +118,7 @@ export function SprintImportSetup({
         </>}
         <div className="oc-sprint-setup-links">
           <Link className="oc-inline-link" href={ownResult}>Back to my result</Link>
+          {notice === "confirm" && !email && <Link className="oc-inline-link" href={signIn}>Already confirmed? Sign in</Link>}
           {notice === "confirm"
             ? <Link className="oc-inline-link" href={outclassPath(next, brandedHost)}>Use another email</Link>
             : <Link className="oc-inline-link" href={email && existingProfile ? outclassPath("/dashboard", brandedHost) : onboarding}>Continue without importing</Link>}

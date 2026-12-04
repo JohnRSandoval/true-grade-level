@@ -26,7 +26,17 @@ struct Bootstrap: Decodable {
     let children: [Child]?
     let xp, streak, goal: Int?
     let dailyPlan: DailyPlan?
+    let sprintBaseline: SprintBaseline?
     let ongoingAssessment: OngoingAssessment?
+}
+
+struct SprintBaseline: Decodable {
+    struct MissedQuestion: Decodable, Identifiable {
+        let id, prompt, correctAnswer, explanation: String
+        let chosenAnswer: String?
+    }
+    let bridge: DailyPlan.Bridge?
+    let missed: [MissedQuestion]
 }
 
 struct OngoingAssessment: Decodable {

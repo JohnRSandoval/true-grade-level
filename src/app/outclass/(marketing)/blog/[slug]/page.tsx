@@ -77,6 +77,7 @@ export default async function BlogArticlePage(props: Props) {
             <time dateTime={post.publishedAt}>{blogDate(post.publishedAt)}</time>
             <span>{readingMinutes(post)} min read</span>
           </div>
+          <div className="oc-story-art" data-post={post.slug} aria-hidden="true" />
         </header>
         <div className="oc-blog-prose">
           {post.sections.map((section, index) => (

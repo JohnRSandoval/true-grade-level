@@ -1,6 +1,7 @@
-import { ArrowRight, Check, Plus, X } from "lucide-react";
+import Image from "next/image";
+import { ArrowRight, ArrowUpRight, Check, Play, Plus } from "lucide-react";
+import { starterSubjects } from "@/lib/outclass/subjects";
 import { EmailLinkRedirect } from "@/components/outclass/EmailLinkRedirect";
-import { OttoSpeechBubble } from "@/components/outclass/otto/OttoSpeechBubble";
 import { LandingBridge } from "@/components/outclass/marketing/LandingBridge";
 import { LandingConstellation } from "@/components/outclass/marketing/LandingConstellation";
 import { FaqJsonLd, JsonLd } from "@/components/outclass/seo/JsonLd";
@@ -13,16 +14,25 @@ export const metadata = outclassMetadata({ title: "Learn from what you already k
 
 const faq = [
   { question: "Who is Outclass for?", answer: "Outclass covers skills from kindergarten through College Year 6. You can start from a school grade or choose out of school. Your starting point can differ by subject." },
-  { question: "How long does the baseline take?", answer: "Choose 10, 15, 30, or 60 minutes. A short baseline gives you an early estimate. Longer sessions give you more chances to show what you know across subjects." },
+  { question: "How long does the first assessment take?", answer: "Choose 10, 15, 30, or 60 minutes. A short assessment gives you an early estimate. Longer sessions give you more chances to show what you know across subjects." },
   { question: "Can learners under 13 use Outclass?", answer: "Guardian-managed setup requires approval from a parent or guardian before the learner can begin. Availability depends on early-access enrollment." },
-  { question: "How is Outclass different from Khan Academy or ChatGPT?", answer: "You can use a course or a chat to practice a topic you’ve chosen. Outclass estimates where you are by subject, uses a strength to introduce a specific next skill, and schedules a short review after practice." },
+  { question: "How does Outclass fit alongside school or ChatGPT?", answer: "A class usually follows a shared timetable. A chat can help you practice a topic you choose. Outclass finds gaps by subject, suggests a lesson based on a strength you already have, and schedules a review to see what stuck." },
   { question: "What does it cost?", answer: "Outclass is free during early access. You don’t need a credit card." },
 ] as const;
 
-const comparisons = [
-  { title: "Traditional school", items: ["One class pace for a wide range of learners", "Practice often follows a grade-level sequence", "Gaps can hide inside strong subjects"] },
-  { title: "Generic AI chat", items: ["Answers the questions you know to ask", "You choose what to practice next", "You schedule your own review"] },
-  { title: "Outclass", featured: true, items: ["A mastery map that tracks progress by subject", "Interactive bridges from a strength to a gap", "Spaced checks to see what stuck"] },
+const steps = [
+  { title: "Find your starting point", copy: "Take an adaptive assessment. Your map shows where you stand in each subject, from kindergarten through college." },
+  { title: "Connect two skills", copy: "Use a strength in one subject to tackle a new idea in another. A coding trick can help you understand probability." },
+  { title: "See what sticks", copy: "Practice with interactive lessons. Outclass brings skills back for a quick review and updates your map as you go." },
+];
+
+const tools = [
+  { subject: "math", title: "3-minute skill check", href: trueGradeCheckHref("home-check"),
+    copy: "Answer 12 questions for a first look at your grade level by subject." },
+  { subject: "engineering", title: "Math for coding & AI", href: marketingPath("/tools/math-for-coding"),
+    copy: "Choose a coding goal and check which math skills you’ll need." },
+  { subject: "reading", title: "Homeschool ESA guide", href: marketingPath("/tools/esa-guide"),
+    copy: "Look up education funding programs and official resources by state." },
 ];
 
 export default function OutclassHome() {
@@ -36,51 +46,85 @@ export default function OutclassHome() {
         offers: { "@type": "Offer", price: 0, priceCurrency: "USD" } }} />
       <FaqJsonLd items={faq} />
 
-      <section className="oc-landing oc-width" aria-labelledby="oc-home-title">
-        <div className="oc-hero">
-          <OttoSpeechBubble mood="waving" size={112}>I’m Otto. Let’s find what you’re ready to learn.</OttoSpeechBubble>
-          <h1 id="oc-home-title">Learn from what<br className="oc-hero-break" /> you <em>already</em> know.</h1>
-          <p className="oc-hero-copy">See where you stand in each subject. Then use a strength you have to learn your next skill.</p>
-          <div className="oc-hero-actions">
-            <TactileLink href={start}>Map your skills <ArrowRight aria-hidden="true" size={19} /></TactileLink>
-            <TactileLink variant="secondary" className="oc-marketing-ghost" href="#how-it-works">
-              Try a live bridge
+      <section className="oc-flight" aria-labelledby="oc-home-title">
+        <div className="oc-flight-art">
+          <Image src="/outclass/site/flight.webp" width={1881} height={836} priority
+            alt="Otto, the Outclass octopus, flying a paper airplane above the clouds" />
+        </div>
+        <div className="oc-width oc-flight-content">
+          <h1 id="oc-home-title">Build on what<br />
+            <em>you know.<svg aria-hidden="true" viewBox="0 0 346 24" preserveAspectRatio="none">
+              <path d="M4 21C79 5 242-6 336 8q11 2 8 8c-2 3-5 1-10 1C230 5 117 13 7 24Q-2 24 4 21" />
+            </svg></em>
+          </h1>
+          <p>Outclass maps your skills across six subjects and uses your strengths to teach you what’s next.</p>
+          <div className="oc-flight-actions">
+            <TactileLink href={start}>Map your skills <ArrowRight aria-hidden="true" size={20} /></TactileLink>
+            <TactileLink variant="secondary" href="#try-a-lesson">
+              <Play size={16} fill="currentColor" aria-hidden="true" /> Try a lesson
             </TactileLink>
           </div>
-          <p className="oc-hero-trust">Free during early access · Grades K–12 to College Yr 6 · No credit card</p>
+          <div className="oc-flight-trust">
+            <span><Check aria-hidden="true" />Free during early access</span>
+            <span><Check aria-hidden="true" />No credit card</span>
+          </div>
+        </div>
+      </section>
+
+      <ul className="oc-width oc-subjects" aria-label="Subjects">
+        {starterSubjects.map(({ id, title }) => <li key={id}>
+          <span className="oc-subject-art" data-subject={id} aria-hidden="true" />{title}
+        </li>)}
+      </ul>
+
+      <section id="how-it-works" className="oc-landing-block oc-width oc-landing-split" aria-labelledby="oc-map-title">
+        <div>
+          <p className="oc-site-label">How it works</p>
+          <h2 id="oc-map-title">One grade can’t tell the whole story.</h2>
+          <ol className="oc-site-steps">{steps.map(({ title, copy }) => <li key={title}>
+            <h3>{title}</h3>
+            <p>{copy}</p>
+          </li>)}</ol>
         </div>
         <LandingConstellation />
       </section>
 
-      <section className="oc-landing-block oc-landing-demo oc-width" id="how-it-works" aria-labelledby="oc-landing-demo-title">
-        <header>
-          <p>From coding to math</p>
-          <h2 id="oc-landing-demo-title">Try one live bridge.</h2>
-          <p>If you can filter a list in code, you already have the first step in conditional probability. Try it in about 15 seconds.</p>
-        </header>
-        <LandingBridge href={marketingPath("/onboarding?ref=live-bridge")} />
-      </section>
-
-      <section className="oc-landing-block oc-width" aria-labelledby="oc-landing-compare-title">
-        <header><h2 id="oc-landing-compare-title">Why not just school or ChatGPT?</h2></header>
-        <div className="oc-landing-compare">
-          {comparisons.map(({ title, featured, items }) => (
-            <article key={title} data-featured={featured || undefined}>
-              <h3>{title}</h3>
-              <ul>{items.map(item => <li key={item}>
-                {featured ? <Check size={16} aria-hidden="true" /> : <X size={15} aria-hidden="true" />}{item}
-              </li>)}</ul>
-            </article>
-          ))}
+      <section className="oc-landing-demo" id="try-a-lesson" aria-labelledby="oc-landing-demo-title">
+        <div className="oc-landing-block oc-landing-split oc-width">
+          <header>
+            <p className="oc-site-label">Sample lesson</p>
+            <h2 id="oc-landing-demo-title">From coding to probability.</h2>
+            <p>When you filter a list in code, you keep only the items that match a rule. That same trick helps you work out the odds when you know one fact in advance.</p>
+            <div className="oc-demo-path" aria-hidden="true">
+              <span className="oc-subject-art" data-subject="engineering" />
+              <ArrowRight size={27} />
+              <span className="oc-subject-art" data-subject="math" />
+            </div>
+          </header>
+          <LandingBridge href={marketingPath("/onboarding?ref=live-bridge")} />
         </div>
       </section>
 
-      <section className="oc-landing-block oc-landing-founder oc-width" aria-labelledby="oc-landing-founder-title">
-        <h2 id="oc-landing-founder-title">Why I built Outclass</h2>
-        <blockquote>
-          <p>I taught myself to code at 10. In high school, I rewrote my school’s programming course because I knew what it felt like to be ready for something the class hadn’t reached yet. I built Outclass so learners can move at their own pace without a five-figure private program.</p>
-          <cite><span aria-hidden="true">JS</span> John Sandoval, Founder</cite>
-        </blockquote>
+      <section id="free-tools" className="oc-landing-block oc-width oc-free-tools" aria-labelledby="oc-tools-title">
+        <h2 id="oc-tools-title">Free tools</h2>
+        <ul>{tools.map(tool => <li key={tool.title}>
+          <a href={tool.href}>
+            <span className="oc-subject-art" data-subject={tool.subject} aria-hidden="true" />
+            <ArrowUpRight size={24} aria-hidden="true" />
+            <h3>{tool.title}</h3>
+            <p>{tool.copy}</p>
+          </a>
+        </li>)}</ul>
+      </section>
+
+      <section className="oc-landing-founder" aria-labelledby="oc-landing-founder-title">
+        <div className="oc-width">
+          <h2 id="oc-landing-founder-title" className="oc-site-label">Why I built Outclass</h2>
+          <blockquote>
+            <p>“I taught myself to code at 10. In high school, I rewrote my school’s programming course because I knew what it felt like to be ready for something the class hadn’t reached yet. I built Outclass so learners can move at their own pace without a five-figure private program.”</p>
+            <cite>John Sandoval <span>Founder, Outclass</span></cite>
+          </blockquote>
+        </div>
       </section>
 
       <section className="oc-landing-block oc-landing-faq oc-width" id="faq" aria-labelledby="oc-landing-faq-title">
@@ -92,12 +136,12 @@ export default function OutclassHome() {
           </details>)}
         </div>
       </section>
-      <section className="oc-final-start oc-width" aria-labelledby="oc-final-start-title">
-        <div className="oc-final-panel">
-          <h2 id="oc-final-start-title">Find the skill you’re ready to learn next.</h2>
+      <section className="oc-final-start" aria-labelledby="oc-final-start-title">
+        <div className="oc-final-panel oc-width">
+          <h2 id="oc-final-start-title">Ready to find your next skill?</h2>
           <div>
             <TactileLink href={start}>Map your skills <ArrowRight size={17} aria-hidden="true" /></TactileLink>
-            <TactileLink variant="secondary" className="oc-marketing-ghost" href={trueGradeCheckHref("home-check")}>
+            <TactileLink variant="secondary" href={trueGradeCheckHref("home-check")}>
               Take the free 3-minute check
             </TactileLink>
           </div>

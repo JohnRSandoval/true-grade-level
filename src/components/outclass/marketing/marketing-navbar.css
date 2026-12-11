@@ -1,112 +1,109 @@
-.oc-marketing-shell { display: flex; flex-direction: column; min-height: 100svh; }
-.oc-marketing-shell > .oc-public-footer { margin-top: auto; }
-
-.oc-marketing-header { border-bottom: 1px solid #21334a; }
-.oc-marketing-nav {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
-  gap: 14px;
-  min-height: 68px;
+.oc-marketing-header {
+  position: relative;
+  z-index: 2;
+  background: white;
+  box-shadow: 0 1px #1129660a;
 }
-.oc-marketing-nav > .oc-brand { justify-self: start; }
-.oc-marketing-links, .oc-marketing-actions { display: flex; align-items: center; }
-.oc-marketing-links { gap: clamp(16px, 2.5vw, 30px); }
-.oc-marketing-actions { justify-self: end; gap: clamp(9px, 1.85vw, 22px); }
-.oc-marketing-links a, .oc-marketing-actions > a {
+.oc-marketing-nav, .oc-marketing-links, .oc-marketing-actions, .oc-site-brand {
+  display: flex;
+  align-items: center;
+}
+.oc-marketing-nav {
+  justify-content: space-between;
+  min-height: clamp(76px, 6vw, 90px);
+  gap: 18px;
+}
+.oc-site-brand {
+  width: fit-content;
+  gap: 9px;
+  font: 800 1.78rem/1 var(--site-display);
+  letter-spacing: -.048em;
+}
+.oc-site-brand svg { width: 1.28em; height: auto; flex: none; }
+.oc-marketing-links { gap: clamp(20px, 2.8vw, 46px); margin-left: 3%; }
+.oc-marketing-actions { gap: clamp(18px, 2vw, 32px); }
+.oc-marketing-links a, .oc-marketing-sign-in {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  font-size: .84rem;
-  font-weight: 650;
+  font-size: clamp(.87rem, 1.04vw, 1rem);
+  letter-spacing: -.025em;
+  font-weight: 570;
   white-space: nowrap;
+  transition: color .18s;
 }
-.oc-marketing-links a, .oc-marketing-actions > .oc-marketing-sign-in { color: var(--oc-muted); transition: color 150ms ease; }
-.oc-marketing-links a:hover, .oc-marketing-actions > .oc-marketing-sign-in:hover { color: var(--oc-text); }
+.oc-marketing-links a:hover, .oc-marketing-sign-in:hover { color: var(--oc-blue-light); }
+.oc-marketing-sign-in { font-weight: 650; }
 .oc-marketing-actions .oc-marketing-start {
-  justify-content: center;
-  gap: 7px;
-  padding: 8px 13px;
-  border: 1px solid #548aff;
-  border-bottom: 3px solid #1c3c80;
-  border-radius: 999px;
-  background-color: #295bcc;
-  color: #fff;
-  transition: background-color 150ms ease, transform 150ms ease;
+  min-height: 45px;
+  padding: 10px 20px;
+  font-size: .91rem;
+  white-space: nowrap;
+  gap: 8px;
 }
-.oc-marketing-start:hover { background-color: #3269e1; }
-.oc-marketing-start:active { transform: translateY(1px); }
-.oc-marketing-start > svg { flex: none; }
 .oc-marketing-mobile { display: none; }
-
-@media (width < 768px) {
-  .oc-marketing-header { position: relative; z-index: 10; }
-  .oc-marketing-nav { grid-template-columns: minmax(0, 1fr) auto; gap: 10px; min-height: 63px; }
-  .oc-marketing-nav > .oc-brand { min-height: 44px; font-size: 1.4rem; }
+@media (max-width: 950px) {
+  .oc-marketing-links { gap: 18px; margin: 0; }
+  .oc-marketing-actions { gap: 15px; }
+  .oc-site-brand { font-size: 1.52rem; gap: 7px; }
+  .oc-marketing-actions .oc-marketing-start { padding-inline: 15px; }
+}
+@media (width < 850px) {
+  .oc-marketing-nav { gap: 8px; min-height: 70px; }
   .oc-marketing-links, .oc-marketing-actions > .oc-marketing-sign-in { display: none; }
   .oc-marketing-actions { gap: 8px; }
   .oc-marketing-mobile { display: block; }
-
   .oc-marketing-toggle {
     display: grid;
     place-items: center;
     width: 44px;
     height: 44px;
-    border: 1px solid #294360;
-    border-radius: 10px;
-    background: #121e2d;
-    color: var(--oc-text);
-    cursor: pointer;
+    border-radius: 50%;
+    justify-items: end;
+    padding-right: 3px;
   }
-  .oc-marketing-toggle:hover, .oc-marketing-toggle[aria-expanded="true"] { background: #1c3048; }
-
+  .oc-marketing-toggle:hover, .oc-marketing-toggle[aria-expanded="true"] { background: var(--oc-raised); }
   .oc-marketing-drawer {
     position: absolute;
-    top: calc(100% + 6px);
+    top: calc(100% - 2px);
     inset-inline: 12px;
-    margin: 0;
-    padding: 7px;
-    list-style: none;
-    border: 1px solid #294360;
-    border-radius: 12px;
-    background: rgb(16 29 45 / 96%);
-    backdrop-filter: blur(12px);
-    box-shadow: 0 12px 28px rgb(0 0 0 / 28%);
+    padding: 9px;
+    border: 1px solid var(--oc-line);
+    border-radius: 20px;
+    background: white;
+    box-shadow: 0 16px 36px #12235426;
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
-    transform: translateY(-8px);
-    transition: opacity 160ms ease, transform 160ms ease, visibility 0s linear 160ms;
+    transform: translateY(-6px);
   }
   .oc-marketing-drawer[data-open="true"] {
     opacity: 1;
     visibility: visible;
     pointer-events: auto;
     transform: translateY(0);
-    transition-delay: 0s;
   }
   .oc-marketing-drawer a {
     display: flex;
     align-items: center;
     min-height: 48px;
-    padding: 8px 13px;
-    border-radius: 7px;
-    color: var(--oc-text);
-    font-size: .94rem;
-    font-weight: 650;
+    padding: 9px 15px;
+    border-radius: 12px;
+    font-weight: 600;
   }
-  .oc-marketing-drawer a:hover, .oc-marketing-drawer a:focus-visible { background: #20364f; }
+  .oc-marketing-drawer a:is(:hover,:focus-visible) { background: var(--oc-raised); }
 }
-
-@media (max-width: 365px) {
-  .oc-marketing-nav > .oc-brand { font-size: 1.25rem; }
-  .oc-marketing-actions > a { font-size: .78rem; }
-  .oc-marketing-actions .oc-marketing-start { gap: 5px; padding-inline: 9px; }
+@media (max-width: 480px) {
+  .oc-site-brand { font-size: 1.42rem; }
+  .oc-marketing-actions .oc-marketing-start { font-size: .81rem; padding-inline: 14px; min-height: 40px; gap: 6px; }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .oc-marketing-actions .oc-marketing-start, .oc-marketing-links a, .oc-marketing-actions > .oc-marketing-sign-in, .oc-marketing-drawer {
-    transition: none;
-  }
-  .oc-marketing-start:active, .oc-marketing-drawer, .oc-marketing-drawer[data-open="true"] { transform: none; }
+@media (max-width: 375px) {
+  .oc-marketing-actions .oc-marketing-start svg { display: none; }
+  .oc-marketing-actions { gap: 3px; }
+  .oc-site-brand { font-size: 1.25rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .oc-marketing-drawer { transition: opacity .18s, visibility .18s, transform .18s; }
+  .oc-site-brand svg { transition: transform .32s ease; }
+  .oc-site-brand:hover svg { transform: translate(2px, -2px) rotate(7deg); }
 }

@@ -28,7 +28,7 @@ export function LandingBridge({ href }: { href: string }) {
   return (
     <div className="oc-landing-bridge-example">
       <h3>What’s the success rate for blue runs?</h3>
-      <p>Six program runs produced the results below. Filter to the blue runs first.</p>
+      <p>{blueOnly ? "How many of these three blue runs passed?" : "The program ran six times. Select “Only blue runs” to start."}</p>
       <div className="oc-bridge-filter" role="group" aria-label="Filter program runs">
         <button type="button" aria-pressed={!blueOnly} onClick={() => filter(false)}>All 6 runs</button>
         <button type="button" aria-pressed={blueOnly} onClick={() => filter(true)}>Only blue runs</button>
@@ -36,18 +36,17 @@ export function LandingBridge({ href }: { href: string }) {
       <ol className="oc-bridge-runs" aria-label="Program results">
         <AnimatePresence initial={false} mode="popLayout">
           {visible.map(({ color, success, id }) => (
-            <motion.li key={id} layout={!reduce} className="oc-bridge-run"
+            <motion.li key={id} layout={!reduce} className="oc-bridge-run" data-color={color}
               initial={reduce ? false : { opacity: .2, scale: .96 }} animate={{ opacity: 1, scale: 1 }}
               exit={reduce ? undefined : { opacity: 0, scale: .94 }}
               transition={{ duration: reduce ? 0 : .19, ease: "easeOut" }}>
-              <span className={color === "Blue" ? "oc-run-blue" : "oc-run-orange"} aria-hidden="true" />
               <span>{color}</span><strong>{success ? "Pass" : "Miss"}</strong>
             </motion.li>
           ))}
         </AnimatePresence>
       </ol>
-      <p className="oc-bridge-count" aria-live="polite">{blueOnly ? "3 blue runs" : "6 total runs"}</p>
-      <div className="oc-bridge-answers" role="group" aria-label="Success rate for blue runs">
+      <p className="sr-only" aria-live="polite">{blueOnly ? "3 blue runs" : "6 total runs"}</p>
+      <div className="oc-bridge-answers" data-passed={passed} role="group" aria-label="Success rate for blue runs">
         {choices.map(choice => <TactileButton key={choice} variant="secondary" disabled={!blueOnly || passed}
           aria-pressed={answer === choice} onClick={() => setAnswer(choice)}>{choice}</TactileButton>)}
       </div>

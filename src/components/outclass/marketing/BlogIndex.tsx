@@ -36,6 +36,7 @@ export function BlogIndex({ posts }: { posts: readonly BlogCard[] }) {
           <li key={post.slug}>
             <article>
               <a className="oc-blog-card" href={post.href}>
+                <span className="oc-story-art" data-post={post.slug} aria-hidden="true" />
                 <span className="oc-blog-category">{blogCategories[post.category]}</span>
                 <h2>{post.title}</h2>
                 <p>{post.description}</p>

@@ -33,7 +33,7 @@ function MobileMenu({ links }: { links: MarketingNavLink[] }) {
       if (event.target instanceof Node && !group.current?.contains(event.target)) setOpen(false);
     }
 
-    const desktop = window.matchMedia("(min-width: 768px)");
+    const desktop = window.matchMedia("(min-width: 850px)");
     function handleDesktop(event: MediaQueryListEvent) {
       if (event.matches) setOpen(false);
     }

@@ -33,7 +33,6 @@ export default function DownloadPage() {
       {store && <a className="oc-inline-link" href={web}>{webLabel}</a>}
     </div>
     <figure className="oc-download-art" aria-label="Otto, your Outclass study companion">
-      <div className="oc-download-orbit" aria-hidden="true" />
       <div className="oc-download-note">Let’s take your next step together.</div>
       <OttoMascot mood="waving" size={264} />
       <figcaption>Otto <span>Study companion</span></figcaption>

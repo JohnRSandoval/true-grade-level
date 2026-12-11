@@ -11,6 +11,7 @@ export default function MathForCodingPage() {
   return (
     <>
       <header className="oc-tool-intro">
+        <span className="oc-subject-art" data-subject="math" aria-hidden="true" />
         <p className="oc-tool-kicker">Free math prerequisite checker</p>
         <h1>What math do you need for coding &amp; AI?</h1>
         <p>Pick what you want to build and check the skills you can already use on your own. See which prerequisites to practice next.</p>

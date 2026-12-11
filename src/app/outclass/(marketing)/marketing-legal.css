@@ -6,15 +6,15 @@
 }
 .oc-marketing-legal h1 {
   margin: 0;
-  font-family: var(--font-space-grotesk), system-ui, sans-serif;
+  font-family: var(--site-display);
   font-size: clamp(2.3rem, 6vw, 3.5rem);
-  font-weight: 700;
+  font-weight: 780;
   line-height: 1.05;
-  letter-spacing: -.06em;
+  letter-spacing: -.045em;
 }
 .oc-marketing-legal > p { max-width: 51ch; margin-top: 13px; font-size: 1.06rem; }
-.oc-marketing-legal p { color: var(--oc-muted); line-height: 1.65; }
+.oc-marketing-legal p { color: var(--oc-muted); line-height: 1.78; }
 .oc-marketing-legal p + p { margin-top: 9px; }
-.oc-marketing-legal section { margin-top: 26px; padding-top: 17px; border-top: 1px solid var(--oc-line); }
-.oc-marketing-legal h2 { margin-bottom: 7px; font-size: 1.13rem; font-weight: 650; }
+.oc-marketing-legal section { margin-top: 32px; padding-top: 26px; border-top: 1px solid var(--oc-line); }
+.oc-marketing-legal h2 { margin-bottom: 7px; font-size: 1.26rem; font-weight: 740; letter-spacing: -.025em; }
 .oc-marketing-legal a { color: var(--oc-blue-light); text-decoration: underline; text-underline-offset: .18em; }

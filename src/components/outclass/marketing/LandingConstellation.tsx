@@ -10,10 +10,10 @@ const profiles = [
     context: "Filter a list down to the outcomes that meet a condition. Count only within that smaller group." },
   { id: "homeschool", title: "Homeschool learner", grades: { reading: 7, writing: 5, math: 9, science: 9, engineering: 6, arts: 7 },
     strength: "Design a fair test", gap: "Support a written claim",
-    context: "Use the same habit you use in a science test: point to evidence and explain what it shows." },
+    context: "Cite the results of a science experiment to support a claim in writing." },
   { id: "builder", title: "Self-taught builder", grades: { reading: 12, writing: 11, math: 13, science: 12, engineering: 16, arts: 10 },
     strength: "Trace changes in a system", gap: "Understand rates of change",
-    context: "Read a slope the way you read a system metric: how much does the output change when the input moves?" },
+    context: "Read a slope by tracking how much a system’s output changes when you adjust one input." },
 ] as const;
 
 export function LandingConstellation() {
@@ -37,8 +37,7 @@ export function LandingConstellation() {
   return (
     <section id="mastery" className="oc-landing-constellation" aria-labelledby="constellation-title">
       <div className="oc-constellation-heading">
-        <h2 id="constellation-title">Mastery constellation</h2>
-        <p>Sample maps</p>
+        <h2 id="constellation-title">Sample skill map</h2>
       </div>
       <div className="oc-constellation-tabs" role="tablist" aria-label="Sample learner">
         {profiles.map(({ id, title }, index) => (
@@ -48,9 +47,9 @@ export function LandingConstellation() {
         ))}
       </div>
       <div id="persona-constellation" role="tabpanel" aria-labelledby={"persona-tab-" + profile.id}>
-        <MasteryHexChart grades={profile.grades} showGrades={false} />
+        <MasteryHexChart grades={profile.grades} />
         <div className="oc-constellation-bridge">
-          <div><span>Strength you recognize</span><strong>{profile.strength}</strong></div>
+          <div><span>Current strength</span><strong>{profile.strength}</strong></div>
           <ArrowRight size={17} aria-hidden="true" />
           <div><span>Next skill</span><strong>{profile.gap}</strong></div>
           <p>{profile.context}</p>

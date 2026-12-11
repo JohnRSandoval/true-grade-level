@@ -3,7 +3,19 @@
   padding-block: clamp(40px, 8vw, 92px);
 }
 
-.oc-tool-intro { max-width: 750px; margin-bottom: clamp(28px, 5vw, 50px); }
+.oc-tool-intro { position: relative; padding-right: 24%; margin-bottom: clamp(28px, 5vw, 54px); }
+.oc-tool-intro .oc-subject-art {
+  position: absolute;
+  width: 19%;
+  right: 1%;
+  top: 50%;
+  transform: translateY(-50%) rotate(5deg);
+  filter: drop-shadow(0 15px 16px #416bcb26);
+}
+@media (max-width: 700px) {
+  .oc-tool-intro { padding-right: 0; }
+  .oc-tool-intro .oc-subject-art { display: none; }
+}
 .oc-tool-kicker {
   margin-bottom: 10px;
   color: var(--oc-blue-light);
@@ -12,11 +24,11 @@
 }
 .oc-tool-intro h1 {
   margin-bottom: 15px;
-  font-family: var(--font-space-grotesk), system-ui, sans-serif;
-  font-size: clamp(2.2rem, 5.5vw, 4.1rem);
-  font-weight: 700;
-  letter-spacing: -0.06em;
-  line-height: 1.04;
+  font-family: var(--site-display);
+  font-size: clamp(2.2rem, 5vw, 4.1rem);
+  font-weight: 780;
+  letter-spacing: -.044em;
+  line-height: 1.1;
   text-wrap: balance;
 }
 .oc-tool-intro p:last-child {
@@ -48,15 +60,15 @@
   min-height: 44px;
   padding: 7px 13px;
   border: 1px solid var(--oc-line);
-  border-radius: 8px;
+  border-radius: 99px;
   color: var(--oc-muted);
   font-size: 0.91rem;
   font-weight: 600;
 }
 .oc-tool-tracks input:checked + span {
   border-color: var(--oc-blue-light);
-  background: #1b3150;
-  color: var(--oc-text);
+  background: var(--oc-cobalt);
+  color: #fff;
 }
 .oc-tool-tracks input:focus-visible + span { outline: 2px solid var(--oc-blue-light); outline-offset: 3px; }
 
@@ -72,7 +84,7 @@
   cursor: pointer;
 }
 .oc-math-skill-list label:last-child { border-bottom: 1px solid var(--oc-line); }
-.oc-math-skill-list label:hover { background-color: #101b2b; }
+.oc-math-skill-list label:hover { background-color: var(--oc-surface); }
 .oc-math-skill-list input {
   width: 20px;
   height: 20px;
@@ -87,15 +99,17 @@
   display: grid;
   gap: 10px;
   padding: clamp(19px, 3vw, 29px);
-  border-radius: 12px;
-  background: #121f32;
+  border-radius: 24px;
+  border: 1px solid var(--oc-line);
+  background: linear-gradient(155deg, #eff5ff, white);
+  box-shadow: var(--site-shadow);
 }
 .oc-math-results :is(h2, h3) { font-weight: 700; }
 .oc-math-results > p { color: var(--oc-muted); font-size: 0.92rem; line-height: 1.5; }
 .oc-math-results .oc-math-score { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 13px; }
 .oc-math-score strong {
   color: var(--oc-text);
-  font-family: var(--font-space-grotesk), system-ui, sans-serif;
+  font-family: var(--site-display);
   font-size: clamp(2.4rem, 5vw, 3.6rem);
   font-variant-numeric: tabular-nums;
   font-weight: 700;
@@ -110,10 +124,10 @@
   border: 0;
   border-radius: 5px;
   appearance: none;
-  background: #2c3b52;
+  background: var(--oc-line);
   color: var(--oc-blue-light);
 }
-.oc-math-results progress::-webkit-progress-bar { background: #2c3b52; }
+.oc-math-results progress::-webkit-progress-bar { background: var(--oc-line); }
 .oc-math-results progress::-webkit-progress-value { border-radius: 5px; background: var(--oc-blue-light); }
 .oc-math-results progress::-moz-progress-bar { border-radius: 5px; background: var(--oc-blue-light); }
 .oc-math-results .oc-math-results-note { margin-bottom: 8px; font-size: 0.8rem; }
@@ -125,7 +139,7 @@
   margin-bottom: 26px;
   padding: 15px 18px;
   border-radius: 8px;
-  background-color: #17243a;
+  background-color: var(--oc-surface);
   color: var(--oc-muted);
   font-size: 0.91rem;
   line-height: 1.55;
@@ -147,7 +161,7 @@
   padding: 8px 12px;
   border: 1px solid var(--oc-line);
   border-radius: 8px;
-  background: var(--oc-raised);
+  background: white;
   color: var(--oc-text);
   font: inherit;
   font-weight: 500;
@@ -191,8 +205,8 @@
   gap: 16px 24px;
   margin-top: 36px;
   padding: clamp(17px, 4vw, 30px);
-  border-radius: 12px;
-  background-color: #121f32;
+  border-radius: 20px;
+  background-color: var(--oc-surface);
 }
 .oc-esa-cta h2 { margin-bottom: 5px; font-size: clamp(1.15rem, 2.7vw, 1.5rem); font-weight: 700; }
 .oc-esa-cta p { max-width: 51ch; color: var(--oc-muted); font-size: 0.93rem; line-height: 1.55; }

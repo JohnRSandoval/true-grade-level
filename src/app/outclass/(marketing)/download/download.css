@@ -1,14 +1,53 @@
-.oc-download { display: grid; grid-template-columns: 1fr minmax(0,.88fr); align-items: center; gap: clamp(28px,7vw,95px); padding-block: clamp(45px,9vw,112px); }
-.oc-download-copy { min-width: 0; }
-.oc-download-platform { display: flex; align-items: center; gap: 7px; color: #cabbf5; font-size: .94rem; font-weight: 650; }
-.oc-download h1 { margin: 18px 0; font-family: var(--font-space-grotesk),sans-serif; font-weight: 700; font-size: clamp(3.7rem,6.7vw,6.2rem); line-height: .99; letter-spacing: -.066em; }
-.oc-download h1 em { color: #c4abf6; font-style: normal; }
-.oc-download-copy > p:not(:first-child) { max-width: 39ch; font-size: 1.06rem; line-height: 1.65; color: var(--oc-muted); }
-.oc-download-status { display: block; color: #d7cdf0; margin: 23px 0 10px; font-size: .9rem; }
-.oc-download-copy > a { margin: 9px 10px 0 0; }
-.oc-download-art { position: relative; isolation: isolate; overflow: hidden; display: grid; justify-items: center; align-content: center; min-height: 390px; margin: 0; padding: 27px; border: 1px solid #494569; border-radius: 30px; background: radial-gradient(ellipse at 50% 60%,#38326c,transparent 65%),#171b30; }
-.oc-download-orbit { position: absolute; inset: 0; z-index: -1; opacity: .6; background: repeating-radial-gradient(ellipse at 50% 70%, transparent 0 61px, #7771a04f 62px, transparent 63px); }
-.oc-download-note { padding: 11px 15px; border-radius: 15px 15px 15px 2px; color: #eee8fd; background: #3a3254; border: 1px solid #685c83; font-size: .92rem; }
-.oc-download-art figcaption { font-weight: 700; font-size: 1.1rem; text-align: center; }
-.oc-download-art figcaption span { display: block; font-size: .78rem; font-weight: 500; color: #c4bad8; }
-@media(max-width:700px){ .oc-download { grid-template-columns: 1fr; } .oc-download-art { min-height: 330px; } }
+.oc-download {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, .95fr);
+  align-items: center;
+  gap: clamp(36px, 7vw, 108px);
+  padding-block: clamp(44px, 7vw, 108px);
+}
+.oc-download-platform {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--oc-blue-light);
+  font-weight: 650;
+}
+.oc-download h1 {
+  margin: 20px 0 26px;
+  font-weight: 790;
+  font-size: clamp(3.4rem, 6.1vw, 6.1rem);
+  line-height: 1.065;
+  letter-spacing: -.035em;
+}
+.oc-download h1 em { color: var(--oc-cobalt); font-style: normal; }
+.oc-download-copy > p:not(:first-child) { max-width: 39ch; font-size: 1.12rem; line-height: 1.65; color: var(--oc-muted); }
+.oc-download-status { display: block; margin-top: 28px; font-size: .92rem; font-weight: 600; }
+.oc-download-copy > a { margin: 18px 14px 0 0; }
+.oc-download-art {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-height: clamp(420px, 41vw, 600px);
+  padding: 30px 14px;
+  border-radius: 36px;
+  background: url("/outclass/site/observatory.webp") 58% 50% / cover;
+  box-shadow: var(--site-shadow);
+}
+.oc-download-art .oc-otto { max-width: 100%; margin-top: -36px; }
+.oc-download-note {
+  position: relative;
+  z-index: 1;
+  padding: 14px 19px;
+  text-align: center;
+  border-radius: 20px 20px 20px 2px;
+  background: #fffffff5;
+  font-size: .94rem;
+  font-weight: 600;
+  box-shadow: 0 4px 20px #21468316;
+}
+.oc-download-art figcaption { margin-top: 10px; font-weight: 780; font-size: 1.35rem; text-align: center; }
+.oc-download-art figcaption span { display: block; font-size: .88rem; font-weight: 550; color: var(--oc-muted); }
+@media (max-width: 730px) {
+  .oc-download { grid-template-columns: minmax(0,1fr); }
+  .oc-download-art { min-height: 360px; border-radius: 24px; }
+}

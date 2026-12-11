@@ -1,7 +1,8 @@
-import { ArrowRight, CircleDot } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { marketingPath } from "@/lib/outclass/marketing";
 import { MobileMarketingMenu, type MarketingNavLink } from "./MobileMarketingMenu";
+import { SiteBrand } from "./SiteBrand";
 import "./marketing-navbar.css";
 
 const home = marketingPath("/");
@@ -18,9 +19,7 @@ export function MarketingNavbar() {
   return (
     <header className="oc-marketing-header">
       <nav className="oc-marketing-nav oc-width" aria-label="Outclass">
-        <Link className="oc-brand" href={home} aria-label="Outclass home">
-          <CircleDot aria-hidden="true" size={23} strokeWidth={2.5} /> Outclass<span>.</span>
-        </Link>
+        <SiteBrand />
         <div className="oc-marketing-links">
           {marketingLinks.map(({ href, label, fragment }) =>
             fragment ? <a key={href} href={href}>{label}</a> : <Link key={href} href={href}>{label}</Link>,
@@ -29,7 +28,7 @@ export function MarketingNavbar() {
         <div className="oc-marketing-actions">
           <Link className="oc-marketing-sign-in" href={signIn.href}>{signIn.label}</Link>
           <Link className="oc-marketing-start" href={marketingPath("/onboarding?ref=nav")}>
-            Get started <ArrowRight aria-hidden="true" size={15} />
+            Get started <ArrowRight aria-hidden="true" size={17} />
           </Link>
           <MobileMarketingMenu links={mobileLinks} />
         </div>

@@ -13,6 +13,7 @@ export default function EsaGuidePage() {
   return (
     <>
       <header className="oc-tool-intro">
+        <span className="oc-subject-art" data-subject="reading" aria-hidden="true" />
         <p className="oc-tool-kicker">Education savings accounts</p>
         <h1>Homeschool ESA funding by state</h1>
         <p>Find programs with home-education options, see how participation works, and go straight to the official state guidance.</p>

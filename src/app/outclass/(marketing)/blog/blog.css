@@ -1,16 +1,16 @@
 .oc-blog-index {
-  width: min(1040px, calc(100% - 48px));
+  width: min(1180px, 88%);
   padding: clamp(40px, 7vw, 86px) 0 clamp(56px, 8vw, 104px);
   margin-inline: auto;
 }
 
-.oc-blog-index-intro { max-width: 590px; }
+.oc-blog-index-intro { max-width: 650px; }
 .oc-blog-index h1,
 .oc-blog-article h1 {
-  font-family: var(--font-space-grotesk), system-ui, sans-serif;
-  font-weight: 700;
-  line-height: 1.04;
-  letter-spacing: -.048em;
+  font-family: var(--site-display);
+  font-weight: 780;
+  line-height: 1.1;
+  letter-spacing: -.037em;
   text-wrap: balance;
 }
 
@@ -39,15 +39,15 @@
 }
 .oc-blog-filters button:hover,
 .oc-blog-filters button[aria-pressed="true"] {
-  border-color: #5376a5;
-  background: #172a47;
-  color: var(--oc-text);
+  border-color: var(--oc-cobalt);
+  background: var(--oc-cobalt);
+  color: white;
 }
 
 .oc-blog-cards {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 28px 22px;
 }
 .oc-blog-card {
   display: flex;
@@ -55,17 +55,36 @@
   height: 100%;
   flex-direction: column;
   gap: 9px;
-  padding: clamp(19px, 2.6vw, 28px);
-  border-radius: 12px;
-  background: var(--oc-surface);
-  transition: background-color 140ms ease;
+  --gutter: clamp(18px, 1.75vw, 26px);
+  padding: 0 var(--gutter) var(--gutter);
+  overflow: hidden;
+  border: 1px solid var(--oc-line);
+  border-radius: 22px;
+  transition: box-shadow .2s, border-color .2s;
 }
-.oc-blog-card:hover { background: var(--oc-raised); }
+.oc-blog-card:hover { border-color: #b5c6f4; box-shadow: var(--site-shadow); }
+.oc-blog-card:hover h2 { color: var(--oc-blue-light); }
+.oc-story-art {
+  display: none;
+  aspect-ratio: 1.8;
+  background: url("/outclass/site/stories.webp") no-repeat;
+  /* Overscan the edges of each tile to avoid seams on fractional pixels. */
+  background-size: 202% 303%;
+}
+.oc-story-art[data-post="find-child-true-grade-level-free"] { display: block; background-position: .5% .25%; }
+.oc-story-art[data-post="fix-hidden-math-gaps-asynchronous-learners"] { display: block; background-position: 99.5% .25%; }
+.oc-story-art[data-post="affordable-alternatives-ai-private-schools"] { display: block; background-position: .5% 50%; }
+.oc-story-art[data-post="learn-calculus-faster-if-you-code"] { display: block; background-position: 99.5% 50%; }
+.oc-story-art[data-post="why-smart-kids-fail-boring-homework"] { display: block; background-position: .5% 99.75%; }
+.oc-story-art[data-post="map-college-level-skills-without-degree"] { display: block; background-position: 99.5% 99.75%; }
+.oc-blog-card .oc-story-art { margin-inline: calc(-1 * var(--gutter)); }
+.oc-blog-card .oc-blog-category { margin-top: 14px; }
+.oc-blog-article-header .oc-story-art { margin-top: 16px; border-radius: 24px; }
 .oc-blog-card h2 {
   max-width: 34ch;
-  font-family: var(--font-space-grotesk), system-ui, sans-serif;
-  font-size: clamp(1.25rem, 3vw, 1.65rem);
-  line-height: 1.16;
+  font-family: var(--site-display);
+  font-size: clamp(1.22rem, 1.68vw, 1.42rem);
+  line-height: 1.3;
   letter-spacing: -.025em;
   font-weight: 700;
 }
@@ -120,8 +139,6 @@
   display: grid;
   gap: 14px;
   margin: clamp(16px, 3.5vw, 38px) 0 31px;
-  padding-bottom: 27px;
-  border-bottom: 1px solid var(--oc-line);
 }
 .oc-blog-article h1 { font-size: clamp(2rem, 5.7vw, 3.9rem); }
 .oc-blog-deck {
@@ -132,7 +149,8 @@
 .oc-blog-prose {
   width: min(100%, 68ch);
   margin-inline: auto;
-  color: #dce5f4;
+  margin-inline: auto;
+  color: #324567;
   font-size: 1.025rem;
   line-height: 1.72;
   overflow-wrap: anywhere;
@@ -141,7 +159,7 @@
 .oc-blog-prose h2 {
   margin-bottom: 10px;
   color: var(--oc-text);
-  font-family: var(--font-space-grotesk), system-ui, sans-serif;
+  font-family: var(--site-display);
   font-size: clamp(1.36rem, 3vw, 1.72rem);
   font-weight: 700;
   line-height: 1.22;
@@ -181,7 +199,7 @@
   margin-top: 28px;
   padding: clamp(18px, 4vw, 26px);
   border-radius: 12px;
-  background: #12233d;
+  background: var(--oc-raised);
   color: var(--oc-text);
   font-size: .94rem;
   line-height: 1.54;
@@ -201,12 +219,17 @@
 }
 .oc-blog-cta .oc-button { width: 100%; min-height: 46px; }
 
+@media (max-width: 980px) {
+  .oc-blog-cards { grid-template-columns: repeat(2, minmax(0,1fr)); }
+}
+@media (max-width: 740px) {
+  .oc-blog-cta { grid-template-columns: minmax(0, 1fr); }
+}
 @media (max-width: 640px) {
   .oc-blog-index,
   .oc-blog-article { width: calc(100% - 32px); }
   .oc-blog-cards { grid-template-columns: minmax(0, 1fr); }
   .oc-blog-card { min-height: auto; }
-  .oc-blog-cta { grid-template-columns: minmax(0, 1fr); }
   .oc-blog-cta-actions { width: fit-content; max-width: 100%; }
 }
 

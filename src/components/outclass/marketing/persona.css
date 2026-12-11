@@ -15,15 +15,15 @@
 
 .oc-persona h1,
 .oc-persona h2 {
-  font-family: var(--font-space-grotesk), system-ui, sans-serif;
-  font-weight: 700;
+  font-family: var(--site-display);
+  font-weight: 770;
 }
 
 .oc-persona h1 {
   max-width: 20ch;
-  font-size: clamp(2.5rem, 4.35vw, 4.25rem);
-  line-height: 1.01;
-  letter-spacing: -.062em;
+  font-size: clamp(2.5rem, 3.75vw, 4.25rem);
+  line-height: 1.11;
+  letter-spacing: -.044em;
   text-wrap: balance;
 }
 
@@ -46,8 +46,9 @@
   margin: 0;
   padding: clamp(15px, 3vw, 28px);
   border: 1px solid var(--oc-line);
-  border-radius: 15px;
-  background: var(--oc-surface);
+  border-radius: 26px;
+  background: linear-gradient(155deg, #edf4ff, #fff 65%, #f7faff);
+  box-shadow: var(--site-shadow);
 }
 
 .oc-persona-example figcaption {
@@ -67,7 +68,7 @@
 }
 
 .oc-persona-example .oc-mastery-chart {
-  margin: 10px auto 18px;
+  margin: 22px auto;
 }
 
 .oc-persona-example .oc-mastery-axis-label span {
@@ -122,7 +123,7 @@
 
 .oc-persona-faq summary {
   display: flex;
-  min-height: 54px;
+  min-height: 68px;
   align-items: center;
   justify-content: space-between;
   gap: 15px;
@@ -145,8 +146,8 @@
   flex-wrap: wrap;
   margin: 8px 0 clamp(34px, 6vw, 60px);
   padding: clamp(20px, 4vw, 42px);
-  border-radius: 12px;
-  background: #142440;
+  border-radius: 26px;
+  background: linear-gradient(90deg, #f2f7ff 8%, #e7eeff88), url("/outclass/site/observatory.webp") center 78% / cover;
 }
 
 @media (max-width: 820px) {

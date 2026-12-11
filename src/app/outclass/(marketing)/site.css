@@ -1,0 +1,95 @@
+/* The public site owns its palette. The learner shell keeps its own theme. */
+.oc-marketing-shell {
+  --oc-canvas: #fff;
+  --oc-surface: #f4f7ff;
+  --oc-raised: #e8efff;
+  --oc-line: #dfe5f2;
+  --oc-text: #0e1c43;
+  --oc-muted: #495977;
+  --oc-blue-light: #2c50df;
+  --oc-cobalt: #3459f5;
+  --site-display: var(--font-jakarta), var(--font-inter), sans-serif;
+  --site-shadow: 0 18px 55px -20px #325caa35, 0 3px 8px #2f4b8406;
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  background: var(--oc-canvas);
+  color: var(--oc-text);
+  color-scheme: light;
+  letter-spacing: -.012em;
+}
+
+.oc-marketing-shell ::selection { background: #c1d9ff; color: #081f60; }
+.oc-marketing-shell :focus-visible { outline: 3px solid #2447cd; outline-offset: 3px; }
+.oc-marketing-shell > .oc-public-footer { margin-top: auto; }
+.oc-marketing-shell .oc-width { width: min(1240px, 86%); margin-inline: auto; }
+.oc-marketing-shell :is(h1, h2, h3) { font-family: var(--site-display); word-spacing: .035em; }
+.oc-marketing-shell button:enabled { cursor: pointer; }
+.oc-marketing-shell :where(.oc-button, .oc-marketing-start) {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: .65em;
+  min-height: 50px;
+  padding: 12px 23px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: .95rem;
+  font-weight: 650;
+  line-height: 1.35;
+  letter-spacing: -.02em;
+  text-align: center;
+  transition: box-shadow .2s, background-color .2s, border-color .2s, color .2s;
+}
+.oc-marketing-shell :is(.oc-button--primary, .oc-marketing-start) {
+  background-color: var(--oc-cobalt);
+  background-image: linear-gradient(173deg, #7397ff55 0%, transparent 65%, #1424b01a);
+  color: white;
+  box-shadow: inset 0 1px #ffffff36, 0 2px 3px #193fc421, 0 8px 22px -9px #254ad77a;
+}
+.oc-marketing-shell :is(.oc-button--primary, .oc-marketing-start):hover {
+  background-color: #2144db;
+  box-shadow: inset 0 1px #ffffff36, 0 8px 24px -6px #254ad780;
+}
+.oc-marketing-shell .oc-button--secondary {
+  background-color: #ffffffe0;
+  border-color: #d4def1;
+  color: var(--oc-text);
+}
+.oc-marketing-shell .oc-button--secondary:hover:not(:disabled) {
+  background-color: white;
+  color: var(--oc-blue-light);
+  border-color: #92aafa;
+}
+.oc-marketing-shell .oc-button svg { flex: none; }
+.oc-marketing-shell .oc-mastery-ring { stroke: #c6d4ef; }
+.oc-marketing-shell .oc-mastery-score { fill: #446dff38; stroke: #416aff; filter: none; stroke-width: 2.3; }
+.oc-marketing-shell .oc-mastery-dot { stroke: white; fill: #3459f5; }
+.oc-marketing-shell .oc-mastery-dot.active { fill: #00a77b; }
+.oc-marketing-shell .oc-mastery-axis-label { padding: 0; }
+.oc-marketing-shell .oc-mastery-axis-label strong { font-size: clamp(.68rem, 1.15vw, .88rem); letter-spacing: -.025em; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .oc-marketing-shell :is(.oc-button--primary, .oc-marketing-start) svg { transition: transform .2s ease; }
+  .oc-marketing-shell :is(.oc-button--primary, .oc-marketing-start):hover svg { transform: translateX(3px); }
+}
+
+@media (max-width: 1100px) {
+  .oc-marketing-shell .oc-width { width: 90%; }
+}
+@media (max-width: 620px) {
+  .oc-marketing-shell .oc-width { width: calc(100% - 40px); }
+}
+
+.oc-subject-art {
+  display: block;
+  width: 3.35rem;
+  aspect-ratio: 1;
+  flex: none;
+  background: url("/outclass/site/subjects.webp") no-repeat 0 0 / 300% 200%;
+}
+.oc-subject-art[data-subject="writing"] { background-position: 50% 0; }
+.oc-subject-art[data-subject="math"] { background-position: 100% 0; }
+.oc-subject-art[data-subject="science"] { background-position: 0 100%; }
+.oc-subject-art[data-subject="engineering"] { background-position: 50% 100%; }
+.oc-subject-art[data-subject="arts"] { background-position: 100% 100%; }

@@ -75,7 +75,7 @@ export function scoreSprint(state: SprintState, durationMs: number): SprintResul
   return {
     schema_version: 2, subjects, signal, sampled: state.responses.length, responses: state.responses,
     correctCount: state.responses.filter(answer => answer.correct === true).length,
-    missedCount: state.responses.filter(answer => answer.correct !== true).length,
+    missedCount: state.responses.filter(answer => answer.correct === false).length,
     durationSeconds: Math.round(durationMs / 1000), grade: state.grade,
   };
 }

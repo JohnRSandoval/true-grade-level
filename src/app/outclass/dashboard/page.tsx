@@ -78,8 +78,8 @@ export default async function OutclassDashboard({
   const baseline = sprintBaselineResponses.safeParse(sprint?.data?.responses_json).data;
   const suggested = baseline ? sprintImportBridge(baseline,
     (catalog.data ?? []).filter(node => assessed.has(node.subject_id)), transfers.data ?? []) : null;
-  const originalBridge = suggested && nodes.some(node => node.id === suggested.source.id && node.status === "mastered")
-    && nodes.some(node => node.id === suggested.target.id && node.status !== "mastered") ? suggested : null;
+  // Use the current path so a new gap or stronger evidence can change an old sprint suggestion.
+  const originalBridge = suggested && bridges.find(bridge => bridge.target.id === suggested.target.id);
   const dailyGoal = daily.data && !profile.error ? {
     target: profile.data?.daily_bridge_goal ?? defaultDailyBridgeGoal,
     completed: daily.data.completed,

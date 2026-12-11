@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { sprintCommandSchema, type SprintAnswer, type SprintAttempt } from "./contract";
+import { sprintAttemptSchema, sprintCommandSchema, type SprintAnswer, type SprintAttempt } from "./contract";
 import { optionalSprintProbes, scoreSprint, sprintProgress } from "./service";
 
 vi.mock("server-only", () => ({}));
@@ -42,9 +42,16 @@ describe("public sprint", () => {
       answer, { ...answer, choice: 0, correct: true },
     ] }, 22_000);
     expect(scored).toMatchObject({
-      schema_version: 2, signal: "math", sampled: 2, correctCount: 1, missedCount: 1,
+      schema_version: 2, signal: "math", sampled: 2, correctCount: 1, missedCount: 0,
       subjects: { math: { score: 100, grade: 18 }, arts: { score: null, grade: null } },
     });
+  });
+
+  it("keeps old skipped questions available without recommending gap repair for skips", () => {
+    const result = scoreSprint({ ...attempt.state, responses: [answer, { ...answer, choice: 1, correct: false }] }, 12_000);
+    const restored = sprintAttemptSchema.parse({ ...attempt, result_json: { ...result, missedCount: 2 } });
+    expect(restored.result_json?.missedCount).toBe(1);
+    expect(restored.result_json?.responses.map(a => a.correct)).toEqual([null, false]);
   });
 
   it("shows a pending prompt while keeping the assigned answer and explanation private", () => {

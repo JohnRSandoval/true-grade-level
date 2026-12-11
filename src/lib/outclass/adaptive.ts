@@ -114,6 +114,11 @@ function placement(prior: number, answered: readonly Evidence[]) {
     // Several similar probes narrow the range less than independent skills.
     weight: 1 / Math.sqrt(counts.get(response.skill_node_id)!),
   }));
+  const guessing = 0.25;
+  function likelihood(probe: typeof probes[number], level: number) {
+    const chance = guessing + 0.69 / (1 + Math.exp((probe.grade - level - 0.4) / 0.85));
+    return probe.correct ? chance : 1 - chance;
+  }
   // Extend beyond K and college so truncation does not pull endpoint estimates
   // toward the middle. Clamp only the reported values.
   const grid = Array.from({ length: 145 }, (_, i) => {
@@ -121,10 +126,7 @@ function placement(prior: number, answered: readonly Evidence[]) {
     // A Student t prior (four degrees of freedom, one theta unit of
     // scale) lets sustained evidence outweigh even a distant starting grade.
     let mass = (1 + ((level - start) / 3.6) ** 2 / 4) ** -2.5;
-    for (const probe of probes) {
-      const chance = 0.25 + 0.69 / (1 + Math.exp((probe.grade - level - 0.4) / 0.85));
-      mass *= (probe.correct ? chance : 1 - chance) ** probe.weight;
-    }
+    for (const probe of probes) mass *= likelihood(probe, level) ** probe.weight;
     return { level, mass };
   });
   const total = grid.reduce((sum, p) => sum + p.mass, 0);
@@ -144,7 +146,17 @@ function placement(prior: number, answered: readonly Evidence[]) {
   const ceiling = Math.min(MAX_OUTCLASS_GRADE, Math.max(floor, ...probes.filter(p => p.correct).map(p => p.grade + 0.5)));
   const grade = Math.max(floor, Math.min(ceiling, quantile(0.5)));
   const grade_range: [number, number] = [Math.min(grade, quantile(0.1)), Math.max(grade, quantile(0.9))];
-  return { grade_equivalent: grade, grade_range, theta: gradeToPriorTheta(grade), standard_error: Math.sqrt(variance) / 3.6 };
+  // At the curriculum edges even a string of guesses can yield a very
+  // narrow clamped range. Check how well the *reported* grade explains the
+  // answers compared with guessing, discounting repeats just as above.
+  const evidenceRatio = probes.reduce((ratio, probe) => {
+    const baseline = probe.correct ? guessing : 1 - guessing;
+    return ratio * (likelihood(probe, grade) / baseline) ** probe.weight;
+  }, 1);
+  return {
+    estimate: { grade_equivalent: grade, grade_range, theta: gradeToPriorTheta(grade), standard_error: Math.sqrt(variance) / 3.6 },
+    evidenceRatio,
+  };
 }
 
 export function subjectEstimates(priors: SubjectRecord<number>, history: readonly Evidence[]): SubjectRecord<SubjectEstimate> {
@@ -154,10 +166,14 @@ export function subjectEstimates(priors: SubjectRecord<number>, history: readonl
     const sampled = new Set(answered.map(response => response.skill_node_id)).size;
     const strands = new Set(answered.flatMap(response => response.strandId ? [response.strandId] : [])).size;
     const correct = answered.filter(response => response.correct).length;
-    const estimate = answered.length ? placement(priors[subject], answered) : null;
+    const { estimate, evidenceRatio } = answered.length
+      ? placement(priors[subject], answered) : { estimate: null, evidenceRatio: 0 };
     const range = estimate?.grade_range;
+    // These are conservative reporting thresholds, not calibrated odds of
+    // mastery. A single lucky answer cannot reach 4x the guessing baseline.
+    const developing = answered.length >= 3 && sampled >= 2 && evidenceRatio >= 4;
     const supported = range && range[1] - range[0] <= 4.5 && answered.length >= 6 && sampled >= 4
-      && strands >= 2 && correct > 0 && correct < answered.length;
+      && strands >= 2 && correct < answered.length && evidenceRatio >= 10;
     return {
       ...(estimate ?? { theta: priors[subject], standard_error: Math.SQRT2, grade_equivalent: null }),
       observed_count: observed.length,
@@ -165,7 +181,7 @@ export function subjectEstimates(priors: SubjectRecord<number>, history: readonl
       correct_count: correct,
       sampled_skills: sampled,
       sampled_strands: strands,
-      confidence: supported ? "supported" : answered.length >= 3 && sampled >= 2 ? "developing" : "preliminary",
+      confidence: supported ? "supported" : developing ? "developing" : "preliminary",
     };
   });
 }

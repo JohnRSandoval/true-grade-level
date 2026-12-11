@@ -7,7 +7,9 @@ import "./imported-sprint-baseline.css";
 export function ImportedSprintBaseline({ responses, bridge, brandedHost }: {
   responses: SprintBaselineAnswer[]; bridge: DashboardBridge | null; brandedHost: boolean;
 }) {
-  const missed = responses.filter(answer => answer.correct !== true);
+  const review = responses.filter(answer => answer.correct !== true);
+  const skipped = review.filter(answer => answer.correct === null).length;
+  const missed = review.length - skipped;
   return (
     <section className="oc-imported-baseline" aria-labelledby="oc-imported-baseline-title">
       <div className="oc-imported-baseline-summary">
@@ -20,10 +22,10 @@ export function ImportedSprintBaseline({ responses, bridge, brandedHost }: {
         </TactileLink>}
       </div>
       {bridge && <p className="oc-imported-baseline-connection">Use {bridge.source.title} to practice {bridge.target.title}.</p>}
-      {missed.length > 0 && <details>
-        <summary>Review {missed.length} missed {missed.length === 1 ? "question" : "questions"}</summary>
+      {review.length > 0 && <details>
+        <summary>Review answers · {[missed && missed + " missed", skipped && skipped + " skipped"].filter(Boolean).join(" · ")}</summary>
         <ol>
-          {missed.map(answer => <li key={answer.item_id}>
+          {review.map(answer => <li key={answer.item_id}>
             <strong>{answer.prompt}</strong>
             <p>{answer.choice === null ? "Skipped this question." : "Your answer: " + answer.options[answer.choice]}</p>
             <p>Correct answer: {answer.options[answer.correctIndex]}</p>

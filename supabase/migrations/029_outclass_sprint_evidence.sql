@@ -124,16 +124,21 @@ begin
       misses >= 2 or (misses = 1 and hits = 0 and not successor_passed
         and (successor_missed or tested_foundation)) as located
     from adjacent
+  ), measured as (
+    select id, irt_difficulty, least(case when confirmed then 1 else 0.8 end, odds / (1 + odds)) as probability,
+      case when confirmed and odds / (1 + odds) >= 0.85 then 'mastered'::public.outclass_mastery_status
+        when located and odds / (1 + odds) < 0.4 then 'gap'::public.outclass_mastery_status
+        else 'in_progress'::public.outclass_mastery_status end as skill_status
+    from evidence
   )
-  insert into public.outclass_user_skill_states (user_id, skill_node_id, mastery_prob, irt_theta, status, updated_at)
-  select learner_id, id,
-    least(case when confirmed then 1 else 0.8 end, odds / (1 + odds)),
-    irt_difficulty,
-    case when confirmed and odds / (1 + odds) >= 0.85 then 'mastered'::public.outclass_mastery_status
-      when located and odds / (1 + odds) < 0.4 then 'gap'::public.outclass_mastery_status
-      else 'in_progress'::public.outclass_mastery_status end,
-    attempt.completed_at
-  from evidence
+  -- Set the first review here. Later progress sees these as existing masteries.
+  insert into public.outclass_user_skill_states (
+    user_id, skill_node_id, mastery_prob, irt_theta, status, updated_at, first_practiced_at, mastered_at, next_review_at
+  )
+  select learner_id, id, probability, irt_difficulty, skill_status, attempt.completed_at, attempt.completed_at,
+    case when skill_status = 'mastered' then attempt.completed_at end,
+    case when skill_status = 'mastered' then attempt.completed_at + interval '1 day' end
+  from measured
   on conflict (user_id, skill_node_id) do nothing;
 
   return 'imported';

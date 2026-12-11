@@ -68,7 +68,11 @@ const sprintResultSchema = z.object({
   correctCount: revision,
   durationSeconds: revision,
   grade: startingGrade,
-});
+}).transform(result => ({
+  ...result,
+  // Older sprints counted skips as mistakes. Normalize without rewriting history.
+  missedCount: result.responses.filter(answer => answer.correct === false).length,
+}));
 
 const sprintStateSchema = z.object({
   grade: startingGrade,

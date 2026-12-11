@@ -39,6 +39,7 @@ export function SprintResultDashboard({ map, secondary, owned }: {
   const title = secondary ? "Compare skill maps" : owned ? "Your mastery map" : "Shared mastery map";
   const strongest = map.axes.find(axis => axis.id === map.signal);
   const result = owned?.result;
+  const skipped = result?.responses.filter(answer => answer.correct === null).length ?? 0;
   const bridge = owned?.bridge;
   const preview = bridge ? {
     strength: formatGradeEquivalent(bridge.source.grade_equivalent) + " " + (map.axes.find(axis => axis.id === bridge.source.subject_id)?.title ?? bridge.source.title),
@@ -50,7 +51,7 @@ export function SprintResultDashboard({ map, secondary, owned }: {
     <section className="sprint-result-summary" aria-labelledby="sprint-result-title">
       <div className="sprint-result-overview">
         <p className="sprint-result-count">{map.sampled} {map.sampled === 1 ? "question" : "questions"} sampled
-          {result && <> · {result.correctCount} correct</>}</p>
+          {result && <> · {result.correctCount} correct</>}{skipped > 0 && <> · {skipped} skipped</>}</p>
         <h1 id="sprint-result-title">{title}</h1>
         <p>{owned ? "Your starting grade estimates by subject." : "An early skill map from the free 3-minute check."}</p>
         {strongest && <p>Strongest signal in <strong>{strongest.title}</strong></p>}

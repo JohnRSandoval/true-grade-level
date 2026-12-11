@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, BookOpen, Braces, Calculator, FlaskConical, Palette, PenLine, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowRight, ShieldCheck } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -26,7 +26,6 @@ import type { OutclassSubjectId } from "@/lib/outclass/types";
 import { OttoSpeechBubble } from "./otto/OttoSpeechBubble";
 import { guardianOnboardingDestination } from "@/lib/outclass/family-forms";
 
-const subjectIcons = { reading: BookOpen, writing: PenLine, math: Calculator, science: FlaskConical, engineering: Braces, arts: Palette };
 const titles = ["Where are you right now?", "What’s your main goal?", "Which subjects matter most?", "Set your baseline"] as const;
 
 const notices: Record<string, string> = {
@@ -202,11 +201,13 @@ export function OnboardingFlow({
       <h1>How will you use Outclass?</h1>
       <div className="oc-choice-grid oc-role-choices">
         <Choice checked={false} onSelect={() => setRole("learner")}>
-          <BookOpen size={23} aria-hidden="true" />
+          <span className="oc-subject-art" data-subject="reading" aria-hidden="true" />
+          <ArrowRight className="oc-role-arrow" size={20} aria-hidden="true" />
           <strong>I’m a Learner</strong><span>Build a skill map and find what to learn next.</span>
         </Choice>
         <Choice checked={false} onSelect={() => email ? setRole("guardian") : window.location.assign(outclassLoginPath(brandedHost, guardianOnboardingDestination))}>
-          <ShieldCheck size={23} aria-hidden="true" />
+          <ShieldCheck className="oc-guardian-emblem" size={38} aria-hidden="true" />
+          <ArrowRight className="oc-role-arrow" size={20} aria-hidden="true" />
           <strong>I’m a Parent / Guardian</strong><span>Set up learner profiles and follow their progress.</span>
         </Choice>
       </div>
@@ -243,7 +244,7 @@ export function OnboardingFlow({
 
             {draft.step === 1 && <>
               <p>We’ll use this as a starting point for your skill map.</p>
-              <div className="oc-choice-grid" role="group" aria-label="School status">
+              <div className="oc-choice-grid oc-school-choices" role="group" aria-label="School status">
                 {schoolOptions.map(option => (
                   <Choice key={option.value} checked={draft.schoolStatus === option.value}
                     onSelect={() => {
@@ -297,7 +298,6 @@ export function OnboardingFlow({
               <div className="oc-choice-grid oc-subject-grid" role="group" aria-label="Focus subjects">
                 {subjects.map(({ id: subject, title: label }) => {
                   const selected = draft.focusSubjects.includes(subject);
-                  const Icon = subjectIcons[subject];
                   return (
                     <Choice key={subject} checked={selected} disabled={!selected && draft.focusSubjects.length >= 3}
                       onSelect={() => setDraft(current => ({
@@ -305,7 +305,7 @@ export function OnboardingFlow({
                         focusSubjects: selected ? current.focusSubjects.filter(item => item !== subject)
                           : [...current.focusSubjects, subject],
                       }))}>
-                      <Icon size={20} aria-hidden="true" /><strong>{label}</strong>
+                      <span className="oc-subject-art" data-subject={subject} aria-hidden="true" /><strong>{label}</strong>
                     </Choice>
                   );
                 })}

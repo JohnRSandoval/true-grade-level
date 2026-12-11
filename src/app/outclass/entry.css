@@ -1,0 +1,165 @@
+/* Shared public views for sign-in, account setup and published skill maps. */
+.oc-entry-header .oc-entry-preview,
+.oc-entry-header .oc-entry-login {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: .94rem;
+  font-weight: 600;
+  letter-spacing: -.02em;
+}
+.oc-entry-header .oc-entry-login {
+  background: var(--oc-surface);
+  color: var(--oc-blue-light);
+  border-radius: 999px;
+  padding-inline: 21px;
+}
+.oc-entry-login:hover { background: var(--oc-raised); }
+.oc-entry-preview:hover { color: var(--oc-blue-light); }
+.oc-marketing-shell:has(.oc-onboarding[data-account]) .oc-entry-login { display: none; }
+
+.oc-entry {
+  flex: 1;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  background: linear-gradient(155deg, #eff6ff, #d8e6ff 68%, #f5ebff);
+}
+.oc-entry::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  z-index: -1;
+  height: min(100%, max(43vw, 450px));
+  background: url("/outclass/site/observatory.webp") center bottom / 100% 100% no-repeat;
+  mask-image: linear-gradient(transparent, black 27%);
+}
+.oc-entry > main { padding-block: clamp(36px, 6vh, 80px) clamp(58px, 9vh, 120px); }
+.oc-entry .oc-card, .oc-entry .oc-public-map-card {
+  background: #fff;
+  border: 1px solid #d5e1f8;
+  border-radius: 28px;
+  box-shadow: 0 28px 80px -32px #254eac44, 0 4px 12px #294ba209;
+  padding: clamp(24px, 3.6vw, 42px);
+}
+.oc-entry h1 {
+  color: var(--oc-text);
+  font-weight: 790;
+  font-size: clamp(1.95rem, 3.5vw, 2.6rem);
+  line-height: 1.14;
+  letter-spacing: -.042em;
+  text-wrap: balance;
+}
+.oc-entry h2 { font-weight: 730; letter-spacing: -.026em; }
+.oc-entry p { overflow-wrap: anywhere; }
+.oc-entry .oc-inline-link { font-weight: 620; text-underline-offset: 3px; }
+.oc-entry .oc-inline-link:hover { color: #152d9a; }
+.oc-entry .oc-account { width: min(480px, calc(100% - 32px)); }
+.oc-entry .oc-account h1 { font-size: clamp(1.75rem, 3.2vw, 2.15rem); }
+.oc-entry .oc-account p { margin-block: 12px 24px; }
+.oc-entry .oc-login-otto { display: block; margin: -27px auto 16px; }
+.oc-entry .oc-login-card :is(h1, h1 + p, .oc-account-switch) { text-align: center; }
+.oc-entry .oc-account .oc-account-switch { margin: 20px 0 0; font-size: .9rem; }
+.oc-entry .oc-auth-form { margin-top: 16px; }
+.oc-entry .oc-auth-fields { gap: 17px; }
+.oc-entry .oc-auth-fields label { gap: 7px; font-size: .9rem; }
+.oc-entry .oc-auth-fields :is(input:not([type="checkbox"]), select) {
+  min-height: 48px;
+  padding: 10px 13px;
+  border: 1px solid #c5d1e7;
+  border-radius: 12px;
+  background: #fbfcff;
+  color-scheme: light;
+}
+.oc-entry .oc-auth-fields input:focus-visible { outline-offset: 1px; }
+.oc-entry .oc-auth-fields .oc-button { margin-top: 5px; }
+.oc-entry .oc-auth-message {
+  color: #834300;
+  background: #fff3df;
+  padding: 12px 16px;
+  border-radius: 12px;
+}
+.oc-entry .oc-onboarding { width: min(714px, calc(100% - 36px)); }
+.oc-entry .oc-onboarding-progress { margin-bottom: 14px; color: #304879; font-size: .9rem; }
+.oc-entry .oc-progress { background: #bfcef0; }
+.oc-entry .oc-progress::-webkit-progress-bar { background: #bfcef0; }
+.oc-entry .oc-onboarding .oc-otto-guidance { margin-bottom: 20px; }
+.oc-entry .oc-otto-bubble {
+  border-color: #d0dffb;
+  background: #fff;
+  color: #24375d;
+  box-shadow: 0 4px 10px #24436e08;
+}
+.oc-entry .oc-otto-bubble::before { border-color: #d0dffb; }
+.oc-entry .oc-card .oc-otto-bubble { background: #f1f6ff; box-shadow: none; }
+.oc-entry .oc-choice-grid { gap: 12px; }
+.oc-entry .oc-choice {
+  border-radius: 15px;
+  background: #fbfcff;
+  border: 1px solid #d1dcef;
+  gap: 5px;
+  padding: 16px;
+  line-height: 1.35;
+}
+.oc-entry .oc-choice strong { font-weight: 680; font-size: .98rem; }
+.oc-entry .oc-choice span { font-size: .84rem; line-height: 1.5; }
+.oc-entry .oc-choice:hover:not(:disabled) { border-color: #88a2ff; background: #f2f6ff; }
+.oc-entry .oc-choice[aria-pressed="true"] {
+  border-color: var(--oc-cobalt);
+  box-shadow: inset 0 0 0 1px var(--oc-cobalt);
+  color: #173ccc;
+  background: #edf3ff;
+}
+.oc-entry .oc-role-choices { margin-top: 28px; }
+.oc-entry .oc-role-choices .oc-choice { position: relative; min-height: 180px; padding: 22px; background: #f0f6ff; }
+.oc-entry .oc-role-choices .oc-choice:last-child { background: #f5f2ff; border-color: #e2dcf9; }
+.oc-entry .oc-role-choices .oc-choice:hover { border-color: var(--oc-cobalt); }
+.oc-entry .oc-role-choices .oc-subject-art { margin-left: -5px; width: 46px; }
+.oc-entry .oc-role-arrow { position: absolute; top: 22px; right: 18px; }
+.oc-entry .oc-guardian-emblem { margin: 4px 0; fill: #9063f3; stroke: #8251ee; filter: drop-shadow(1px 3px 0 #6036b9); }
+.oc-entry .oc-guardian-emblem path:last-child { fill: none; stroke: white; stroke-width: 2.2; }
+.oc-entry .oc-school-choices .oc-choice:last-child { grid-column: 1 / -1; }
+.oc-entry .oc-role-choices strong { font: 760 1.12rem/1.3 var(--site-display); letter-spacing: -.03em; margin-top: 7px; }
+.oc-entry .oc-choice-inline .oc-choice { align-items: center; padding: 8px 5px; border-radius: 11px; }
+.oc-entry .oc-subject-grid .oc-choice { gap: 12px; padding: 14px 16px; }
+.oc-entry .oc-subject-grid .oc-subject-art { width: 38px; }
+.oc-entry .oc-onboarding-nav { padding-top: 22px; margin-top: 26px; }
+.oc-entry .oc-onboarding-account .oc-auth-form { margin-bottom: 16px; }
+.oc-entry .oc-sprint-import-banner { border-color: #b2e6df; background: #e8fffa; color: #046357; }
+.oc-entry .oc-pin-entry span { color: var(--oc-text); background: var(--oc-surface); border-color: #bfcee8; }
+.oc-entry .oc-delete-link { color: #ac2840; }
+.oc-entry .oc-delete-dialog { background: white; color: var(--oc-text); }
+.oc-entry .oc-delete-confirm { background: #a52838; color: white; }
+.oc-entry .oc-public-map h1 { font-size: clamp(2.4rem, 4.5vw, 3.75rem); }
+.oc-entry .oc-public-map-card { gap: 26px; }
+.oc-entry .oc-public-map-card dl { padding: 24px; background: var(--oc-surface); border-radius: 18px; }
+.oc-entry .oc-badge-showcase { margin-bottom: 30px; }
+.oc-entry .oc-badge-showcase li { background: white; padding: 12px; border: 1px solid var(--oc-line); border-radius: 15px; }
+.oc-entry .oc-badge-showcase small { color: var(--oc-muted); }
+@media (max-width: 980px) {
+  .oc-entry::before { background-size: cover; }
+}
+@media (max-width: 620px) {
+  .oc-entry-header .oc-entry-preview { display: none; }
+  .oc-entry-header .oc-entry-login { min-height: 40px; font-size: .86rem; }
+  .oc-entry > main { padding-block: 28px 54px; }
+  .oc-entry .oc-card, .oc-entry .oc-public-map-card { padding: 24px 19px; border-radius: 22px; }
+  .oc-entry .oc-onboarding { width: calc(100% - 28px); }
+  .oc-entry .oc-role-choices { grid-template-columns: minmax(0,1fr); }
+  .oc-entry .oc-role-choices .oc-choice { padding: 17px; min-height: auto; }
+  .oc-entry .oc-role-choices strong { margin-top: 3px; }
+  .oc-entry .oc-choice-grid { gap: 9px; }
+  .oc-entry .oc-choice { padding: 13px 11px; }
+  .oc-entry .oc-choice strong { font-size: .9rem; }
+  .oc-entry .oc-choice span { font-size: .8rem; }
+  .oc-entry .oc-otto-bubble { font-size: .85rem; }
+  .oc-entry .oc-subject-grid .oc-choice { flex-direction: column; padding: 10px; gap: 4px; }
+  .oc-entry .oc-onboarding-nav .oc-button { min-height: 46px; padding: 9px 16px; font-size: .88rem; }
+}
+@media (max-width: 395px) {
+  .oc-entry .oc-choice-grid:not(.oc-subject-grid, .oc-school-choices) { grid-template-columns: 1fr; }
+  .oc-entry .oc-school-choices .oc-choice { padding: 12px 8px; }
+  .oc-entry .oc-onboarding-nav .oc-button { padding-inline: 12px; }
+  .oc-entry .oc-choice-inline { grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); }
+}

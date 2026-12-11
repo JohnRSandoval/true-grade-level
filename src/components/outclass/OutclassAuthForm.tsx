@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { AppleAccountButton } from "./AppleAccountButton";
 import { getOutclassHost } from "@/lib/outclass/auth";
 import { isOutclassAuthConfigured } from "@/lib/outclass/auth-client";
@@ -37,7 +38,8 @@ export async function OutclassAuthForm({
 
   return (
     <main className="oc-account">
-      <OutclassCard className="oc-account-card">
+      <OutclassCard className="oc-account-card oc-login-card">
+        <Image src="/outclass/otto/welcome.png" alt="" width={106} height={106} className="oc-login-otto" priority />
         <h1>{guardian ? "Guardian login" : "Sign in to Outclass"}</h1>
         <p>{guardian ? "Sign in to manage your family’s learner profiles." : "Pick up where you left off."}</p>
         {message && (

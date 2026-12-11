@@ -13,7 +13,7 @@ import { getOutclassSubjects } from "@/lib/outclass/subject-store";
 import { assessmentSubjects } from "@/lib/outclass/subjects";
 import "./diagnostic.css";
 
-export const metadata: Metadata = { title: "Baseline diagnostic", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Skill assessment", robots: { index: false, follow: false } };
 
 export default async function OutclassDiagnostic({ searchParams }: {
   searchParams: Promise<{ duration?: string; session?: string }>;
@@ -36,7 +36,7 @@ export default async function OutclassDiagnostic({ searchParams }: {
     try {
       initial = await getDiagnosticView(learnerId, sessionId ? { id: sessionId } : { duration: duration! });
     } catch (error) {
-      unavailable = error instanceof DiagnosticError ? error.message : "The diagnostic is temporarily unavailable.";
+      unavailable = error instanceof DiagnosticError ? error.message : "The assessment is temporarily unavailable.";
     }
     if (sessionId && !initial && !unavailable) notFound();
   }
@@ -54,8 +54,8 @@ export default async function OutclassDiagnostic({ searchParams }: {
         </>
       ) : (
         <OutclassCard className="oc-account-card">
-          <h1>Baseline diagnostic</h1>
-          <p>{unavailable || "Choose how much time to spend mapping your starting skills."}</p>
+          <h1>Skill assessment</h1>
+          <p>{unavailable || "Choose how much time you’d like to spend. A longer assessment gives you a more detailed skill map."}</p>
           {!unavailable && <div className="oc-diagnostic-presets">
             {durationOptions.map(option => (
               <TactileLink key={option.value} variant={option.value === 15 ? "primary" : "secondary"}

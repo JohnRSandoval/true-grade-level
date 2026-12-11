@@ -2,8 +2,10 @@
 .oc-profile-security {
   grid-column: 1 / -1;
   min-width: 0;
-  padding: clamp(15px, 3vw, 20px);
-  border-radius: 13px;
+  padding: clamp(20px, 2vw, 28px);
+  border-radius: 22px;
+  border: 1px solid var(--oc-line);
+  box-shadow: var(--oc-shadow);
   background: var(--oc-surface);
 }
 .oc-profile-history > p,
@@ -26,10 +28,10 @@
 .oc-history-rows button > span { display: grid; gap: 2px; min-width: 0; }
 .oc-history-rows time, .oc-history-rows strong { font-weight: 650; }
 .oc-history-rows small { color: var(--oc-muted); font-size: .75rem; }
-.oc-history-rows svg { color: #a9d1ff; }
+.oc-history-rows svg { color: var(--oc-blue-light); }
 .oc-profile-history > .oc-button { margin-top: 12px; }
-.oc-profile-update-error { color: #ffb4a9; font-size: .81rem; }
-.oc-profile-history .oc-profile-update-error { color: #ffb4a9; }
+.oc-profile-update-error { color: #ad303b; font-size: .81rem; }
+.oc-profile-history .oc-profile-update-error { color: #ad303b; }
 
 .oc-history-dialog {
   position: fixed;
@@ -45,7 +47,7 @@
   background: var(--oc-surface);
   overscroll-behavior: contain;
 }
-.oc-history-dialog::backdrop { background: #03070cc9; }
+.oc-history-dialog::backdrop { background: #0f214d77; }
 .oc-history-dialog > header { display: flex; justify-content: space-between; align-items: start; gap: 10px; }
 .oc-history-dialog h3 { font-size: clamp(1.08rem, 4vw, 1.5rem); line-height: 1.2; }
 .oc-history-dialog header p { margin-top: 5px; color: var(--oc-muted); font-size: .83rem; }
@@ -69,15 +71,15 @@
   color: var(--oc-muted);
   white-space: nowrap;
 }
-.oc-history-radar-guide { fill: none; stroke: #536583; stroke-width: 1; }
-.oc-history-radar-past polygon { fill: #f2b7591d; stroke: #f7c782; stroke-width: 2; stroke-dasharray: 4 4; }
-.oc-history-radar-current polygon { fill: #82b7ff23; stroke: #91c2ff; stroke-width: 2; }
-.oc-history-radar-past circle { fill: #ffcd8e; }
-.oc-history-radar-current circle { fill: #b2d6ff; }
+.oc-history-radar-guide { fill: none; stroke: #b8ceff; stroke-width: 1; }
+.oc-history-radar-past polygon { fill: #f2b7591d; stroke: #bd6810; stroke-width: 2; stroke-dasharray: 4 4; }
+.oc-history-radar-current polygon { fill: #82b7ff23; stroke: var(--oc-cobalt); stroke-width: 2; }
+.oc-history-radar-past circle { fill: #bd6810; }
+.oc-history-radar-current circle { fill: var(--oc-cobalt); }
 .oc-history-legend { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 16px; font-size: .73rem; color: var(--oc-muted); }
 .oc-history-legend > span { display: inline-flex; align-items: center; gap: 5px; }
-.oc-history-legend > span::before { content: ""; width: 15px; border-top: 2px dashed #f7c782; }
-.oc-history-legend > span:last-child::before { border-top: 2px solid #91c2ff; }
+.oc-history-legend > span::before { content: ""; width: 15px; border-top: 2px dashed #bd6810; }
+.oc-history-legend > span:last-child::before { border-top: 2px solid var(--oc-cobalt); }
 .oc-history-comparison table { width: 100%; table-layout: fixed; text-align: left; font-size: .76rem; }
 .oc-history-comparison th, .oc-history-comparison td { padding: 6px 3px; overflow-wrap: anywhere; border-bottom: 1px solid var(--oc-line); }
 .oc-history-comparison thead th { font-weight: 650; color: var(--oc-muted); }
@@ -99,7 +101,7 @@
   min-width: 0;
   min-height: 44px;
   padding: 7px 9px;
-  border: 1px solid #4c5b75;
+  border: 1px solid var(--oc-line);
   border-radius: 8px;
   background: var(--oc-canvas);
   color: var(--oc-text);
@@ -123,18 +125,18 @@
   gap: 9px;
   max-width: calc(100% - 36px);
   padding: 8px 9px 8px 12px;
-  border: 1px solid #4c6f69;
+  border: 1px solid #b7e5d6;
   border-radius: 9px;
-  background: #14283a;
-  color: #f0f7ff;
+  background: #e2f9f0;
+  color: var(--oc-text);
   font-size: .88rem;
   font-weight: 650;
-  box-shadow: 0 4px 12px #07111eac;
+  box-shadow: 0 4px 12px #18284422;
 }
-.oc-account-confirmation > svg { color: #9ee7ca; }
+.oc-account-confirmation > svg { color: #087155; }
 .oc-account-confirmation button { min-width: 44px; min-height: 44px; display: grid; place-items: center; border-radius: 6px; }
-.oc-account-confirmation button:hover { background: #253e55; }
-.oc-account-confirmation button:focus-visible { outline: 2px solid #9dc8ff; outline-offset: 2px; }
+.oc-account-confirmation button:hover { background: #d3f1e6; }
+.oc-account-confirmation button:focus-visible { outline: 2px solid var(--oc-cobalt); outline-offset: 2px; }
 
 @media (max-width: 620px) {
   .oc-history-comparison { grid-template-columns: 1fr; }

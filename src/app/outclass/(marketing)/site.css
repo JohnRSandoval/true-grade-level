@@ -80,16 +80,3 @@
 @media (max-width: 620px) {
   .oc-marketing-shell .oc-width { width: calc(100% - 40px); }
 }
-
-.oc-subject-art {
-  display: block;
-  width: 3.35rem;
-  aspect-ratio: 1;
-  flex: none;
-  background: url("/outclass/site/subjects.webp") no-repeat 0 0 / 300% 200%;
-}
-.oc-subject-art[data-subject="writing"] { background-position: 50% 0; }
-.oc-subject-art[data-subject="math"] { background-position: 100% 0; }
-.oc-subject-art[data-subject="science"] { background-position: 0 100%; }
-.oc-subject-art[data-subject="engineering"] { background-position: 50% 100%; }
-.oc-subject-art[data-subject="arts"] { background-position: 100% 100%; }

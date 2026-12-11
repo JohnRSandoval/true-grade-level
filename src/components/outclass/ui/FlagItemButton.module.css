@@ -25,7 +25,7 @@
   bottom: calc(100% + .25rem);
   border: 1px solid var(--oc-line);
   background: var(--oc-raised);
-  box-shadow: 0 6px 20px #050b16a0;
+  box-shadow: 0 6px 20px #18284422;
 }
 
 .toast {
@@ -33,7 +33,7 @@
   max-width: calc(100vw - 3rem);
   padding: .5rem .65rem;
   border-radius: 8px;
-  color: #baf4d6;
+  color: #087155;
   pointer-events: none;
   animation: fade-toast .2s 3s both;
 }
@@ -86,4 +86,4 @@
 .submit { justify-self: end; border-radius: 7px; color: var(--oc-blue-light); }
 .reasons button:hover:not(:disabled), .submit:hover:not(:disabled) { border-color: var(--oc-blue-light); }
 .panel button:disabled { opacity: .6; }
-.error { color: #ffe1a6; }
+.error { color: #ad303b; }

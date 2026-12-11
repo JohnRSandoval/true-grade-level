@@ -30,7 +30,7 @@ export function OttoMascot({ mood = "idle", size = 64 }: { mood?: OttoMood; size
       animate={wave && !reduced ? { scaleX: [1, .78, 1], opacity: [1, .74, 1] } : {}}
       transition={{ duration: 2.2, ease: "easeInOut", repeat: Infinity }} />
     <motion.span key={mood} style={{ position: "absolute", inset: 0 }}
-    initial={wave || reduced ? false : { scale: .84 }}
+    initial={false}
     animate={wave && !reduced ? { y: [0, -6, 0] } : { scale: 1 }}
     transition={wave ? { duration: 2.2, ease: "easeInOut", repeat: Infinity } : { type: "spring", stiffness: 400, damping: 18 }}>
     {(wave ? frames.map(n => "idle_" + n) : [mood]).map((pose, i) =>

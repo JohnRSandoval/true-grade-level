@@ -12,7 +12,7 @@ export function SoundToggle({ showLabel = false }: { showLabel?: boolean }) {
     <button
       className={showLabel ? "oc-sound oc-sound-labeled" : "oc-sound"}
       type="button"
-      aria-label="Sound effects"
+      aria-label={showLabel ? undefined : "Sound effects"}
       aria-pressed={enabled}
       title={enabled ? "Mute sound effects" : "Enable sound effects"}
       onClick={() => {

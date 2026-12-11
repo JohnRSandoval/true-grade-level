@@ -28,7 +28,7 @@ export default async function LearnPage({ params }: { params: Promise<{ lessonId
   }
 
   const [{ data: skills, error }, latest, { data: profile }] = await Promise.all([
-    database.from("outclass_skill_nodes").select("id,title").in("id", [route.sourceId, route.targetId]),
+    database.from("outclass_skill_nodes").select("id,title,subject_id").in("id", [route.sourceId, route.targetId]),
     readLatestRun(db, learnerId, route),
     database.from("outclass_profiles").select("xp").eq("user_id", learnerId).maybeSingle(),
   ]);
@@ -39,7 +39,7 @@ export default async function LearnPage({ params }: { params: Promise<{ lessonId
   const initial = latest ? await showLessonRun(db, learnerId, latest) : null;
 
   return <LessonRunner
-    skillId={target.id} brandedHost={brandedHost}
+    skillId={target.id} subject={target.subject_id} brandedHost={brandedHost}
     initial={initial}
     startingXp={profile?.xp ?? 0}
     source={source.title}

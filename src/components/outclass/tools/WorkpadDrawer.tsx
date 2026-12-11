@@ -8,8 +8,8 @@ import "./workpad.css";
 
 const keys: readonly [label: string, token: string, accessibleName?: string][] = [
   ["sin", "sin("], ["cos", "cos("], ["tan", "tan("], ["log", "log("], ["ln", "ln("],
-  ["√", "√(", "Square root"], ["(", "("], [")", ")"], ["xʸ", "^", "Exponent"], ["π", "π", "Pi"],
-  ["7", "7"], ["8", "8"], ["9", "9"], ["÷", "÷", "Divide"], ["ANS", "ANS", "Previous answer"],
+  ["√", "√(", "Square root"], ["(", "("], [")", ")"], ["xʸ", "^", "xʸ, exponent"], ["π", "π", "Pi"],
+  ["7", "7"], ["8", "8"], ["9", "9"], ["÷", "÷", "Divide"], ["ANS", "ANS", "ANS, previous answer"],
   ["4", "4"], ["5", "5"], ["6", "6"], ["×", "×", "Multiply"], ["", "delete", "Delete character"],
   ["1", "1"], ["2", "2"], ["3", "3"], ["−", "−", "Subtract"], ["Clear", "clear", "Clear expression"],
   ["0", "0"], [".", "."], ["+", "+", "Add"],
@@ -66,7 +66,7 @@ function CalculatorPanel() {
       <label className="oc-calculator-entry">
         <span>Expression</span>
         <input ref={input} value={expression} onChange={event => edit(event.target.value)}
-          type="text" inputMode="text" autoComplete="off" autoCapitalize="off" spellCheck={false}
+          type="text" inputMode="text" autoComplete="off" autoCapitalize="none" spellCheck={false}
           maxLength={calculatorInputLimit} dir="ltr" />
       </label>
       <p className="oc-calculator-result" role="status" data-error={Boolean(error)}>

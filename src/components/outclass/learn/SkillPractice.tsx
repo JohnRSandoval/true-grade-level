@@ -26,11 +26,11 @@ export function SkillPractice({ skillId, brandedHost, title, steps, focus, check
   return (
     <>
       <div className="oc-check-header">
-        <a className="oc-inline-link" href={map}>Back to Map</a>
+        <a className="oc-inline-link" href={map}>Back to skill map</a>
         <WorkpadDrawer questionKey={`map-practice:${title}:${active}`} canPin available={Boolean(step)} />
       </div>
       <div className="oc-check-body">
-      <p className="oc-check-kicker">Practice bridge</p>
+      <p className="oc-check-kicker">Guided practice</p>
       <h1>{title}</h1>
       <OttoCompanionDrawer brandedHost={brandedHost} skillId={skillId} title={title} stage={step ? "example" : "result"} material={[step, example?.prompt, example?.explanation].filter(Boolean).join(". ")} />
       {step ? <>
@@ -61,8 +61,8 @@ export function SkillPractice({ skillId, brandedHost, title, steps, focus, check
       </> : <>
         <OttoMascot mood="celebrating" size={74} />
         <h2>Practice complete</h2>
-        <p>Open Quick Verify to check this skill or view today’s result.</p>
-        <TactileLink href={check}>Quick Verify <ArrowRight size={18} aria-hidden="true" /></TactileLink>
+        <p>Check your understanding or view today’s result.</p>
+        <TactileLink href={check}>Open skill check <ArrowRight size={18} aria-hidden="true" /></TactileLink>
       </>}
       </div>
     </>

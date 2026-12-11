@@ -1,5 +1,5 @@
-.oc-skill-step[data-skill-state="inferred_mastered"] .oc-skill-marker { color: #94dbd6; background: #1c3a41; }
-.oc-skill-step[data-skill-state="inferred_mastered"] small { color: #a1ded8; }
+.oc-skill-step[data-skill-state="inferred_mastered"] .oc-skill-marker { color: #087155; background: #e2f9f0; }
+.oc-skill-step[data-skill-state="inferred_mastered"] small { color: #087155; }
 .oc-skill-drawer {
   position: fixed; inset: 0 0 0 auto; width: min(100%, 480px); max-width: none; max-height: none; height: 100dvh;
   padding: 0; margin: 0; overflow: auto; overscroll-behavior: contain;
@@ -7,7 +7,7 @@
   box-shadow: -16px 0 44px #0005;
 }
 .oc-skill-drawer[open] { animation: oc-skill-drawer-in 170ms cubic-bezier(.22, .75, .27, 1) both; }
-.oc-skill-drawer::backdrop { background: #060a129c; }
+.oc-skill-drawer::backdrop { background: #0f214d77; }
 @keyframes oc-skill-drawer-in { from { transform: translateX(100%); } to { transform: translateX(0); } }
 .oc-skill-drawer-inner { padding: clamp(19px, 5vw, 32px); }
 .oc-skill-drawer header { position: relative; padding-right: 45px; }
@@ -15,9 +15,9 @@
 .oc-skill-drawer h2 { font-weight: 725; margin-block: 9px 10px; font-size: clamp(1.3rem, 5vw, 1.8rem); line-height: 1.15; text-wrap: balance; }
 .oc-skill-evidence { color: var(--oc-muted); font-size: .87rem; display: flex; gap: 6px; align-items: baseline; }
 .oc-skill-evidence svg { align-self: center; flex: none; }
-.oc-skill-evidence[data-evidence="mastered"] { color: #a3eed0; }
-.oc-skill-evidence[data-evidence="inferred_mastered"] { color: #a1ded8; }
-.oc-skill-evidence[data-evidence="gap"] { color: #f3c991; }
+.oc-skill-evidence[data-evidence="mastered"] { color: #087155; }
+.oc-skill-evidence[data-evidence="inferred_mastered"] { color: #087155; }
+.oc-skill-evidence[data-evidence="gap"] { color: #8d5006; }
 .oc-skill-drawer-close { position: absolute; right: 0; top: -6px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 8px; }
 .oc-skill-drawer-close:hover { background: var(--oc-raised); }
 .oc-skill-drawer-actions { display: flex; flex-wrap: wrap; gap: 6px 8px; margin-top: 22px; }

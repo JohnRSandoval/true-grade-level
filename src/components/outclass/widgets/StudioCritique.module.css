@@ -6,7 +6,7 @@
 }
 
 .title {
-  font-family: var(--font-display, system-ui);
+  font-family: var(--site-display);
   font-size: 1.2rem;
   font-weight: 700;
   margin-bottom: 0.35rem;
@@ -21,7 +21,7 @@
 }
 
 .sample {
-  background: #0a1526;
+  background: var(--oc-canvas);
   border-radius: 0.5rem;
   padding: 0.8rem 0.95rem;
 }
@@ -36,13 +36,13 @@
 .sampleLabel,
 .guidance,
 .count {
-  color: #b7c5d8;
+  color: var(--oc-muted);
   font-size: 0.85rem;
 }
 
 .hint summary {
   cursor: pointer;
-  color: #a6cfff;
+  color: var(--oc-blue-light);
   font-weight: 650;
   width: fit-content;
   padding-block: 0.25rem;
@@ -62,15 +62,15 @@
   min-height: 8rem;
   padding: 0.75rem;
   color: inherit;
-  background: #0b1629;
-  border: 1px solid #40526c;
+  background: var(--oc-surface);
+  border: 1px solid var(--oc-line);
   border-radius: 0.45rem;
   resize: vertical;
 }
 
 .response:focus-visible,
 .hint summary:focus-visible {
-  outline: 2px solid #a6cfff;
+  outline: 2px solid var(--oc-blue-light);
   outline-offset: 3px;
 }
 
@@ -91,7 +91,7 @@
   display: grid;
   gap: 0.85rem;
   padding-top: 0.9rem;
-  border-top: 1px solid #344665;
+  border-top: 1px solid var(--oc-line);
 }
 
 .feedbackHeader h4 {
@@ -101,15 +101,15 @@
 
 .pass,
 .revise {
-  font: 650 1rem/1.2 var(--font-display, system-ui);
+  font: 650 1rem/1.2 var(--site-display);
 }
 
 .pass {
-  color: #98e5ba;
+  color: #087155;
 }
 
 .revise {
-  color: #ffc890;
+  color: #8d5006;
 }
 
 .rubric {
@@ -125,23 +125,23 @@
 }
 
 .rubric dd {
-  color: #d3e0f4;
+  color: var(--oc-text);
   font-variant-numeric: tabular-nums;
 }
 
 .notes {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.85rem 1.2rem;
-  color: #d3e0f4;
+  color: var(--oc-text);
 }
 
 .notes blockquote {
-  color: #b1d9ff;
+  color: var(--oc-blue-light);
   margin-bottom: 0.35rem;
 }
 
 .noteLabel {
-  color: #f1f6ff;
+  color: var(--oc-text);
 }
 
 .continue {
@@ -149,7 +149,7 @@
 }
 
 .error {
-  color: #ffb1b1;
+  color: #ad303b;
 }
 
 @media (max-width: 520px) {

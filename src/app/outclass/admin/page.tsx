@@ -33,7 +33,7 @@ function Overview({ overview }: { overview: OutclassAdminOverview }) {
       <p><b>{count(overview.weeklyActiveLearners)}</b> in the last 7 days</p>
     </section>
     <section>
-      <h2>10–60 min diagnostics completed</h2>
+      <h2>Assessments completed</h2>
       <strong>{count(overview.diagnosticsCompleted)}</strong>
       <dl className="oc-admin-durations">{([10, 15, 30, 60] as const).map(duration => <div key={duration}>
         <dt>{duration} min</dt><dd>{count(overview.diagnosticsByDuration[duration])}</dd>
@@ -127,7 +127,7 @@ export default async function OutclassAdminPage() {
       : <p className="oc-admin-error" role="alert">The overview metrics couldn’t load.</p>}
 
     <section className="oc-admin-section" id="sprint-funnel" aria-labelledby="oc-admin-sprint-funnel">
-      <h2 id="oc-admin-sprint-funnel">3-Min Check → Free Outclass Signup</h2>
+      <h2 id="oc-admin-sprint-funnel">Signups after the 3-minute check</h2>
       {funnel.status === "fulfilled" ? <SprintFunnel funnel={funnel.value} />
         : <p className="oc-admin-error" role="alert">The 3-Min Check funnel couldn’t load.</p>}
     </section>
@@ -138,7 +138,7 @@ export default async function OutclassAdminPage() {
     </section>
     <section className="oc-admin-section" id="acquisition" aria-labelledby="oc-admin-acquisition">
       <h2 id="oc-admin-acquisition">Signup sources</h2>
-      <p className="oc-admin-count">Mapped accounts have a completed diagnostic or an imported 3-Min Check baseline, including managed learner profiles.</p>
+      <p className="oc-admin-count">Mapped accounts have a completed assessment or an imported 3-Min Check baseline, including managed learner profiles.</p>
       {overview.status === "fulfilled" ? <Acquisition acquisition={overview.value.acquisition} />
         : <p className="oc-admin-error" role="alert">Signup sources couldn’t load.</p>}
     </section>

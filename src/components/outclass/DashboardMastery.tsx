@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, Circle, Dot, Play, TriangleAlert } from "lucide-react";
-import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { MasteryHexChart } from "./MasteryHexChart";
 import { foundationPath } from "@/lib/outclass/mastery-graph";
 import { SkillDetailDrawer } from "./SkillDetailDrawer";
@@ -19,13 +19,12 @@ const tiers = [
 ] as const;
 const skillStates = {
   mastered: { icon: Check, label: "Mastered" },
-  inferred_mastered: { icon: Check, label: "Inferred mastered" },
+  inferred_mastered: { icon: Check, label: "Likely mastered" },
   next: { icon: Play, label: "Up next" },
-  gap: { icon: TriangleAlert, label: "Micro-gap" },
+  gap: { icon: TriangleAlert, label: "Needs practice" },
   in_progress: { icon: Dot, label: "In progress" },
-  unmapped: { icon: Circle, label: "Unmapped" },
+  unmapped: { icon: Circle, label: "Not assessed" },
 } as const;
-const routePositions = [10, 22, 34, 25, 13, 20, 31, 19];
 
 function startingTier(nodes: DashboardNode[], subject: string, bridges: DashboardBridge[], grade: number | null): OutclassSkillTier {
   const next = bridges.find(bridge => bridge.target.subject_id === subject);
@@ -59,18 +58,17 @@ export function DashboardMastery({ brandedHost, grades, subjects, nodes, bridges
     && bridge.target.status !== "gap" && evidence.get(bridge.target.id)?.status !== "inferred_mastered");
   const active = selectedId ? visible.find(node => node.id === selectedId) : null;
   const activeBridge = active ? bridges.find(bridge => bridge.target.id === active.id) : undefined;
-  const points = visible.map((_, index) => routePositions[index % routePositions.length] + "," + (index + 0.5) * 10).join(" ");
   const mastered = subject.filter(node => node.status === "mastered").length;
   const inferred = subject.filter(node => evidence.get(node.id)?.status === "inferred_mastered").length;
   const mapped = subjects.filter(({ id }) => grades[id] != null).length;
 
   return (
     <section className="oc-app-panel oc-map-panel" aria-labelledby="oc-map-heading">
-      <h1 id="oc-map-heading">Map</h1>
-      {share}
+      <header className="oc-map-heading"><h1 id="oc-map-heading">Skill map</h1>{share}</header>
       <div className="oc-mastery-layout">
         <section className="oc-mastery-card" aria-labelledby="oc-mastery-heading">
-          <h2 id="oc-mastery-heading">Mastery graph</h2>
+          <h2 id="oc-mastery-heading">Subject levels</h2>
+          <p>Choose a subject to see its skills and practice options.</p>
           <MasteryHexChart grades={grades} subjects={subjects} selected={selected} onSelect={subjectId => {
             setSelected(subjectId);
             setTier(startingTier(nodes, subjectId, bridges, grade));
@@ -86,12 +84,12 @@ export function DashboardMastery({ brandedHost, grades, subjects, nodes, bridges
         {selected && <section className="oc-skill-path" aria-labelledby="oc-skill-path-heading">
           <header>
             <h2 id="oc-skill-path-heading">{outclassSubjectTitle(subjects, selected)} skill path</h2>
-            <p aria-live="polite">{mastered} of {subject.length} directly mastered
-              {inferred > 0 && <> · {inferred} inferred</>}</p>
+            <p aria-live="polite">{mastered} of {subject.length} skills mastered
+              {inferred > 0 && <> · {inferred} likely mastered</>}</p>
           </header>
           <div className="oc-path-tiers" role="group" aria-label="School tier">
             {tiers.map(option => (
-              <button key={option.id} type="button" aria-pressed={tier === option.id} aria-label={option.label}
+              <button key={option.id} type="button" aria-pressed={tier === option.id} aria-label={option.title + ", " + option.label}
                 disabled={!subject.some(node => node.tier === option.id)}
                 onClick={() => { setTier(option.id); setSelectedId(null); void playOutclassSound("tap"); }}>
                 {option.title}
@@ -100,18 +98,14 @@ export function DashboardMastery({ brandedHost, grades, subjects, nodes, bridges
           </div>
           {visible.length > 0 ? (
             <div className="oc-skill-route">
-              <svg className="oc-skill-track" viewBox={"0 0 100 " + visible.length * 10}
-                preserveAspectRatio="none" aria-hidden="true">
-                <polyline points={points} vectorEffect="non-scaling-stroke" />
-              </svg>
               <ol aria-label={tiers.find(option => option.id === tier)?.label + " skills"}>
-                {visible.map((node, index) => {
+                {visible.map(node => {
                   const proof = evidence.get(node.id);
                   const state = node.id === next?.target.id ? "next" : proof?.status ?? node.status;
                   const { icon: Icon, label } = skillStates[state];
-                  const explanation = proof?.status === "inferred_mastered" ? "Evidenced by " + proof.source.title : undefined;
+                  const explanation = proof?.status === "inferred_mastered" ? "Based on " + proof.source.title : undefined;
                   return (
-                    <li key={node.id} style={{ "--step-x": routePositions[index % routePositions.length] + "%" } as CSSProperties}>
+                    <li key={node.id}>
                       <button type="button" className="oc-skill-step" data-skill-state={state} title={explanation}
                         aria-haspopup="dialog" aria-expanded={selectedId === node.id}
                         onClick={() => { setSelectedId(node.id); void playOutclassSound("tap"); }}>

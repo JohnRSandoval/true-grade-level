@@ -36,7 +36,7 @@ export function DailyGoalRing({ progress, endpoint }: { progress: DailyBridgePro
     }
   }
 
-  const status = bonusXp > 0 ? `+${bonusXp} XP earned` : reached ? "Goal reached" : `+${dailyBridgeBonusXp} XP at your goal`;
+  const status = bonusXp > 0 ? `+${bonusXp} XP earned` : reached ? "Goal reached" : `+${dailyBridgeBonusXp} XP when you reach your goal`;
   return (
     <section className="oc-daily-goal" data-reached={reached} aria-labelledby="oc-daily-goal-heading">
       <h2 id="oc-daily-goal-heading">Daily goal</h2>
@@ -47,19 +47,20 @@ export function DailyGoalRing({ progress, endpoint }: { progress: DailyBridgePro
             strokeDasharray="100" initial={false} animate={{ strokeDashoffset: 100 - fraction * 100, opacity: fraction ? 1 : 0 }}
             transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 185, damping: 23 }} />
         </svg>
-        <strong>{completed}</strong>
+        <strong>{completed}<span> / {target}</span></strong>
       </div>
-      <p className="oc-daily-goal-progress" aria-live="polite">{completed} of {target} {target === 1 ? "bridge" : "bridges"} today</p>
-      <div className="oc-daily-goal-bar" aria-hidden="true"><span style={{ width: fraction * 100 + "%" }} /></div>
+      <p className="oc-daily-goal-progress" aria-live="polite">{completed} of {target} {target === 1 ? "lesson" : "lessons"} today</p>
       <p className="oc-daily-goal-bonus">{status}</p>
-      <div className="oc-daily-goal-choices" role="group" aria-label="Bridges per day" aria-busy={pending}>
+      <div className="oc-daily-goal-controls"><span>Lessons per day</span>
+      <div className="oc-daily-goal-choices" role="group" aria-label="Lessons per day" aria-busy={pending}>
         {dailyBridgeGoals.map(goal => (
           <button key={goal} type="button" aria-pressed={goal === target}
-            aria-label={`Set goal to ${goal} ${goal === 1 ? "bridge" : "bridges"} per day`}
+            aria-label={`Set goal to ${goal} ${goal === 1 ? "lesson" : "lessons"} per day`}
             disabled={pending} onClick={() => void saveGoal(goal)}>
             {goal}
           </button>
         ))}
+      </div>
       </div>
       {message && <p className="oc-daily-goal-error" role="alert">{message}</p>}
     </section>

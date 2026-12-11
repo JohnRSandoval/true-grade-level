@@ -17,9 +17,9 @@ function badgeAction(id: string, brandedHost: boolean, practice: string) {
     case "polymath-explorer":
       return { href: outclassPath("/diagnostic?duration=60", brandedHost), label: "Map more subjects" };
     case "grade-leap":
-      return { href: outclassPath("/diagnostic?duration=15", brandedHost), label: "Start a baseline" };
+      return { href: outclassPath("/diagnostic?duration=15", brandedHost), label: "Start an assessment" };
     case "three-day-streak": case "seven-day-streak":
-      return { href: outclassPath("/dashboard", brandedHost), label: "Continue the daily path" };
+      return { href: outclassPath("/dashboard", brandedHost), label: "Continue learning" };
     case "three-subjects": case "six-subjects":
       return { href: outclassPath("/dashboard?tab=map", brandedHost), label: "Open your skill map" };
     default:
@@ -84,7 +84,7 @@ export function BadgeShelf({ badges, earned, progress, selected, endpoint, brand
               <strong>{badge.title}</strong>
               <div className="oc-almost-meter" role="progressbar" aria-label={badge.title}
                 aria-valuemin={0} aria-valuenow={value} aria-valuemax={target}>
-                <motion.span initial={reduce ? false : { width: "0%" }} animate={{ width: value / target * 100 + "%" }}
+                <motion.span initial={false} animate={{ width: value / target * 100 + "%" }}
                   transition={{ duration: reduce ? 0 : .3, ease: "easeOut" }} />
               </div>
               <span>{value} / {target}</span>
@@ -115,7 +115,7 @@ export function BadgeShelf({ badges, earned, progress, selected, endpoint, brand
                   <time dateTime={unlockedAt}>Unlocked {unlockedDate.format(new Date(unlockedAt))}</time>
                 </span>
                 {endpoint && <button type="button" className="oc-pin-badge" aria-pressed={isPinned}
-                  aria-label={(isPinned ? "Unpin " : "Pin ") + badge.title}
+                  aria-label={(isPinned ? "Pinned, unpin " : "Pin badge, ") + badge.title}
                   disabled={saving !== null} onClick={() => void toggle(badge)}>
                   {isPinned ? <BookmarkCheck size={16} aria-hidden="true" /> : <Bookmark size={16} aria-hidden="true" />}
                   {isPinned ? "Pinned" : "Pin badge"}

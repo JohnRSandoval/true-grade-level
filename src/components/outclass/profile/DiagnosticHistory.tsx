@@ -70,7 +70,7 @@ function SnapshotComparison({ session, currentGrades, subjects, close }: {
     <dialog ref={dialog} onClose={close} className="oc-history-dialog" aria-labelledby={heading}>
       <header>
         <div>
-          <h3 id={heading}>Compare mastery maps</h3>
+          <h3 id={heading}>Compare skill maps</h3>
           <p><time dateTime={session.completedAt}>{completedDate.format(new Date(session.completedAt))}</time> and your current map</p>
         </div>
         <button type="button" aria-label="Close comparison" onClick={() => dialog.current?.close()}><X size={19} aria-hidden="true" /></button>
@@ -78,7 +78,7 @@ function SnapshotComparison({ session, currentGrades, subjects, close }: {
       <div className="oc-history-comparison">
         {subjects.length >= 3 && <div>
           <ComparisonChart past={session.grades} current={currentGrades} subjects={subjects} />
-          <div className="oc-history-legend" aria-hidden="true"><span>Past diagnostic</span><span>Current map</span></div>
+          <div className="oc-history-legend" aria-hidden="true"><span>Past assessment</span><span>Current map</span></div>
         </div>}
         <table>
           <thead><tr><th scope="col">Subject</th><th scope="col">Past</th><th scope="col">Current</th></tr></thead>
@@ -97,7 +97,7 @@ function SnapshotComparison({ session, currentGrades, subjects, close }: {
 async function fetchHistory(url: string, signal?: AbortSignal): Promise<DiagnosticHistoryPage> {
   const response = await fetch(url, { cache: "no-store", signal });
   const result = await response.json().catch(() => null);
-  if (!response.ok || !result?.sessions) throw new Error(result?.error ?? "Your diagnostic history couldn’t load. Try again.");
+  if (!response.ok || !result?.sessions) throw new Error(result?.error ?? "Your assessment history couldn’t load. Try again.");
   return result as DiagnosticHistoryPage;
 }
 
@@ -126,7 +126,7 @@ export function DiagnosticHistory({ brandedHost, currentGrades, endpoint = outcl
       const result = await fetchHistory(endpoint + (endpoint.includes("?") ? "&" : "?") + new URLSearchParams({ completedAt: next.completedAt, id: next.id }));
       setHistory(previous => ({ ...result, sessions: [...(previous?.sessions ?? []), ...result.sessions] }));
     } catch (error) {
-      setLoadingError(error instanceof Error ? error.message : "The next set of diagnostics couldn’t load.");
+      setLoadingError(error instanceof Error ? error.message : "The next set of assessments couldn’t load.");
     } finally {
       setLoadingMore(false);
     }
@@ -134,9 +134,9 @@ export function DiagnosticHistory({ brandedHost, currentGrades, endpoint = outcl
 
   return (
     <section className="oc-profile-history" aria-labelledby="oc-profile-history-heading">
-      <h2 id="oc-profile-history-heading">Diagnostic history</h2>
-      {!history && !loadingError && <p role="status">Loading completed diagnostics…</p>}
-      {history && history.sessions.length === 0 && <p>{guardian ? "No completed diagnostics yet." : "Complete a baseline diagnostic to see your results here."}</p>}
+      <h2 id="oc-profile-history-heading">Assessment history</h2>
+      {!history && !loadingError && <p role="status">Loading completed assessments…</p>}
+      {history && history.sessions.length === 0 && <p>{guardian ? "No completed assessments yet." : "Complete an assessment to see your results here."}</p>}
       {history && history.sessions.length > 0 && (
         <ul className="oc-history-rows">
           {history.sessions.map(session => (
@@ -160,7 +160,7 @@ export function DiagnosticHistory({ brandedHost, currentGrades, endpoint = outcl
         setAttempt(previous => previous + 1);
       }}>Retry</TactileButton>}
       {next && <TactileButton variant="secondary" disabled={loadingMore}
-        onClick={() => void loadMore(next)}>{loadingMore ? "Loading…" : "Load earlier diagnostics"}</TactileButton>}
+        onClick={() => void loadMore(next)}>{loadingMore ? "Loading…" : "Load earlier assessments"}</TactileButton>}
       {active && <SnapshotComparison session={active} currentGrades={currentGrades} subjects={subjects} close={() => setActive(null)} />}
     </section>
   );

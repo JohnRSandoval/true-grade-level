@@ -48,7 +48,7 @@ export function ShareMapControl({ initialSlug, brandedHost }: { initialSlug: str
     setNotice("");
     if (!copyOnly && navigator.share && window.matchMedia("(pointer: coarse)").matches) {
       try {
-        await navigator.share({ title: "My Outclass mastery map", url });
+        await navigator.share({ title: "My Outclass skill map", url });
         return;
       } catch (error) {
         if (error instanceof DOMException && error.name === "AbortError") return;
@@ -91,7 +91,7 @@ export function ShareMapControl({ initialSlug, brandedHost }: { initialSlug: str
               </TactileButton>
             </div>
           </> : <>
-            <p>Publish an anonymous snapshot of your subject levels, peak grade delta, and weekly learning velocity.</p>
+            <p>Anyone with the link can see your subject levels, how your strongest subject compares to your starting grade, your weekly progress, and your pinned badges. Your name stays private.</p>
             <div className="oc-share-actions">
               <TactileButton type="button" variant="secondary" disabled={busy} onClick={() => void save("publish")}>
                 Create public link

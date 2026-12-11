@@ -29,7 +29,7 @@ import "./progress.css";
 import "./dashboard.css";
 import "./learn.css";
 
-export const metadata: Metadata = { title: "Your mastery dashboard", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Dashboard", robots: { index: false, follow: false } };
 
 export default async function OutclassDashboard({
   searchParams,
@@ -92,11 +92,10 @@ export default async function OutclassDashboard({
   const canShare = publicMap && profile.data?.parent_email === null
     && ["high_school", "college", "out_of_school"].includes(profile.data.school_status ?? "")
     && !publicMap.error && (publicMap.data || Object.values(grades).some(value => value !== null));
-  const share = canShare ? <ShareMapControl initialSlug={publicMap.data?.slug ?? null} brandedHost={brandedHost} /> : null;
+  const share = canShare ? <ShareMapControl key="share" initialSlug={publicMap.data?.slug ?? null} brandedHost={brandedHost} /> : null;
   const momentum = {
     xp: profile.data?.xp ?? 0,
     streak: activeStreak(profile.data?.streak_days ?? 0, profile.data?.last_active_date ?? null),
-    velocity: stats.upgraded,
   };
   const message = notice === "signout" ? "We couldn’t sign you out. Please try again."
     : notice === "review-unavailable" ? "The review is no longer available."
@@ -109,8 +108,8 @@ export default async function OutclassDashboard({
       event={receipt?.data ? progressCelebration(receipt.data) : null}
       childMode={isChild ? { name: profile.data?.display_name ?? null, guardian: outclassPath("/guardian", brandedHost) } : undefined}
       panels={{
-        learn: <LearnPanel mapSubjects={subjects} grades={grades} path={path} bridges={bridges} points={points} subjects={core} hasBaseline={Boolean(baseline || history.length)}
-          dailyGoal={dailyGoal} review={review} momentum={momentum} brandedHost={brandedHost} />,
+        learn: <LearnPanel name={profile.data?.display_name} grades={grades} path={path} bridges={bridges} points={points} subjects={core} hasBaseline={Boolean(baseline || history.length)}
+          dailyGoal={dailyGoal} review={review} brandedHost={brandedHost} />,
         map: <>
           {baseline && <ImportedSprintBaseline responses={baseline} bridge={originalBridge ?? bridges[0] ?? null} brandedHost={brandedHost} />}
           <DashboardMastery brandedHost={brandedHost} grades={grades} subjects={subjects} nodes={nodes} bridges={bridges}
@@ -125,9 +124,9 @@ export default async function OutclassDashboard({
           isChild={isChild} subjects={subjects}
           brandedHost={brandedHost} averageDays={stats.averageDays} peakDelta={peakGradeDelta(grades, grade)}
           projection={projectedGradeGain(history, subjects)} share={share}
-          showcase={<BadgeShowcase badges={showcase} />}
-          history={<DiagnosticHistory currentGrades={grades} brandedHost={brandedHost} subjects={subjects} />}
-          accountSecurity={isChild ? null : <AccountSettings displayName={profile.data?.display_name ?? null}
+          showcase={<BadgeShowcase key="showcase" badges={showcase} />}
+          history={<DiagnosticHistory key="history" currentGrades={grades} brandedHost={brandedHost} subjects={subjects} />}
+          accountSecurity={isChild ? null : <AccountSettings key="security" displayName={profile.data?.display_name ?? null}
             passwordAvailable={hasOutclassPassword(claims.app_metadata)} brandedHost={brandedHost} />} />,
       }} />
   );

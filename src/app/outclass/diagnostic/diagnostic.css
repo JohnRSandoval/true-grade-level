@@ -2,8 +2,11 @@
   width: min(850px, calc(100% - 34px));
   margin-inline: auto;
 }
-.oc-account.oc-diagnostic { padding-block: clamp(24px, 5vh, 54px); }
-.oc-diagnostic .oc-card { border: 0; }
+.oc-account.oc-diagnostic { padding-block: clamp(22px, 4vh, 44px); }
+.oc-diagnostic .oc-card { overflow-wrap: anywhere; }
+.oc-diagnostic .oc-card h1 { line-height: 1.27; font-weight: 760; letter-spacing: -.037em; }
+.oc-diagnostic .oc-diagnostic-card h1 { font-size: clamp(1.24rem, 3vw, 1.65rem); line-height: 1.42; letter-spacing: -.023em; font-weight: 690; }
+.oc-assessment-art { background: url("/outclass/site/observatory.webp") no-repeat center / cover; aspect-ratio: 3; border-radius: 15px; margin-bottom: 24px; }
 
 .oc-diagnostic-start {
   max-width: 660px;
@@ -18,10 +21,12 @@
 }
 
 .oc-diagnostic-hud {
-  padding: 14px 16px;
-  margin-bottom: 14px;
+  padding: 18px 24px 22px;
+  margin-bottom: 18px;
+  border: 1px solid var(--oc-line);
+  box-shadow: var(--oc-shadow);
   background: var(--oc-surface);
-  border-radius: 12px;
+  border-radius: 20px;
 }
 
 .oc-diagnostic-hud-top {
@@ -59,7 +64,7 @@
 }
 
 .oc-diagnostic-segments progress {
-  height: 5px;
+  height: 7px;
   width: 100%;
   border: 0;
   accent-color: var(--oc-cobalt);
@@ -91,15 +96,10 @@
 }
 
 .oc-diagnostic-topic .oc-diagnostic-rising {
-  color: #a7f3d0;
+  color: #087155;
   font-weight: 550;
 }
 
-.oc-diagnostic-card h1 {
-  font-size: clamp(1.45rem, 4.2vw, 2.2rem);
-  line-height: 1.17;
-  outline: none;
-}
 
 .oc-diagnostic-answers {
   margin: 22px 0 8px;
@@ -107,33 +107,39 @@
 
 .oc-diagnostic-answers button {
   justify-content: flex-start;
-  align-items: baseline;
-  min-height: 54px;
+  align-items: center;
+  min-height: 58px;
+  border-radius: 15px;
+  padding: 12px 16px;
+  color: var(--oc-text);
+  font-weight: 570;
+  font-size: 1rem;
   width: 100%;
   text-align: left;
   white-space: normal;
   overflow-wrap: anywhere;
-  background: var(--oc-raised);
+  background: white;
 }
-.oc-diagnostic-answers button:hover { background: #243958; }
+.oc-diagnostic-answers button:hover { background: var(--oc-raised); border-color: var(--oc-cobalt); }
 
 .oc-diagnostic-answers kbd {
   display: inline-grid;
   place-items: center;
-  flex: 0 0 22px;
-  min-height: 22px;
+  flex: 0 0 32px;
+  min-height: 32px;
   padding: 0 4px;
   font: inherit;
   color: var(--oc-blue-light);
-  background: var(--oc-canvas);
-  border-radius: 6px;
+  background: var(--oc-raised);
+  border-radius: 10px;
 }
 
 .oc-diagnostic-text-button {
   min-height: 44px;
   color: var(--oc-blue-light);
   text-underline-offset: 0.19em;
-  text-decoration: underline;
+  font-size: .9rem;
+  font-weight: 600;
 }
 
 .oc-diagnostic-text-button:disabled { opacity: 0.5; }
@@ -179,6 +185,17 @@
   .oc-diagnostic-result-layout { grid-template-columns: minmax(0, 1fr); }
 }
 
-@media (max-width: 480px) {
+@media (max-width: 600px) {
+  .oc-diagnostic-hud { padding: 15px; }
+  .oc-diagnostic-segments { grid-template-columns: repeat(3, minmax(0,1fr)); }
+  .oc-diagnostic-hud-top { gap: 12px; }
+  .oc-diagnostic .oc-workpad-hud { width: 100%; justify-content: space-between; }
+  .oc-diagnostic .oc-workpad-trigger { font-size: .78rem; padding-inline: 10px; }
+  .oc-diagnostic-timer { font-size: .86rem; }
+  .oc-diagnostic-footer .oc-button { font-size: .86rem; padding: 7px 15px; min-height: 44px; }
   .oc-diagnostic-answers, .oc-diagnostic-presets { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .oc-assessment-question, .oc-diagnostic-radar, .oc-diagnostic-scores { animation: oc-assessment-enter .22s ease-out; }
+  @keyframes oc-assessment-enter { from { opacity: .55; transform: translateY(5px); } }
 }

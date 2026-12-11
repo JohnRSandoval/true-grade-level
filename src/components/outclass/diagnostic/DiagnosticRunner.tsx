@@ -2,7 +2,6 @@
 
 import { StudyFigure } from "../learn/StudyFigure";
 
-import { motion, useReducedMotion } from "framer-motion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DIAGNOSTIC_LEASE_MS } from "@/lib/outclass/adaptive";
 import type { DiagnosticAction, DiagnosticView } from "@/lib/outclass/diagnostic-contract";
@@ -47,7 +46,6 @@ export function DiagnosticRunner({ duration, initial, endpoint, diagnosticPath, 
   const pendingPause = useRef(false);
   const pendingIntent = useRef<Intent | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const reduced = useReducedMotion();
 
   const send = useCallback(async (intent: Intent): Promise<void> => {
     if (inFlight.current) {
@@ -185,12 +183,13 @@ export function DiagnosticRunner({ duration, initial, endpoint, diagnosticPath, 
   if (!view) {
     return (
       <OutclassCard className="oc-account-card oc-diagnostic-start">
-        <h1>{profile?.title} baseline</h1>
-        <p>About {duration} minutes. You can skip questions or pause and finish later.</p>
+        <div className="oc-assessment-art" aria-hidden="true" />
+        <h1>{profile?.title} assessment</h1>
+        <p>Plan for about {duration} minutes. You can skip questions, take a break, or pause and finish later.</p>
         {error && <p className="oc-auth-message" role="status">{error}</p>}
         <div className="oc-diagnostic-controls">
           <TactileButton disabled={busy} onClick={() => void send({ action: "start" })}>
-            {busy ? "Starting…" : "Start diagnostic"}
+            {busy ? "Starting…" : "Start assessment"}
           </TactileButton>
           <TactileLink variant="secondary" href={dashboard}>Dashboard</TactileLink>
         </div>
@@ -224,18 +223,13 @@ export function DiagnosticRunner({ duration, initial, endpoint, diagnosticPath, 
         {error && <p className="oc-auth-message" role="status">{error}</p>}
         {showQuestion ? (
           <>
-            <motion.section key={item.id}
-              initial={reduced ? false : { opacity: 0, y: 7 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: reduced ? 0 : 0.14, ease: "easeOut" }}>
+            <section key={item.id} className="oc-assessment-question">
               <div className="oc-diagnostic-topic">
                 <span>{outclassSubjectTitle(active, item.subject)}</span>
                 {item.mentalMathOnly && <span className="oc-mental-tag">Mental math only</span>}
-                {item.rising && <motion.span className="oc-diagnostic-rising"
-                  initial={reduced ? false : { opacity: 0.45 }}
-                  animate={{ opacity: 1 }} transition={{ duration: reduced ? 0 : 0.14 }}>
-                  Difficulty rising ↑
-                </motion.span>}
+                {item.rising && <span className="oc-diagnostic-rising">
+                  Getting harder ↑
+                </span>}
               </div>
               <h1 ref={heading} tabIndex={-1}>{item.prompt}</h1>
               {item.exhibit && <StudyFigure key={item.id} exhibit={item.exhibit} />}
@@ -248,8 +242,8 @@ export function DiagnosticRunner({ duration, initial, endpoint, diagnosticPath, 
                 ))}
               </div>
               <button type="button" className="oc-diagnostic-text-button" disabled={busy || remaining <= 0}
-                onClick={() => void send({ action: "answer", itemId: item.id, choice: null })}>Not sure / Skip</button>
-            </motion.section>
+                onClick={() => void send({ action: "answer", itemId: item.id, choice: null })}>Skip this question</button>
+            </section>
             <div className="oc-diagnostic-controls oc-diagnostic-footer">
               <div className="oc-diagnostic-controls">
                 <TactileButton variant="secondary" disabled={busy || answered === 0} onClick={() => void send({ action: "back" })}>
@@ -266,13 +260,13 @@ export function DiagnosticRunner({ duration, initial, endpoint, diagnosticPath, 
         ) : (
           <>
             <OttoMascot mood="encouraging" size={76} />
-            <h1>{breakRemaining === null ? "Diagnostic paused" : "Take a breather"}</h1>
+            <h1>{breakRemaining === null ? "Assessment paused" : "Take a breather"}</h1>
             <p>{breakRemaining === null ? "Your answers and active time are saved."
               : `Your active timer is paused. Continue when the ${formatTimer(breakRemaining)} break is over.`}</p>
             <div className="oc-diagnostic-controls">
               <TactileButton disabled={busy || (breakRemaining !== null && breakRemaining > 0)}
                 onClick={() => void send({ action: "resume" })}>
-                {breakRemaining === null ? "Resume diagnostic" : "Continue diagnostic"}
+                {breakRemaining === null ? "Resume assessment" : "Continue assessment"}
               </TactileButton>
               <TactileLink variant="secondary" href={dashboard}>Dashboard</TactileLink>
             </div>

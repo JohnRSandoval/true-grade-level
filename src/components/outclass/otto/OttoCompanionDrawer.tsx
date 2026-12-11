@@ -104,7 +104,7 @@ function Chat({ brandedHost, stage, title, skillId, material, correctCount, tota
       </div>
       <div className="oc-chat-scroll">
         <div className="oc-chat-topic">{title}</div>
-        {!turns.length && <><p className="oc-chat-prompt">What would you like to unpack?</p>
+        {!turns.length && <><p className="oc-chat-prompt">What would you like help with?</p>
           <div className="oc-chat-starters">{starters.map(text =>
             <button key={text} onClick={() => send(text)}>{text}<ArrowUpRight size={16} /></button>)}</div></>}
         <div role="log" aria-label="Conversation" aria-live="polite">{turns.map((turn, i) =>

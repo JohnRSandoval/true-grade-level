@@ -1,4 +1,3 @@
-.oc-share-control { margin-block: 0 14px; }
 .oc-share-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .oc-share-actions .oc-inline-link { display: inline-flex; gap: 5px; align-items: center; min-height: 42px; font-size: .85rem; }
 .oc-share-actions .oc-button { min-height: 42px; padding: 8px 12px; font-size: .85rem; }

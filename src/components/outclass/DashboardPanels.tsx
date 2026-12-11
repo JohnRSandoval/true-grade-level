@@ -47,7 +47,8 @@ export function ProfilePanel({ settings, email, brandedHost, averageDays, peakDe
         </section>
 
         <section className="oc-profile-diagnostic" aria-labelledby="oc-profile-diagnostic-heading">
-          <h2 id="oc-profile-diagnostic-heading">Diagnostics</h2>
+          <h2 id="oc-profile-diagnostic-heading">Assessments</h2>
+          <p>Choose a length to start or resume your assessment.</p>
           <div className="oc-mastery-durations">
             {durationOptions.map(option => (
               <TactileLink key={option.value} variant="secondary"
@@ -63,8 +64,8 @@ export function ProfilePanel({ settings, email, brandedHost, averageDays, peakDe
             <h2 id="oc-profile-pace-heading">Learning pace</h2>
             <dl className="oc-profile-settings">
               {averageDays !== null && <div><dt>Average time to mastery</dt><dd>{averageDays < 1 ? "Under a day" : averageDays.toFixed(1) + " days"}</dd></div>}
-              {peakDelta && <div><dt>Peak grade delta</dt><dd>{signed(peakDelta.delta)} in {outclassSubjectTitle(subjects, peakDelta.subject)}</dd></div>}
-              {projection !== null && <div><dt>Projected grade gain</dt><dd>{signed(projection)} levels per week</dd></div>}
+              {peakDelta && <div><dt>Best result vs. starting grade</dt><dd>{signed(peakDelta.delta)} in {outclassSubjectTitle(subjects, peakDelta.subject)}</dd></div>}
+              {projection !== null && <div><dt>Estimated weekly change</dt><dd>{signed(projection)} levels</dd></div>}
             </dl>
           </section>
         )}

@@ -3,29 +3,31 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Activity, CircleDot, Compass, Flame, House, LockKeyhole, Medal, UserRound, Zap } from "lucide-react";
+import { Compass, Flame, House, LockKeyhole, Medal, UserRound, Zap } from "lucide-react";
 import type { MouseEvent, ReactNode } from "react";
 import type { ProgressCelebration } from "@/lib/outclass/achievements";
 import { playOutclassSound } from "@/lib/outclass/sound";
+import { SiteMark } from "./marketing/SiteMark";
+import { SoundToggle } from "./SoundToggle";
 import { ChildModeSignal } from "./GuardianSessionGuard";
 import { DashboardRewards } from "./gamification/DashboardRewards";
 
 const tabs = [
   { id: "learn", label: "Learn", icon: House },
-  { id: "map", label: "Map", icon: Compass },
+  { id: "map", label: "Skill map", icon: Compass },
   { id: "badges", label: "Badges", icon: Medal },
   { id: "profile", label: "Profile", icon: UserRound },
 ] as const;
 type DashboardTab = (typeof tabs)[number]["id"];
-type Momentum = { xp: number; streak: number; velocity: number };
+type Momentum = { xp: number; streak: number };
 
-export function MomentumStats({ xp, streak, velocity }: Momentum) {
+function MomentumStats({ xp, streak }: Momentum) {
   return (
-    <dl className="oc-app-stats" aria-label="Learning momentum">
-      <div><dt><Activity size={16} aria-hidden="true" /> Velocity</dt><dd>{velocity}<span> / wk</span></dd></div>
-      <div><dt><Flame size={16} aria-hidden="true" /> Streak</dt><dd>{streak}<span> {streak === 1 ? "day" : "days"}</span></dd></div>
-      <div><dt><Zap size={16} aria-hidden="true" /> XP</dt><dd>{xp.toLocaleString("en-US")}</dd></div>
-    </dl>
+    <div className="oc-app-stats">
+      <span title="Day streak"><Flame size={20} aria-hidden="true" />{streak}<span className="sr-only"> day streak</span></span>
+      <span title="Total experience points"><Zap size={20} aria-hidden="true" />{xp.toLocaleString("en-US")} XP</span>
+      <SoundToggle />
+    </div>
   );
 }
 
@@ -42,7 +44,10 @@ export function AppShell({ dashboard, momentum, panels, notice, event, childMode
   const reduce = useReducedMotion();
 
   function openTab(tab: DashboardTab) {
-    if (active === tab) return;
+    if (active === tab) {
+      window.scrollTo(0, 0);
+      return;
+    }
     const url = new URL(window.location.href);
     url.searchParams.delete("progress");
     if (tab === "learn") url.searchParams.delete("tab");
@@ -61,24 +66,24 @@ export function AppShell({ dashboard, momentum, panels, notice, event, childMode
   return (
     <div className="oc-dashboard">
       {childMode && <ChildModeSignal />}
-      <aside className="oc-app-rail">
+      <header className="oc-header"><div className="oc-nav oc-width">
         <Link className="oc-brand oc-app-brand" href={dashboard} onClick={event => followTab(event, "learn")}>
-          <CircleDot size={23} strokeWidth={2.5} aria-hidden="true" /> Outclass<span>.</span>
+          <SiteMark /> Outclass
         </Link>
         <nav className="oc-app-nav" aria-label="Dashboard">
           {tabs.map(({ id, label, icon: Icon }) => (
             <Link key={id} href={id === "learn" ? dashboard : dashboard + "?tab=" + id}
               aria-current={active === id ? "page" : undefined} onClick={event => followTab(event, id)}>
-              <Icon size={21} strokeWidth={2} aria-hidden="true" />
+              <Icon size={19} strokeWidth={2} aria-hidden="true" />
               <span>{label}</span>
             </Link>
           ))}
         </nav>
-      </aside>
+        <MomentumStats {...momentum} />
+      </div></header>
 
       <main className="oc-app-main" id="outclass-dashboard-content">
-        <div className="oc-app-status"><MomentumStats {...momentum} /></div>
-        <div className="oc-app-content">
+        <div className="oc-app-content oc-width">
           {childMode && <div className="oc-child-mode">
             <strong>{childMode.name ?? "Child profile"}</strong>
             <a href={childMode.guardian}><LockKeyhole size={15} aria-hidden="true" /> Return to guardian</a>

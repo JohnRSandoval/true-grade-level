@@ -1,5 +1,8 @@
 "use client";
 
+import { ArrowRight, Lightbulb, Zap } from "lucide-react";
+import { subjectLabels } from "@/lib/outclass/subjects";
+import type { OutclassSubjectId } from "@/lib/outclass/types";
 import { AnswerReaction } from "./AnswerReaction";
 import { StudyFigure } from "./StudyFigure";
 import type { StudyExhibit } from "@/lib/outclass/study-exhibits";
@@ -34,30 +37,32 @@ function ChoiceCheck({ choice, busy, onChoose }: { choice: Choice; busy: boolean
         <legend>{choice.prompt}</legend>
         {choice.exhibit && <StudyFigure exhibit={choice.exhibit} />}
         {choice.options.map((option, index) => (
-          <label key={option}>
+          <label key={index}>
             <input type="radio" name="lesson-choice" checked={selected === index}
-              onChange={() => setSelected(index)} required />
+              onChange={() => setSelected(index)} required disabled={busy} />
+            <span className="oc-answer-key" aria-hidden="true">{String.fromCharCode(65 + index)}</span>
             <span>{option}</span>
           </label>
         ))}
       </fieldset>
       {!!choice.hints.length && (
-        <div className="oc-lesson-hints">
+        <div className="oc-lesson-hints" aria-live="polite">
           {choice.hints.slice(0, shown).map((hint, index) => <p key={index}>{hint}</p>)}
           {shown < choice.hints.length && (
             <button className="oc-lesson-hint" type="button" onClick={() => setShown(shown + 1)}>
-              {shown === 0 ? "Show hint" : "Show next hint"}
+              <Lightbulb size={17} aria-hidden="true" /> {shown === 0 ? "Show hint" : "Show next hint"}
             </button>
           )}
         </div>
       )}
-      <TactileButton type="submit" disabled={selected === null || busy}>Check my answer</TactileButton>
+      <TactileButton type="submit" disabled={selected === null || busy}>{busy ? "Checking…" : "Check my answer"} <ArrowRight size={18} aria-hidden="true" /></TactileButton>
     </form>
   );
 }
 
 type Props = {
   skillId: string;
+  subject: OutclassSubjectId;
   brandedHost: boolean;
   title: string;
   source: string;
@@ -69,7 +74,7 @@ type Props = {
   startingXp: number;
 };
 
-export function LessonRunner({ skillId, brandedHost, title, source, dashboard, endpoint, studioEndpoint, flagEndpoint, initial, startingXp }: Props) {
+export function LessonRunner({ skillId, subject, brandedHost, title, source, dashboard, endpoint, studioEndpoint, flagEndpoint, initial, startingXp }: Props) {
   const [view, setView] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<RunFeedback | undefined>(initial?.feedback);
@@ -120,33 +125,36 @@ export function LessonRunner({ skillId, brandedHost, title, source, dashboard, e
   }
 
   const step = view?.step;
-  const label = view?.activity?.title ?? (stage === 1 ? "Anchor" : stage === 2 ? "Interactive bridge"
-    : stage === 3 || stage === 4 ? "Transfer " + (stage - 2) + " of 2"
-      : stage === 5 ? "Lesson complete" : "Ready to begin");
+  const label = stage === 5 ? "Lesson complete" : view?.activity?.title ?? (stage === 1 ? "Warm-up" : stage === 2 ? "Explore the connection"
+    : stage === 3 || stage === 4 ? "Practice " + (stage - 2) : "Lesson overview");
   const progress = view?.activity && stage < 5 ? 100 * (view.activity.number - 1) / view.activity.total : [0, 0, 25, 50, 75, 100][stage] ?? 0;
   const status = error || sync;
 
   return (
     <main className="oc-lesson">
+      <header className="oc-lesson-header">
+        <div className="oc-lesson-toolbar">
+          <span className="oc-lesson-subject"><span className="oc-subject-art" aria-hidden="true" data-subject={subject} />{subjectLabels[subject]}</span>
+          <div className="oc-lesson-tools">
+            {view && stage < 5 && <WorkpadDrawer key={view.runId} questionKey={String(view.version)} canPin
+              mentalMathOnly={step?.kind === "anchor" || step?.kind === "transfer" ? step.choice.mentalMathOnly : undefined} />}
+            <OttoCompanionDrawer brandedHost={brandedHost} skillId={skillId} title={title}
+              stage={step?.kind === "complete" || feedback?.correct === false ? "result" : stage > 0 ? "practice" : "example"}
+              correctCount={step?.kind === "complete" ? step.transferResults.filter(Boolean).length : undefined}
+              material={[title, "Build on " + source, step?.kind === "anchor" || step?.kind === "transfer" ? step.choice.prompt : undefined, feedback?.message].filter(Boolean).join(". ")} />
+          </div>
+        </div>
+        <h1 className="oc-lesson-title">{title}</h1>
+        {stage <= 1 && <p className="oc-lesson-source">Build on what you know about <strong>{source}</strong>.</p>}
+        {view && <div className="oc-lesson-progress">
+          <div>
+            <span>{stage < 5 && <strong>Step {view.activity?.number ?? stage} of {view.activity?.total ?? 4} · </strong>}{label}</span>
+            <span className="oc-nowrap"><Zap size={16} aria-hidden="true" /> {(view.xp ?? startingXp).toLocaleString("en-US")} XP</span>
+          </div>
+          <ProgressBar value={progress} label="Lesson progress" />
+        </div>}
+      </header>
       {feedback && !sync && <AnswerReaction key={String(view?.version) + ":" + feedback.correct} feedback={feedback} />}
-      <div className="oc-lesson-toolbar">
-        <a className="oc-inline-link" href={dashboard}>Back to dashboard</a>
-        {view && stage < 5 && <WorkpadDrawer key={view.runId} questionKey={String(view.version)} canPin
-          mentalMathOnly={step?.kind === "anchor" || step?.kind === "transfer" ? step.choice.mentalMathOnly : undefined} />}
-      </div>
-      <OttoCompanionDrawer brandedHost={brandedHost} skillId={skillId} title={title}
-        stage={step?.kind === "complete" || feedback?.correct === false ? "result" : stage > 0 ? "practice" : "example"}
-        correctCount={step?.kind === "complete" ? step.transferResults.filter(Boolean).length : undefined}
-        material={[title, "Build on " + source, step?.kind === "anchor" || step?.kind === "transfer" ? step.choice.prompt : undefined, feedback?.message].filter(Boolean).join(". ")} />
-      <h1 className="oc-lesson-title">{title}</h1>
-      {stage <= 1 ? <p className="oc-lesson-source oc-lesson-connection">
-        Use your strength in <strong>{source}</strong> to learn <strong>{title}</strong>.
-      </p> : <p className="oc-lesson-source">Build on {source}.</p>}
-      <div className="oc-lesson-progress">
-        <div><span>{label}</span><span className="oc-nowrap">{view?.xp ?? startingXp} XP</span></div>
-        <ProgressBar value={progress} label="Lesson progress" />
-      </div>
-      {feedback?.correct === false && step?.kind !== "complete" && <OttoMascot mood="encouraging" size={66} />}
       {status && <p className="oc-lesson-feedback" role={error ? "alert" : "status"}
         data-correct={sync ? undefined : feedback?.correct} data-error={Boolean(error)}>{status}</p>}
       <AnimatePresence initial={false} mode="wait">
@@ -155,10 +163,15 @@ export function LessonRunner({ skillId, brandedHost, title, source, dashboard, e
           animate={{ opacity: 1, x: 0 }} exit={reduceMotion ? undefined : { opacity: 0, x: -6, transition: { duration: .055 } }}
           transition={{ duration: reduceMotion ? 0 : .125, ease: "easeOut" }}>
           <h2 className="sr-only" ref={stepHeading} tabIndex={-1}>{label}</h2>
-          {!step && <div className="oc-lesson-widget">
-            <p>Warm up with a skill you know, explore the connection, then try it in two transfer challenges.</p>
+          {!step && <div className="oc-lesson-widget oc-lesson-intro">
+            <h2>What you’ll do</h2>
+            <ol>
+              <li>Warm up with a skill you already know.</li>
+              <li>Explore how it connects to this lesson.</li>
+              <li>Try two challenges on your own.</li>
+            </ol>
             <TactileButton disabled={busy} onClick={() => void send({ action: "start" })}>
-              {busy ? "Preparing lesson…" : "Start lesson"}
+              {busy ? "Preparing lesson…" : "Start lesson"} <ArrowRight size={18} aria-hidden="true" />
             </TactileButton>
           </div>}
           {(step?.kind === "anchor" || step?.kind === "transfer") &&
@@ -178,8 +191,8 @@ export function LessonRunner({ skillId, brandedHost, title, source, dashboard, e
               onPassed={receiptId => submit({ kind: "studio", receiptId })} />}
           {step?.kind === "complete" && view && <div className="oc-lesson-widget">
             <OttoMascot mood={step.mastered ? "celebrating" : "encouraging"} size={92} />
-            <h2>{step.mastered ? "Skill mastered" : "Transfer complete"}</h2>
-            <p>{step.transferResults.filter(Boolean).length} of 2 transfer checks passed.</p>
+            <h2>{step.mastered ? "Skill mastered" : "Lesson complete"}</h2>
+            <p>{step.transferResults.filter(Boolean).length} of 2 challenges passed.</p>
             <div className="oc-lesson-actions">
               <TactileLink href={dashboard + "?" + new URLSearchParams({ progress: "lesson:" + view.runId })}>
                 See progress

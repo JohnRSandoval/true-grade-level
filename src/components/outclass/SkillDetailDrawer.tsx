@@ -26,9 +26,9 @@ export function SkillDetailDrawer({ node, foundation, evidence, bridge, brandedH
   const practice = bridge ? dashboardLessonPath(bridge, brandedHost) : skillCheckPath(node.id, brandedHost, -1);
   const status = evidence.status;
   const proved = status === "mastered" || status === "inferred_mastered";
-  const detail = status === "inferred_mastered" ? "Evidenced by " + evidence.source.title
-    : status === "mastered" ? "Directly mastered" : status === "gap" ? "Micro-gap"
-      : status === "in_progress" ? "In progress" : "Unmapped";
+  const detail = status === "inferred_mastered" ? "Likely mastered based on " + evidence.source.title
+    : status === "mastered" ? "Mastered" : status === "gap" ? "Needs practice"
+      : status === "in_progress" ? "In progress" : "Not assessed";
 
   useEffect(() => {
     if (!dialog.current?.open) dialog.current?.showModal();
@@ -46,14 +46,14 @@ export function SkillDetailDrawer({ node, foundation, evidence, bridge, brandedH
         </p>
       </header>
       {node.missedPrompts?.length ? <section><h3>What to revisit</h3><ul>{node.missedPrompts.map(p => <li key={p}>{p}</li>)}</ul></section> : null}
-      {foundation.length > 0 && <section><h3>Connected foundation</h3><p>{foundation.map(s => s.title).join(" → ")}</p>
+      {foundation.length > 0 && <section><h3>Practice this first</h3><p>{foundation.map(s => s.title).join(" → ")}</p>
         <a className="oc-inline-link" href={skillCheckPath(foundation[0].id, brandedHost, -1)}>Practice {foundation[0].title}</a></section>}
       <div className="oc-skill-drawer-actions">
         <TactileLink href={skillCheckPath(node.id, brandedHost)}>
           <FlaskConical size={17} aria-hidden="true" /> Skill check · 4 questions
         </TactileLink>
         <TactileLink href={practice} variant="secondary">
-          <BookOpen size={17} aria-hidden="true" /> Practice Bridge
+          <BookOpen size={17} aria-hidden="true" /> {bridge ? "Open lesson" : "Guided practice"}
         </TactileLink>
       </div>
       <OttoCompanionDrawer brandedHost={brandedHost} grades={grades} skillId={node.id} title={node.title} stage="example" material={bridge?.concept ?? node.title} />
@@ -64,8 +64,8 @@ export function SkillDetailDrawer({ node, foundation, evidence, bridge, brandedH
           {skillPracticeSteps(node).map((step, index) => <li key={step}>
             <span>{step}</span>
             <a className="oc-inline-link" href={skillCheckPath(node.id, brandedHost, index)}
-              aria-label={"Practice: " + step}>
-              {status === "gap" ? "Fix this micro-gap" : "Practice this step"} <ArrowRight size={16} aria-hidden="true" />
+              aria-label={"Practice this step, " + step}>
+              Practice this step <ArrowRight size={16} aria-hidden="true" />
             </a>
           </li>)}
         </ul>

@@ -79,20 +79,20 @@ async function ChildInsights({ child, brandedHost, subjects }: {
   return <>
     <div className="oc-family-progress">
       <section aria-labelledby="guardian-mastery-heading">
-        <h2 id="guardian-mastery-heading">Mastery constellation</h2>
+        <h2 id="guardian-mastery-heading">Subject levels</h2>
         <MasteryHexChart grades={grades} subjects={subjects} />
       </section>
       <dl className="oc-family-stats">
-        <div><dt>Learning velocity</dt><dd>{upgraded} {upgraded === 1 ? "skill" : "skills"} this week</dd></div>
+        <div><dt>Skills improved</dt><dd>{upgraded} in the last 7 days</dd></div>
         <div><dt>Current streak</dt><dd>{streak} {streak === 1 ? "day" : "days"}</dd></div>
         <div><dt>Verified skills</dt><dd>{verified.length}</dd></div>
-        <div><dt>Micro-gaps</dt><dd>{gaps.length}</dd></div>
-        <div><dt>Inferred mastery</dt><dd>{inferred}</dd></div>
-        <div><dt>Experience</dt><dd>{child.xp} XP</dd></div>
+        <div><dt>Skills to practice</dt><dd>{gaps.length}</dd></div>
+        <div><dt>Likely mastered</dt><dd>{inferred}</dd></div>
+        <div><dt>Experience</dt><dd>{child.xp.toLocaleString("en-US")} XP</dd></div>
       </dl>
     </div>
     {(verified.length > 0 || gaps.length > 0) && <details className="oc-family-evidence">
-      <summary>Verified skills and micro-gaps by subject</summary>
+      <summary>What’s mastered and what to practice</summary>
       <div className="oc-family-evidence-grid">{subjects.map(({ id: subject, title }) => {
         const known = verified.filter(node => node.subject_id === subject);
         const practice = gaps.filter(node => node.subject_id === subject);
@@ -100,7 +100,7 @@ async function ChildInsights({ child, brandedHost, subjects }: {
         return <section key={subject}>
           <h3>{title}</h3>
           {known.length > 0 && <div><strong>Verified</strong><ul>{known.map(node => <li key={node.id}>{node.title}</li>)}</ul></div>}
-          {practice.length > 0 && <div><strong>Micro-gaps</strong><ul>{practice.map(node => <li key={node.id}>{node.title}</li>)}</ul></div>}
+          {practice.length > 0 && <div><strong>Skills to practice</strong><ul>{practice.map(node => <li key={node.id}>{node.title}</li>)}</ul></div>}
         </section>;
       })}</div>
     </details>}
@@ -157,7 +157,7 @@ export default async function GuardianDashboard({ searchParams }: { searchParams
     </header>
     {message && <p className="oc-family-notice" role="status">{message}</p>}
     {children.error ? <p role="alert">Learner profiles couldn’t load. Please refresh.</p> : <>
-      {child && <OttoSpeechBubble mood="welcome">You’re viewing {child.display_name}’s map. Switch to child mode when it’s their turn to learn.</OttoSpeechBubble>}
+      {child && <OttoSpeechBubble mood="welcome">Here’s how {child.display_name} is doing. Switch to child mode when it’s time to practice.</OttoSpeechBubble>}
       <nav className="oc-family-profiles" aria-label="Learner profiles">
         {profiles.map(profile => <a className="oc-family-profile-tab" key={profile.id}
           href={base + "?" + new URLSearchParams({ child: profile.id })} aria-current={profile.id === child?.id ? "page" : undefined}>

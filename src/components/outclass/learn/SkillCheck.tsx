@@ -95,7 +95,7 @@ export function SkillCheck({ skillId, brandedHost, title, day, questions, select
   return (
     <>
       <div className="oc-check-header">
-        <a className="oc-inline-link" href={map}>Back to Map</a>
+        <a className="oc-inline-link" href={map}>Back to skill map</a>
         <WorkpadDrawer questionKey={`map-check:${title}:${answers.length}`}
           mentalMathOnly={current?.mentalMathOnly} available={Boolean(current && !result)} />
       </div>
@@ -106,28 +106,29 @@ export function SkillCheck({ skillId, brandedHost, title, day, questions, select
         correctCount={result?.correctCount} totalCount={result?.totalCount} material={result ? questions.slice(0, answers.length).map((q, i) => q.prompt + " — Learner chose: " + q.options[answers[i]]).join("\n") || title : current?.prompt} />
       {result ? <>
         <OttoMascot mood={passed ? "celebrating" : "encouraging"} size={80} />
-        <p role="status">{passed ? "Skill verified. It now appears as directly mastered on your Map."
+        <p role="status">{passed ? "You’ve mastered this skill. You can see it on your skill map."
           : result.correctCount + " of " + result.totalCount + " correct. Your map now shows what to revisit."}</p>
         {!!result.misses?.length && <section><h2>What to revisit</h2><ul>{result.misses.map(m => <li key={m.prompt}>{m.prompt}<br /><strong>{m.answer}</strong></li>)}</ul></section>}
         {result.xpAwarded !== undefined && result.xpAwarded > 0 && <p>+{result.xpAwarded} XP for this check</p>}
         <div className="oc-check-actions">
           <NextSkillLink passed={passed} id={skillId} brandedHost={brandedHost} />
-          <TactileLink href={passed ? map : practice}>{passed ? "Back to Map" : "Practice this skill"} <ArrowRight size={18} aria-hidden="true" /></TactileLink>
-          {!passed && <TactileLink href={map} variant="secondary">Back to Map</TactileLink>}
+          <TactileLink href={passed ? map : practice}>{passed ? "Back to skill map" : "Practice this skill"} <ArrowRight size={18} aria-hidden="true" /></TactileLink>
+          {!passed && <TactileLink href={map} variant="secondary">Back to skill map</TactileLink>}
         </div>
       </> : current ? <>
         {current.mentalMathOnly && <span className="oc-mental-tag">Mental math only</span>}
         <div className="oc-check-progress">
           <span>Question {answers.length + 1} of {questions.length}</span>
-          <ProgressBar label="Quick Verify progress" value={100 * answers.length / questions.length} />
+          <ProgressBar label="Skill check progress" value={100 * answers.length / questions.length} />
         </div>
         <form className="oc-check-answers" onSubmit={submit}>
           <fieldset key={answers.length}>
             <legend>{current.prompt}</legend>
             {current.exhibit && <StudyFigure exhibit={current.exhibit} />}
-            {current.options.map((option, index) => <label key={option}>
+            {current.options.map((option, index) => <label key={index}>
               <input type="radio" name="skill-question" checked={choice === index}
                 onChange={() => setChoice(index)} disabled={busy || !!feedback} />
+              <span className="oc-answer-key" aria-hidden="true">{String.fromCharCode(65 + index)}</span>
               <span>{option}</span>
             </label>)}
           </fieldset>

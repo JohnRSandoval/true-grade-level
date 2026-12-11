@@ -9,7 +9,7 @@ import { sealOutclassSelection } from "@/lib/outclass/item-selection";
 import { dueReview, reviewQuestion, reviewReceipt } from "@/lib/outclass/reviews";
 import { outclassPath } from "@/lib/outclass/routing";
 
-export const metadata: Metadata = { title: "Retention check", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "2-minute review", robots: { index: false, follow: false } };
 
 export default async function RetentionReview({ params }: { params: Promise<{ nodeId: string }> }) {
   const nodeId = z.uuid().safeParse((await params).nodeId).data;
@@ -24,9 +24,9 @@ export default async function RetentionReview({ params }: { params: Promise<{ no
   const dashboard = outclassPath("/dashboard", brandedHost);
 
   return (
-    <main className="oc-account">
+    <main className="oc-account oc-review">
       <OutclassCard className="oc-account-card">
-        <h1>2-Min Retention Check</h1>
+        <h1>2-minute review</h1>
         {review?.next_review_at && item && selection ? (
           <>
             <p>{review.outclass_skill_nodes?.title}</p>
@@ -36,8 +36,10 @@ export default async function RetentionReview({ params }: { params: Promise<{ no
               <input type="hidden" name="scheduled" value={review.next_review_at} />
               <fieldset>
                 <legend>{item.prompt}</legend>
-                {item.options.map((option, index) => <label key={option}>
-                  <input type="radio" name="answer" value={index} required />{option}
+                {item.options.map((option, index) => <label key={index}>
+                  <input type="radio" name="answer" value={index} required />
+                  <span className="oc-answer-key" aria-hidden="true">{String.fromCharCode(65 + index)}</span>
+                  <span>{option}</span>
                 </label>)}
               </fieldset>
               <TactileButton type="submit">Check my answer</TactileButton>

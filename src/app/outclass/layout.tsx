@@ -1,7 +1,14 @@
+import { Plus_Jakarta_Sans } from "next/font/google";
 import type { Metadata } from "next";
 import { OutclassNavbar } from "@/components/outclass/OutclassNavbar";
 import { OutclassMotion } from "@/components/outclass/ui/motion";
 import "./outclass.css";
+
+const display = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-jakarta",
+});
 
 export const metadata: Metadata = {
   title: { absolute: "Outclass | Learn from your strengths", template: "%s | Outclass" },
@@ -16,7 +23,7 @@ export const metadata: Metadata = {
 
 export default function OutclassLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <div className="oc-shell">
+    <div className={`oc-shell ${display.variable}`}>
       <OutclassMotion>
         <OutclassNavbar />
         {children}

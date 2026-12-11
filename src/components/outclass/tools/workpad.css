@@ -1,21 +1,20 @@
-.oc-workpad-hud,
-.oc-lesson-toolbar {
+.oc-workpad-hud {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px 12px;
 }
 
-.oc-lesson-toolbar { justify-content: space-between; margin-bottom: 1rem; }
 
 .oc-workpad-trigger {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  min-height: 40px;
-  padding: 6px 10px;
+  min-height: 44px;
+  padding: 6px 15px;
+  background: white;
   border: 1px solid var(--oc-line);
-  border-radius: 8px;
+  border-radius: 99px;
   color: var(--oc-blue-light);
   font-size: .84rem;
   font-weight: 600;
@@ -38,7 +37,7 @@
   overscroll-behavior: contain;
   background: var(--oc-surface);
   color: var(--oc-text);
-  color-scheme: dark;
+  color-scheme: light;
   border: 0;
   border-inline-start: 1px solid var(--oc-line);
   transform: translateX(100%);
@@ -91,13 +90,13 @@
 }
 
 .oc-workpad-tabs button[aria-selected="true"] { border-bottom-color: var(--oc-blue-light); color: var(--oc-text); }
-.oc-workpad-tabs button:disabled { color: #8f9eb5; cursor: default; }
+.oc-workpad-tabs button:disabled { color: var(--oc-muted); cursor: default; }
 .oc-workpad-mental { color: var(--oc-muted); font-size: .86rem; }
 
 .oc-calculator { display: grid; gap: 11px; }
 .oc-calculator-settings { justify-self: end; display: flex; gap: 4px; }
 .oc-calculator-settings button { min-height: 32px; padding: 4px 8px; border-radius: 6px; color: var(--oc-muted); font-size: .8rem; }
-.oc-calculator-settings button[aria-pressed="true"] { background: #243754; color: #cde6ff; }
+.oc-calculator-settings button[aria-pressed="true"] { background: var(--oc-raised); color: var(--oc-blue-light); }
 .oc-calculator-entry,
 .oc-workpad-note-field { display: grid; gap: 6px; color: var(--oc-muted); font-size: .83rem; }
 
@@ -114,8 +113,8 @@
 }
 
 .oc-calculator-entry input { min-height: 48px; font-family: ui-monospace, monospace; }
-.oc-calculator-result { min-height: 24px; margin: 0; color: #afdbff; font-size: .87rem; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-.oc-calculator-result[data-error="true"] { color: #ffc5bf; }
+.oc-calculator-result { min-height: 24px; margin: 0; color: var(--oc-blue-light); font-size: .87rem; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.oc-calculator-result[data-error="true"] { color: #ad303b; }
 .oc-calculator-keypad { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
 
 .oc-calculator-keypad button {
@@ -131,10 +130,10 @@
 }
 
 .oc-calculator-keypad button:hover,
-.oc-workpad-sketch-actions button:not(:disabled):hover { background: #243651; }
-.oc-calculator-keypad .oc-workpad-operator { color: #b9dcff; }
-.oc-calculator-keypad .oc-workpad-equals { grid-column: span 2; background: #2558a6; color: #fff; font-size: 1.05rem; }
-.oc-calculator-keypad .oc-workpad-equals:hover { background: #2c67ba; }
+.oc-workpad-sketch-actions button:not(:disabled):hover { background: #dae7ff; }
+.oc-calculator-keypad .oc-workpad-operator { color: var(--oc-blue-light); }
+.oc-calculator-keypad .oc-workpad-equals { grid-column: span 2; background: var(--oc-cobalt); color: #fff; font-size: 1.05rem; }
+.oc-calculator-keypad .oc-workpad-equals:hover { background: #144abf; }
 
 .oc-workpad-notes { display: grid; gap: 13px; }
 .oc-workpad-notes textarea { resize: vertical; min-height: 108px; }
@@ -156,7 +155,7 @@
 
 .oc-workpad-sketch-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
 .oc-workpad-sketch-actions button { min-height: 39px; border-radius: 7px; background: var(--oc-raised); color: var(--oc-text); padding: 4px 9px; font-size: .82rem; }
-.oc-workpad-sketch-actions button:disabled { color: #8f9eb5; }
+.oc-workpad-sketch-actions button:disabled { color: var(--oc-muted); }
 
 @media (min-width: 960px) {
   .oc-shell:has(.oc-workpad-dialog[open]) :is(.oc-diagnostic, .oc-lesson) {

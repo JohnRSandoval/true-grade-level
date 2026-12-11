@@ -8,8 +8,8 @@ type Stroke = Point[];
 function ink(canvas: HTMLCanvasElement, points: Stroke, previous?: Point) {
   const context = canvas.getContext("2d");
   if (!context || !points.length) return;
-  context.strokeStyle = "#a5d6ff";
-  context.fillStyle = "#a5d6ff";
+  context.strokeStyle = "#1f439d";
+  context.fillStyle = "#1f439d";
   context.lineWidth = 4;
   context.lineCap = "round";
   context.lineJoin = "round";

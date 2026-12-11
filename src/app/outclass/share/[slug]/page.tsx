@@ -25,7 +25,7 @@ export async function generateMetadata({ params }: ShareProps): Promise<Metadata
     ? (local ? "http://" : "https://") + host : undefined;
   const url = outclassCanonicalUrl("/share/" + slug, fallbackOrigin);
   const image = new URL(mapImagePath(slug), url);
-  const title = anonymousMapName(slug) + "’s Mastery Map";
+  const title = anonymousMapName(slug) + "’s Skill map";
   const description = `${publicPeakLabel(map.peakDelta, map.subjects)}. ${map.velocity} skills per week on Outclass.`;
   const alt = "Outclass mastery by subject";
   return {
@@ -42,12 +42,12 @@ export default async function PublicMasteryMap({ params }: ShareProps) {
   return (
     <main className="oc-public-map">
       <p className="oc-public-map-owner">{anonymousMapName(slug)}</p>
-      <h1>Mastery Map</h1>
+      <h1>Skill map</h1>
       <div className="oc-public-map-card">
         <MasteryHexChart grades={map.grades} subjects={map.subjects} />
         <dl>
-          <div><dt>Peak grade delta</dt><dd>{publicPeakLabel(map.peakDelta, map.subjects)}</dd></div>
-          <div><dt>Learning velocity</dt><dd>{map.velocity} skills/wk</dd></div>
+          <div><dt>Best result vs. starting grade</dt><dd>{publicPeakLabel(map.peakDelta, map.subjects)}</dd></div>
+          <div><dt>Skills improved</dt><dd>{map.velocity} per week</dd></div>
         </dl>
       </div>
       <BadgeShowcase badges={map.showcase} />

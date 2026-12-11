@@ -69,7 +69,9 @@ describe("Outclass lesson launch and transfer", () => {
     });
     const transfer = readTransferChoice(lesson.transfer[1])!;
     expect(transfer.prompt).not.toBe(question.prompt);
-    expect(transfer.options[transfer.correctIndex]).toBe(lesson.transfer[1].expectedResponse);
+    const [key, reasoning] = lesson.transfer[1].expectedResponse.split("\n");
+    expect(transfer.options[transfer.correctIndex]).toBe(key);
+    expect(reasoning).toBeTruthy();
     expect(new Set(transfer.options).size).toBe(4);
     expect(transfer.options).not.toContain(question.explanation);
   });

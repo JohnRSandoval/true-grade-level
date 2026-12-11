@@ -1,6 +1,10 @@
+import { exhibitFor } from "../study-exhibits";
 import { skillCheckCompanions } from "../skill-check-companions";
+import { skillCases } from "../skill-cases";
+import { caseFeedback } from "../case-feedback";
+import { skillPracticeSteps, starterPracticeSteps } from "../skill-practice-steps";
 import type { OutclassSkillNode } from "../types";
-import { isUsableGeneratedQuestion, lessonSchema, type Lesson, type LessonWidget, type Question } from "./schemas";
+import { balancedQuestion, lessonSchema, type Lesson, type LessonWidget, type Question } from "./schemas";
 import { seededSandbox, seededVisual } from "./simulations";
 import { formatTransferChoice } from "./transfer-choice";
 
@@ -11,25 +15,30 @@ export function bridgeConcept(source: OutclassSkillNode, target: OutclassSkillNo
   return stored ?? `Apply “${source.title}” to the new skill, “${target.title}.”`;
 }
 
+function authoredQuestions(slug: string, mentalMathOnly?: boolean | null) {
+  return [skillCheckCompanions[slug], ...(skillCases[slug] ?? [])].flatMap((probe, index) => {
+    if (!probe || exhibitFor(slug, index - 1)) return [];
+    const [prompt, answer, ...options] = probe;
+    const correctIndex = prompt.length % 4;
+    options.splice(correctIndex, 0, answer);
+    return [{ prompt, options, correctIndex, mentalMathOnly, estimatedSeconds: 45,
+      explanation: caseFeedback(slug, index - 1, answer),
+      transferHook: starterPracticeSteps[slug]?.[0] ?? "Identify the details that matter." }];
+  });
+}
+
 export function seededTransfer(
   slug: string, excludedPrompts: string[], questions: Question[], mentalMathOnly?: boolean | null,
 ) {
   const excluded = new Set(excludedPrompts.map(prompt => prompt.trim().toLowerCase()));
-  const companion = skillCheckCompanions[slug];
-  if (companion && !excluded.has(companion[0].toLowerCase())) {
-    const [prompt, answer, ...distractors] = companion;
-    const correctIndex = prompt.length % 4;
-    const options = [...distractors];
-    options.splice(correctIndex, 0, answer);
-    return formatTransferChoice({ prompt, options, correctIndex, mentalMathOnly }, [
-      "Recall how you used the target skill in the bridge.",
-      "Check which choice fits the details of this example.",
-    ]);
-  }
-  const question = questions.find(item => !excluded.has(item.prompt.toLowerCase()) && isUsableGeneratedQuestion(item));
-  return question ? formatTransferChoice(question, [
+  const [companion, ...cases] = authoredQuestions(slug, mentalMathOnly);
+  const question = [companion, ...questions, ...cases].find(item =>
+    item && !excluded.has(item.prompt.toLowerCase()) && balancedQuestion(item));
+  if (!question) return null;
+  const steps = starterPracticeSteps[slug];
+  return formatTransferChoice(question, steps ? [steps[0], steps[1]] : [
     "Apply the target skill to this example.", question.transferHook,
-  ]) : null;
+  ]);
 }
 
 export function seededLesson(
@@ -42,11 +51,19 @@ export function seededLesson(
   alternatives: Question[] = [],
 ): Lesson | null {
   const title = target.title;
+  // A saved item's choices remain fixed. Prefer a clean, independently authored
+  // alternative when building a new lesson from an older bank.
+  if (!balancedQuestion(anchor)) anchor = authoredQuestions(source.slug, anchor.mentalMathOnly).find(balancedQuestion) ?? anchor;
+  if (!balancedQuestion(practice)) {
+    const authored = authoredQuestions(target.slug, practice.mentalMathOnly);
+    practice = [...alternatives, ...authored.slice(1), ...authored.slice(0, 1)].find(balancedQuestion) ?? practice;
+  }
+  const steps = skillPracticeSteps(target);
   let widget: LessonWidget;
 
   switch (kind) {
     case "visual_bridge":
-      widget = seededVisual(target, concept, practice.explanation);
+      widget = seededVisual(target, concept, steps[2]);
       break;
     case "code_sandbox":
       widget = seededSandbox(target);
@@ -56,7 +73,7 @@ export function seededLesson(
         kind, title,
         instructions: "Critique this explanation. Add a concrete example and explain how you would apply the same idea to the new skill.",
         medium: target.subject_id === "arts" ? "visual_art" : "writing",
-        sample: practice.explanation,
+        sample: steps.join(". ") + ".",
         rubric: [
           { criterion: "Evidence", guidance: "Point to a detail that supports your interpretation." },
           { criterion: "Transfer", guidance: "Show how the familiar skill helps with the new example." },
@@ -65,13 +82,13 @@ export function seededLesson(
       break;
   }
 
-  const hints = [`Recall this idea from ${source.title.toLowerCase()}: ${anchor.explanation}`, concept];
-  const first = formatTransferChoice(practice, hints);
+  const first = formatTransferChoice(practice, [steps[0], steps[1]]);
+  if (kind === "studio_critique") first.prompt += "\nChoose an answer and explain which details support it.";
   const second = kind === "studio_critique"
     ? {
         prompt: `Give a different example where you could use “${target.title}.” Explain how you would check your reasoning.`,
         hints: ["Name a situation with a clear decision or outcome.", practice.transferHook],
-        expectedResponse: `Connect your example to this principle: ${practice.explanation}`,
+        expectedResponse: `Give a concrete example for “${title}.” Explain how to check it. ${steps[2]}.`,
       }
     : seededTransfer(target.slug, [anchor.prompt, practice.prompt], alternatives, practice.mentalMathOnly);
   if (!second) return null;

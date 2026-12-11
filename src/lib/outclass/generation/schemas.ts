@@ -1,3 +1,4 @@
+import { choiceQuality } from "../choice-quality";
 import { z } from "zod";
 import { MAX_OUTCLASS_GRADE, MIN_OUTCLASS_GRADE } from "../grades";
 import { isRunnableSandbox } from "../lessons/sandbox";
@@ -147,6 +148,19 @@ export function isUsableQuestion(item: Question): boolean {
 
 export function isUsableGeneratedQuestion(item: Question): boolean {
   return isUsableQuestion(item) && hasCorrectLinearSystemOption(item);
+}
+
+// Keep earlier in-flight items readable even when the editorial bar changes.
+export function balancedQuestion(item: Question) {
+  return isUsableGeneratedQuestion(item) && choiceQuality(item.options, item.correctIndex) >= 0.5;
+}
+
+export function balancedLesson(lesson: Lesson) {
+  if (!balancedQuestion(lesson.anchor)) return false;
+  return lesson.bridge.widget.kind === "studio_critique" || lesson.transfer.every(challenge => {
+    const choice = readTransferChoice(challenge);
+    return choice && choiceQuality(choice.options, choice.correctIndex) >= 0.5;
+  });
 }
 
 export function isUsableLesson(lesson: Lesson, kind: LessonWidget["kind"]): boolean {

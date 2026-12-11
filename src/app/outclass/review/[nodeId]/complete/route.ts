@@ -30,10 +30,12 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const suppliedId = z.uuid().safeParse(form?.get("item")).data;
   const selectionToken = form?.get("selection");
   const assigned = readOutclassSelection(learnerId, key, selectionToken);
-  if (due?.next_review_at !== scheduled || !suppliedId || (selectionToken && assigned?.[0] !== suppliedId)) {
+  const shuffled = assigned?.[0] === "review-v2";
+  const assignedId = shuffled ? assigned[1] : assigned?.length === 1 ? assigned[0] : null;
+  if (due?.next_review_at !== scheduled || !suppliedId || assignedId !== suppliedId) {
     return outclassAuthRedirect(dashboard + "?notice=review-unavailable");
   }
-  const item = await reviewQuestion(nodeId, assigned?.[0]);
+  const item = await reviewQuestion(nodeId, shuffled ? { learner: learnerId, receipt: key } : null, suppliedId);
   if (!item || item.id !== suppliedId) {
     return outclassAuthRedirect(dashboard + "?notice=review-unavailable");
   }

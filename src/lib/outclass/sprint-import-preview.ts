@@ -1,8 +1,9 @@
 import type { SprintResult } from "@/lib/sprint/contract";
 import { z } from "zod";
 import { dashboardBridges, graphForLearner } from "./dashboard";
+import { diagnosticProficiency } from "./diagnostic-mastery";
 import { subjectIds } from "./generation/schemas";
-import type { OutclassMasteryStatus, OutclassSkillNode, OutclassSubjectId, OutclassTransferEdge } from "./types";
+import type { OutclassSkillNode, OutclassSubjectId, OutclassTransferEdge } from "./types";
 
 export const sprintBaselineResponses = z.array(z.object({
   item_id: z.uuid(),
@@ -40,19 +41,12 @@ export function sprintImportSummary(result: SprintResult) {
   return { peak, focusSubjects: sprintImportFocus(result.responses) };
 }
 
-function sprintImportStates(responses: ImportEvidence[]) {
-  const counts = new Map<string, { correct: number; incorrect: number }>();
-  for (const { skill_node_id, correct } of responses) {
-    if (correct === null) continue;
-    const count = counts.get(skill_node_id) ?? { correct: 0, incorrect: 0 };
-    if (correct) count.correct++;
-    else count.incorrect++;
-    counts.set(skill_node_id, count);
-  }
-  return [...counts].map(([skill_node_id, { correct, incorrect }]) => {
-    const status: OutclassMasteryStatus = correct === 0 ? "gap" : incorrect === 0 ? "mastered" : "in_progress";
-    return { skill_node_id, status, mastery_prob: status === "mastered" ? .85 : status === "gap" ? .25 : .5 };
-  });
+export function sprintImportStates(responses: ImportEvidence[], nodes: OutclassSkillNode[]) {
+  const byId = new Map(nodes.map(node => [node.id, node]));
+  return diagnosticProficiency(responses.flatMap(response => {
+    const skill = byId.get(response.skill_node_id);
+    return skill?.subject_id === response.subject ? [{ ...response, prerequisiteIds: skill.prerequisite_ids }] : [];
+  }));
 }
 
 export function sprintImportPreview(result: SprintResult, nodes: OutclassSkillNode[], edges: OutclassTransferEdge[]) {
@@ -60,6 +54,6 @@ export function sprintImportPreview(result: SprintResult, nodes: OutclassSkillNo
 }
 
 export function sprintImportBridge(responses: ImportEvidence[], nodes: OutclassSkillNode[], edges: OutclassTransferEdge[]) {
-  const graph = graphForLearner(nodes, sprintImportStates(responses));
+  const graph = graphForLearner(nodes, sprintImportStates(responses, nodes));
   return dashboardBridges(graph, edges, sprintImportFocus(responses))[0] ?? null;
 }

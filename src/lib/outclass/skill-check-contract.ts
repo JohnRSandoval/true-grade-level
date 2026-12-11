@@ -12,6 +12,10 @@ export const checkSubmissionSchema = z.object({
   day: z.iso.date(), answers: z.array(choice).min(1).max(8), checkpoint: z.boolean().optional(), selection: z.string().min(1).max(750).optional(),
 });
 
+export function coverageCheckPath(nodeId: string, brandedHost: boolean) {
+  return skillCheckPath(nodeId, brandedHost) + "?mode=map";
+}
+
 export function skillCheckPath(nodeId: string, brandedHost: boolean, practiceStep?: number) {
   const check = outclassPath("/learn/check/" + nodeId, brandedHost);
   if (practiceStep === undefined) return check;

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { randomInt } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createGenerationProvider } from "../generation/provider";
 import { bridgeConcept } from "../generation/fallback";
@@ -10,7 +11,10 @@ import { readTransferChoice } from "../generation/transfer-choice";
 import { verifyStudioPass } from "../studio/service";
 import type { Database } from "../types";
 import { learnerSkillStates } from "../skill-evidence";
-import { bridgeActivity, bridgeChoice, currentPractice, guidedPractice, nextBridgeActivity } from "./guided";
+import { adaptPractice, bridgeActivity, bridgeChoice, currentLab, currentPractice, guidedPractice, nextBridgeActivity } from "./guided";
+import { checkNumberAnswer } from "./numbers";
+import { skillPracticeSteps } from "../skill-practice-steps";
+import { sequenceOrder } from "../adaptive-order";
 import { passesAnalogy, visualPairs } from "./checks";
 import { runStateSchema, type LessonStep, type LessonSubmission, type RunFeedback, type RunState } from "./contract";
 import { lessonDatabase, type LessonRunRow } from "./database";
@@ -47,11 +51,12 @@ export async function openLessonRun(db: Db, userId: string, route: LessonRoute, 
   const existing = await readLatestRun(db, userId, route);
   if (existing) {
     if (existing.stage < 5) return existing;
-    if (runStateSchema.parse(existing.state_json).mastery_status === "mastered") {
-      const current = await learnerSkillStates(db, userId, [route.targetId]);
-      if (current.error) throw current.error;
-      if (current.data[0]?.status !== "gap") return existing;
-    } else if (!restart) return existing;
+    const current = await learnerSkillStates(db, userId, [route.targetId]);
+    if (current.error) throw current.error;
+    const previous = runStateSchema.parse(existing.state_json);
+    const status = current.data[0]?.status ?? previous.mastery_status;
+    const reopened = status === "gap" && previous.mastery_status === "mastered" && previous.transfer_results.every(Boolean);
+    if (status === "mastered" || (!restart && !reopened)) return existing;
   }
 
   const requestSlot = await db.rpc("outclass_take_generation_request", { learner_id: userId });
@@ -68,11 +73,31 @@ export async function openLessonRun(db: Db, userId: string, route: LessonRoute, 
     user_grade: profile?.current_grade ?? null,
   }, createGenerationProvider());
 
-  const { data: nodes, error: nodeError } = await db.from("outclass_skill_nodes").select("id,slug")
+  const { data: nodes, error: nodeError } = await db.from("outclass_skill_nodes").select("id,slug,prerequisite_ids,grade_equivalent")
     .in("id", [route.sourceId, route.targetId]);
   if (nodeError) throw nodeError;
-  const slug = (id: string) => nodes.find(node => node.id === id)?.slug ?? "";
-  const guided = guidedPractice(slug(route.sourceId), slug(route.targetId), generated.lesson);
+  const source = nodes.find(node => node.id === route.sourceId);
+  const target = nodes.find(node => node.id === route.targetId);
+  if (!source || !target) throw new LessonRunError(404, "This skill is unavailable.");
+  const [evidence, prerequisites] = await Promise.all([
+    learnerSkillStates(db, userId, [target.id, ...target.prerequisite_ids]),
+    target.prerequisite_ids.length ? db.from("outclass_skill_nodes").select("id,slug,grade_equivalent")
+      .in("id", target.prerequisite_ids).lte("grade_equivalent", target.grade_equivalent) : { data: [], error: null },
+  ]);
+  if (evidence.error) throw evidence.error;
+  if (prerequisites.error) throw prerequisites.error;
+  const states = new Map(evidence.data.map(row => [row.skill_node_id, row]));
+  const targetState = states.get(target.id);
+  const priority = (id: string) => ({ gap: 0, in_progress: 1, unmapped: 2, mastered: 3 })[states.get(id)?.status ?? "unmapped"];
+  const [foundation] = prerequisites.data.sort((a, b) => priority(a.id) - priority(b.id)
+    || b.grade_equivalent - a.grade_equivalent || a.slug.localeCompare(b.slug));
+  const priorVariant = existing ? runStateSchema.parse(existing.state_json).guided?.plan?.variant : undefined;
+  const guided = guidedPractice(source.slug, target.slug, generated.lesson, {
+    foundation: foundation?.slug,
+    needsSupport: !!existing || targetState?.status === "gap" || (foundation && states.get(foundation.id)?.status === "gap"),
+    missedPrompts: targetState?.missedPrompts,
+    variant: priorVariant === undefined ? randomInt(4) : (priorVariant + randomInt(1, 4)) % 4,
+  });
   const { data, error } = await lessonDatabase(db).from("outclass_lesson_runs").insert({
     state_json: { guided, transfer_results: [] },
     source_node_id: route.sourceId,
@@ -94,6 +119,11 @@ export async function openLessonRun(db: Db, userId: string, route: LessonRoute, 
 function currentStep(lesson: Lesson, run: LessonRunRow, state: RunState): LessonStep {
   const { widget, concept } = lesson.bridge;
 
+  const lab = currentLab(run.stage, state.guided);
+  if (lab) {
+    const puzzleOrder = sequenceOrder(run.id + ":" + run.version, lab.concept, lab.pairs.length);
+    return { ...lab, puzzleOrder };
+  }
   const choice = bridgeChoice(lesson, run.stage, run.id, state.guided);
   if (choice) return run.stage === 1 || currentPractice(run.stage, state.guided)
     ? { kind: "anchor", choice: choice.publicChoice }
@@ -141,14 +171,15 @@ async function lessonForStage(db: Db, run: LessonRunRow) {
     ...lesson,
     bridge: {
       concept: linkedConcept,
-      widget: widget.kind === "visual_bridge" ? seededVisual(target, linkedConcept, lesson.transfer[0].expectedResponse)
+      widget: widget.kind === "visual_bridge" ? seededVisual(target, linkedConcept, skillPracticeSteps(target)[2])
         : seededSandbox(target),
     },
   };
 }
 
 async function ensureTransferQuestion(db: Db, run: LessonRunRow): Promise<LessonRunRow> {
-  if (currentPractice(run.stage, runStateSchema.parse(run.state_json).guided)) return run;
+  const guided = runStateSchema.parse(run.state_json).guided;
+  if (currentPractice(run.stage, guided)) return run;
   if ((run.stage !== 3 && run.stage !== 4) || run.widget === "studio_critique") return run;
   const lesson = lessonSchema.parse(run.payload_json);
   const index = run.stage - 3;
@@ -157,6 +188,8 @@ async function ensureTransferQuestion(db: Db, run: LessonRunRow): Promise<Lesson
   const sibling = lesson.transfer[1 - index];
   const replacement = await replacementTransfer(db, run.target_node_id, [
     lesson.anchor.prompt, readTransferChoice(sibling)?.prompt ?? sibling.prompt,
+    ...(guided?.lead ?? []).map(q => q.prompt),
+    ...(guided?.apply ?? []).flatMap(q => "prompt" in q ? [q.prompt] : []),
   ]);
   if (!replacement || !readTransferChoice(replacement)) {
     throw new LessonRunError(503, "This transfer question is temporarily unavailable.");
@@ -182,10 +215,20 @@ export async function showLessonRun(db: Db, userId: string, run: LessonRunRow) {
   run = await ensureTransferQuestion(db, run);
   const lesson = await lessonForStage(db, run);
   const state = runStateSchema.parse(run.state_json);
-  const { data: profile, error } = await db.from("outclass_profiles").select("xp").eq("user_id", userId).maybeSingle();
-  if (error) throw error;
+  const [profile, current] = await Promise.all([
+    db.from("outclass_profiles").select("xp").eq("user_id", userId).maybeSingle(),
+    run.stage === 5 ? learnerSkillStates(db, userId, [run.target_node_id]) : null,
+  ]);
+  if (profile.error || current?.error) throw profile.error || current?.error;
+  // The receipt is immutable, but a subsequent diagnostic, review, or transfer
+  // can reopen a lifetime mastery. Keep "Practice again" aligned with the map.
+  const latest = current?.data?.[0];
+  if (latest) {
+    state.mastery_status = latest.status;
+    state.mastery_prob = latest.mastery_prob;
+  }
   return {
-    runId: run.id, stage: run.stage, version: run.version, xp: profile?.xp ?? 0,
+    runId: run.id, stage: run.stage, version: run.version, xp: profile.data?.xp ?? 0,
     itemId: run.stage < 5 ? run.bank_item_id ?? undefined : undefined,
     activity: bridgeActivity(run.stage, state.guided), feedback: state.feedback,
     step: currentStep(lesson, run, state),
@@ -196,8 +239,20 @@ async function assess(
   db: Db, userId: string, run: LessonRunRow, lesson: Lesson, submission: LessonSubmission, state: RunState,
 ): Promise<RunFeedback | null> {
   const { widget } = lesson.bridge;
+  const lab = currentLab(run.stage, state.guided);
+  if (lab) {
+    if (submission.kind !== "visual") return null;
+    const correct = passesAnalogy(lab.widget, submission.mapping, submission.visited);
+    const mismatch = lab.pairs.find(pair => submission.mapping[pair.id] !== pair.id);
+    return { correct, message: correct ? lab.pairs.at(-1)!.observation
+      : mismatch ? `Revisit step ${mismatch.id + 1}, “${mismatch.cue}.” Which piece fits there?` : "Explore every step before continuing." };
+  }
   const choice = bridgeChoice(lesson, run.stage, run.id, state.guided);
   if (choice) {
+    if (submission.kind === "number" && choice.publicChoice.numberUnit !== undefined) {
+      const correct = checkNumberAnswer(submission.value, choice.publicChoice.options[choice.correct]);
+      return { correct, message: choice.explanation };
+    }
     if (submission.kind !== "choice" || submission.index >= choice.publicChoice.options.length) return null;
     return { correct: submission.index === choice.correct, message: choice.explanation };
   }
@@ -235,12 +290,12 @@ export async function submitLessonRun(
   const state = runStateSchema.parse(run.state_json);
   const feedback = await assess(db, userId, run, lesson, submission, state);
   if (!feedback) throw new LessonRunError(400, "This submission does not match the current exercise.");
-  if (!feedback.correct && (run.stage === 2 || submission.kind === "studio")) {
+  if (!feedback.correct && (run.stage === 2 || submission.kind === "studio" || submission.kind === "visual")) {
     return { run, stale: false, feedback };
   }
 
   const lessonDb = lessonDatabase(db);
-  if (run.stage === 4) {
+  if (run.stage === 4 && !currentPractice(run.stage, state.guided)) {
     const { data: finished, error } = await lessonDb.rpc("outclass_finish_lesson", {
       learner_id: userId, run_id: run.id, expected_version: version,
       passed: feedback.correct, feedback,
@@ -251,7 +306,7 @@ export async function submitLessonRun(
     return { run: latest, stale: !finished };
   }
 
-  const nextActivity = nextBridgeActivity(run.stage, state.guided);
+  const nextActivity = nextBridgeActivity(run.stage, adaptPractice(run.stage, state.guided, feedback.correct, lesson));
   const updatedState: RunState = {
     ...state, guided: nextActivity.guided,
     feedback,

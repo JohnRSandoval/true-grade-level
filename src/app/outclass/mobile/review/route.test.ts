@@ -22,7 +22,8 @@ describe("native retention review", () => {
     const response = await GET(request());
     expect(await response.json()).toEqual({ item: "item", prompt: "Which value?", options: ["3", "4"], selection: "signed", scheduled: "2026-12-01T00:00:00Z" });
     expect(mocks.due).toHaveBeenCalledWith({}, "child", id);
-    expect(mocks.seal).toHaveBeenCalledWith("child", "review-key", ["item"]);
+    expect(mocks.question).toHaveBeenCalledWith(id, { learner: "child", receipt: "review-key" });
+    expect(mocks.seal).toHaveBeenCalledWith("child", "review-key", ["review-v2", "item"]);
   });
   it("handles a review completed on another device before the button was tapped", async () => {
     mocks.due.mockResolvedValue(null);

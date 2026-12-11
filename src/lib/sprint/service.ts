@@ -1,16 +1,16 @@
 import "server-only";
 
-import { optionOrder, promptKey } from "@/lib/outclass/option-order";
+import { placementOrder } from "@/lib/outclass/adaptive-order";
+import { curriculumPosition, diagnosticBank, materializeProbe, varyPresentation } from "@/lib/outclass/diagnostic-bank";
+import { promptKey } from "@/lib/outclass/option-order";
 import { randomBytes, randomUUID } from "node:crypto";
 import {
-  initialDiagnosticTheta, mapSubjects, nextDiagnosticSubject, selectAdaptiveItem, subjectEstimates,
+  gradeWindow, initialDiagnosticTheta, mapSubjects, nextDiagnosticSubject, selectAdaptiveItem, subjectEstimates, withinWindow,
 } from "@/lib/outclass/adaptive";
 import { createOutclassAdminClient } from "@/lib/outclass/admin";
-import { isUsableGeneratedQuestion, questionSchema } from "@/lib/outclass/generation/schemas";
 import { MAX_OUTCLASS_GRADE } from "@/lib/outclass/grades";
 import { getOutclassSubjects } from "@/lib/outclass/subject-store";
 import { assessmentSubjects } from "@/lib/outclass/subjects";
-import type { OutclassSubjectId } from "@/lib/outclass/types";
 import { getPublicSkillMap } from "@/lib/pilot-diagnostic";
 import { SPRINT_SHARE_TOKEN, type SprintAnswer, type SprintAttempt, type SprintCommand,
   type SprintProgress, type SprintPublicMap, type SprintQuestion, type SprintResult, type SprintState,
@@ -80,35 +80,9 @@ export function scoreSprint(state: SprintState, durationMs: number): SprintResul
   };
 }
 
-async function calibratedQuestions(subject: OutclassSubjectId) {
+async function nextQuestion(attemptId: string, state: SprintState): Promise<SprintQuestion | null> {
   const db = createOutclassAdminClient();
   if (!db) throw new SprintError(503, "The 3-minute check is temporarily unavailable.");
-
-  const { data: nodes, error: nodeError } = await db.from("outclass_skill_nodes")
-    .select("id,title,grade_equivalent,tier").eq("subject_id", subject);
-  if (nodeError) throw nodeError;
-  if (!nodes.length) return [];
-  const skills = new Map(nodes.map(node => [node.id, node]));
-  const { data: rows, error } = await db.from("outclass_item_bank")
-    .select("id,skill_node_id,difficulty,payload_json")
-    .eq("item_type", "mcq").eq("is_selectable", true).eq("is_ai_generated", false)
-    .in("skill_node_id", [...skills.keys()]).order("id");
-  if (error) throw error;
-
-  return rows.flatMap(row => {
-    const item = questionSchema.safeParse(row.payload_json).data;
-    const skill = skills.get(row.skill_node_id);
-    if (!skill || !item || !isUsableGeneratedQuestion(item)) return [];
-    const { prompt, options, correctIndex, explanation } = item;
-    return [{
-      id: row.id, skillNodeId: skill.id, skillTitle: skill.title, subject, grade: skill.grade_equivalent,
-      difficulty: row.difficulty, tier: skill.tier, prompt, options, correctIndex, explanation,
-      mentalMathOnly: item.mentalMathOnly === true,
-    }];
-  });
-}
-
-async function nextQuestion(attemptId: string, state: SprintState): Promise<SprintQuestion | null> {
   const active = new Set(state.subjects.map(subject => subject.id));
   const perSubject = state.responses.length < state.subjects.length * 2 ? 2 : 3;
   const budget = mapSubjects(subject => active.has(subject) ? perSubject : 0);
@@ -117,11 +91,39 @@ async function nextQuestion(attemptId: string, state: SprintState): Promise<Spri
     budget[subject] = 0;
     const past = state.responses.filter(response => response.subject === subject);
     const seen = new Set(past.map(item => promptKey(item.prompt)));
-    const pool = (await calibratedQuestions(subject)).filter(item => !seen.has(promptKey(item.prompt)));
-    const item = selectAdaptiveItem(pool, estimates[subject].theta, state.grade, past, 10);
+    const { data: nodes, error: nodeError } = await db.from("outclass_skill_nodes")
+      .select("id,title,slug,subject_id,grade_equivalent,irt_difficulty,tier,prerequisite_ids").eq("subject_id", subject);
+    if (nodeError) throw nodeError;
+    if (!nodes.length) continue;
+    const bySkill = new Map(nodes.map(skill => [skill.id, skill]));
+    const history = past.map(response => {
+      const skill = bySkill.get(response.skill_node_id);
+      return skill ? { ...response, ...curriculumPosition(skill) } : response;
+    });
+    const theta = estimates[subject].theta;
+    const window = gradeWindow(theta, state.grade, history);
+    const nearby = nodes.filter(node => withinWindow(node.grade_equivalent, node.tier, window));
+    if (!nearby.length) continue;
+    const { data: rows, error } = await db.from("outclass_item_bank")
+      .select("id,skill_node_id,difficulty,payload_json,generation_key,is_selectable")
+      .eq("item_type", "mcq").eq("is_ai_generated", false)
+      .in("skill_node_id", nearby.map(node => node.id)).order("id");
+    if (error) throw error;
+    const pool = diagnosticBank(nearby, rows, "sprint").filter(item => !seen.has(promptKey(item.payload.prompt)));
+    const recent = new Set(past.slice(-2).map(item => promptKey(item.options[item.correctIndex])));
+    varyPresentation(pool, attemptId, new Set(), recent);
+    const select = (items: typeof pool) => selectAdaptiveItem(items, theta, state.grade, history, 10);
+    const candidate = select(pool);
+    if (!candidate) continue;
+    const item = await materializeProbe(db, candidate) ?? select(pool.filter(q => !q.draft));
     if (!item) continue;
-    const order = optionOrder(attemptId, state.responses.length, item.id, item.correctIndex, item.options.length);
-    return { ...item, options: order.map(i => item.options[i]), correctIndex: order.indexOf(item.correctIndex) };
+    const { id, skillNodeId, grade, tier, difficulty, payload } = item;
+    const { prompt, explanation, correctIndex, options } = payload;
+    const order = placementOrder(attemptId, state.responses.length, id, correctIndex, options.length);
+    return {
+      id, skillNodeId, subject, grade, tier, difficulty, prompt, explanation, skillTitle: bySkill.get(skillNodeId)!.title,
+      options: order.map(i => options[i]), correctIndex: order.indexOf(correctIndex), mentalMathOnly: payload.mentalMathOnly === true,
+    };
   }
   return null;
 }

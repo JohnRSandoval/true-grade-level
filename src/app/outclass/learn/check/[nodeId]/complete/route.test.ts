@@ -22,15 +22,20 @@ beforeEach(()=>{
   f.finish.mockImplementation(async (_db,_learner,_node,_key,correctCount,totalCount,misses)=>({correctCount,totalCount,misses}));
 });
 describe("server-graded skill path",()=>{
-  it("records an early miss for the active learner before revealing feedback",async()=>{
+  it.each(["check-v2", "check-v3"])("records a %s miss before revealing feedback",async version=>{
+    const assignment = [version, ...refs.slice(1)];
+    f.read.mockReturnValue(assignment);
     expect(await (await post([2])).json()).toEqual({feedback:{choice:2,correct:false,message:"Reason 0"}});
     expect(f.checkpoint.mock.calls[0].slice(1,4)).toEqual(["active-child",id,"daily"]);
-    expect(f.checkpoint.mock.calls[0][4]).toMatchObject({index:0,choice:2,correct:false,assignment:refs});
+    expect(f.checkpoint.mock.calls[0][4]).toMatchObject({index:0,choice:2,correct:false,assignment});
     expect(f.finish).not.toHaveBeenCalled();
   });
-  it("resumes the original evidence, refuses skipped questions and grades the final receipt once",async()=>{
+  it.each(["check-v2", "check-v3"])("resumes %s, refuses skipped questions and grades the final receipt once",async version=>{
+    const assignment = [version, ...refs.slice(1)];
+    f.read.mockReturnValue(assignment);
+    expect((await post([0,1,2,3],false)).status).toBe(400);
     expect((await post([0,1,2,3])).status).toBe(409);
-    const saved=[0,0,2].map((choice,index)=>({choice,index,correct:choice===index,assignment:refs,message:"Saved"}));
+    const saved=[0,0,2].map((choice,index)=>({choice,index,correct:choice===index,assignment,message:"Saved"}));
     f.saved.mockResolvedValue(saved);
     expect((await post([0,1,2,3])).status).toBe(409);
     expect(await (await post([0,0,2,3])).json()).toEqual({result:{correctCount:3,totalCount:4,
@@ -38,6 +43,13 @@ describe("server-graded skill path",()=>{
     f.existing.mockResolvedValue({correctCount:3,totalCount:4});
     expect(await (await post([0,0,2,3])).json()).toMatchObject({alreadySaved:true});
     expect(f.finish).toHaveBeenCalledTimes(1);
+  });
+  it("keeps a saved v2 checkpoint from being graded with the v3 shuffle",async()=>{
+    f.read.mockReturnValue(["check-v3", ...refs.slice(1)]);
+    f.saved.mockResolvedValue([{index:0,choice:0,assignment:refs}]);
+    expect((await post([0,1])).status).toBe(409);
+    expect(f.checkpoint).not.toHaveBeenCalled();
+    expect(f.finish).not.toHaveBeenCalled();
   });
   it("allows a previously issued two-question assignment to finish",async()=>{
     f.read.mockReturnValue([id]); f.select.mockResolvedValue({items:items.slice(0,2)});

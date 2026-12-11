@@ -15,8 +15,9 @@ export async function GET(request: Request) {
   try {
     const due = await dueReview(session.database, session.learnerId, id);
     if (!due?.next_review_at) return reply({ error: "This review is no longer due." }, 410);
-    const question = await reviewQuestion(id);
-    const selection = question && sealOutclassSelection(session.learnerId, reviewReceipt(id, due.next_review_at), [question.id]);
+    const receipt = reviewReceipt(id, due.next_review_at);
+    const question = await reviewQuestion(id, { learner: session.learnerId, receipt });
+    const selection = question && sealOutclassSelection(session.learnerId, receipt, ["review-v2", question.id]);
     if (!question || !selection) return reply({ error: "This review is temporarily unavailable." }, 503);
     return reply({ item: question.id, prompt: question.prompt, options: question.options, scheduled: due.next_review_at, selection });
   } catch {

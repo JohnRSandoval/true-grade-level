@@ -1,4 +1,7 @@
-import { foundationPath } from "@/lib/outclass/mastery-graph";
+import { strandFor } from "@/lib/outclass/strands";
+import { graphForLearner } from "@/lib/outclass/dashboard";
+import { strandProgress, subjectCoverage } from "@/lib/outclass/learning-plan";
+import { foundationPath, prerequisiteMastery } from "@/lib/outclass/mastery-graph";
 import { learnerSkillStates } from "@/lib/outclass/skill-evidence";
 import { getOutclassHost, getOutclassSession } from "@/lib/outclass/auth";
 import { createOutclassAdminClient } from "@/lib/outclass/admin";
@@ -20,14 +23,23 @@ export async function GET(request: Request) {
   const nodeId = new URL(request.url).searchParams.get("id");
   if (nodeId === null) {
     const [nodes, states] = await Promise.all([
-      session.database.from("outclass_skill_nodes").select("id,title,subject_id,grade_equivalent,prerequisite_ids").order("grade_equivalent").order("slug"),
+      session.database.from("outclass_skill_nodes").select("*").order("grade_equivalent").order("slug"),
       learnerSkillStates(session.database, learner),
     ]);
     if (nodes.error || states.error) return reply({ error: "Your skill map could not be loaded." }, 503);
-    const statuses = new Map(states.data.map(state => [state.skill_node_id, state]));
-    const skills = nodes.data.map(node => ({ ...node, status: statuses.get(node.id)?.status ?? "unmapped",
-      missedPrompts: statuses.get(node.id)?.missedPrompts }));
-    return reply({ skills: skills.map(skill => ({ ...skill, foundation: foundationPath(skills, skill.id) })) });
+    const skills = graphForLearner(nodes.data, states.data);
+    const after = new URL(request.url).searchParams.get("after");
+    if (after !== null) {
+      const last = skills.find(n => n.id === after);
+      if (!last) return reply({ error: "Unknown skill." }, 400);
+      return reply({ coverage: subjectCoverage(skills, last.subject_id, last.grade_equivalent, last.id) });
+    }
+    const evidence = prerequisiteMastery(skills);
+    return reply({ strands: strandProgress(skills, evidence), skills: skills.map(skill => ({
+      id: skill.id, title: skill.title, subject_id: skill.subject_id, grade_equivalent: skill.grade_equivalent,
+      prerequisite_ids: skill.prerequisite_ids, status: skill.status, missedPrompts: skill.missedPrompts,
+      strand: strandFor(skill.slug), evidence: evidence.get(skill.id)?.status, foundation: foundationPath(skills, skill.id),
+    })) });
   }
   if (!z.uuid().safeParse(nodeId).success) return reply({ error: "Unknown skill." }, 400);
   const db = createOutclassAdminClient();

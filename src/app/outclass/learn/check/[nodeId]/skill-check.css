@@ -7,6 +7,8 @@
 .oc-check-body .oc-check-kicker { color: var(--oc-blue-light); font-size: .83rem; font-weight: 650; }
 .oc-check-progress { display: grid; gap: 7px; color: var(--oc-muted); font-size: .85rem; }
 .oc-check-actions, .oc-check-answers { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.oc-check-actions > p { flex-basis: 100%; font-size: .92rem; color: var(--oc-muted); }
+.oc-check-actions > .oc-button { min-width: 0; max-width: 100%; }
 .oc-check-answers { align-items: start; flex-direction: column; }
 .oc-check-answers > .oc-button { align-self: end; margin-top: 10px; }
 .oc-check-body [role="alert"] { color: #ad303b; }
@@ -15,3 +17,14 @@
 .oc-practice-example summary { color: var(--oc-blue-light); cursor: pointer; font-weight: 650; min-height: 44px; padding-block: 9px; }
 .oc-practice-example p { color: var(--oc-muted); line-height: 1.55; margin-block: 6px; }
 .oc-practice-example strong { display: block; margin-block: 6px; }
+#oc-practice-idea {
+  width: 100%;
+  border: 1px solid var(--oc-line);
+  border-radius: 12px;
+  padding: 14px;
+  font: inherit;
+  color: inherit;
+  background: var(--oc-canvas);
+  resize: vertical;
+}
+.oc-check-body > .oc-lesson-widget { display: grid; gap: 16px; }

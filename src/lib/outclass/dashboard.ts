@@ -1,4 +1,6 @@
-import { foundationPath } from "./mastery-graph";
+import { prerequisiteMastery } from "./mastery-graph";
+import { dependentSkills } from "./learning-plan";
+import { strandFor } from "./strands";
 import { MAX_OUTCLASS_GRADE, MIN_OUTCLASS_GRADE } from "./grades";
 import { lessonRouteId } from "./lessons/route-id";
 import { outclassPath } from "./routing";
@@ -78,10 +80,20 @@ export function dashboardGrades(
     const sampled = diagnosticGrades(sprint, subjects);
     for (const { id } of subjects) grades[id] ??= sampled[id];
   }
-  for (const node of nodes) {
-    if (node.status === "mastered" && Object.hasOwn(grades, node.subject_id)) {
-      grades[node.subject_id] = Math.max(grades[node.subject_id] ?? 0, node.grade_equivalent);
+  // An isolated advanced skill is a strength, not evidence of an entire
+  // subject at that level. Larger jumps need support from a second strand.
+  for (const subject of Object.keys(grades)) {
+    const byStrand = new Map<string, number>();
+    for (const node of nodes) {
+      if (node.subject_id !== subject || node.status !== "mastered") continue;
+      const key = strandFor(node.slug).id;
+      byStrand.set(key, Math.max(byStrand.get(key) ?? 0, node.grade_equivalent));
     }
+    const [peak, corroborated] = [...byStrand.values()].sort((a, b) => b - a);
+    if (peak === undefined) continue;
+    const estimate = grades[subject];
+    if (estimate === null) grades[subject] = corroborated ?? peak;
+    else grades[subject] = Math.max(estimate, Math.min(peak, estimate + 1), corroborated ?? 0);
   }
   return grades;
 }
@@ -128,11 +140,15 @@ const priority: Record<OutclassMasteryStatus, number> = { gap: 0, in_progress: 1
 
 export function dashboardBridges(nodes: DashboardNode[], edges: OutclassTransferEdge[], focus: OutclassSubjectId[]) {
   const byId = new Map(nodes.map(node => [node.id, node]));
+  const evidence = prerequisiteMastery(nodes);
+  const blocked = dependentSkills(nodes);
+  const ready = (target: DashboardNode) => target.status !== "mastered" && !blocked.has(target.id)
+    && evidence.get(target.id)?.status !== "inferred_mastered";
   const candidates: DashboardBridge[] = [];
   for (const edge of edges) {
     const source = byId.get(edge.source_node_id);
     const target = byId.get(edge.target_node_id);
-    if (source?.status === "mastered" && target && target.status !== "mastered") {
+    if (source?.status === "mastered" && target && ready(target)) {
       candidates.push({ source, target, concept: edge.bridge_concept, widget: edge.recommended_widget });
     }
   }
@@ -140,7 +156,7 @@ export function dashboardBridges(nodes: DashboardNode[], edges: OutclassTransfer
   // A prerequisite can support a same-subject bridge when there is no mastered transfer edge.
   const explicitTargets = new Set(candidates.map(bridge => bridge.target.id));
   for (const target of nodes) {
-    if (target.status === "mastered" || explicitTargets.has(target.id)) continue;
+    if (!ready(target) || explicitTargets.has(target.id)) continue;
     const source = target.prerequisite_ids.map(id => byId.get(id))
       .filter((node): node is DashboardNode => node?.status === "mastered")
       .sort((left, right) => right.grade_equivalent - left.grade_equivalent)[0];
@@ -150,10 +166,8 @@ export function dashboardBridges(nodes: DashboardNode[], edges: OutclassTransfer
     });
   }
 
-  const blocked = new Set(nodes.filter(node => node.status !== "mastered" && foundationPath(nodes, node.id).length > 0).map(n => n.id));
   const sorted = candidates.sort((left, right) =>
-    Number(blocked.has(left.target.id)) - Number(blocked.has(right.target.id))
-    || priority[left.target.status] - priority[right.target.status]
+    priority[left.target.status] - priority[right.target.status]
     || Number(focus.includes(right.target.subject_id)) - Number(focus.includes(left.target.subject_id))
     || Number(right.source.subject_id !== right.target.subject_id) - Number(left.source.subject_id !== left.target.subject_id)
     || Math.abs(left.target.grade_equivalent - left.source.grade_equivalent)

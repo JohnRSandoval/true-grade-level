@@ -1,3 +1,4 @@
+import { diagnosticExhibit } from "../diagnostic-bank";
 import { learnerSkillStates } from "../skill-evidence";
 import { createHash, randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -6,7 +7,7 @@ import { formatGradeEquivalent } from "../grades";
 import { bridgeConcept, seededLesson, seededTransfer } from "./fallback";
 import { getValidatedGeneration, type GenerationProvider } from "./provider";
 import {
-  isUsableGeneratedQuestion, isUsableLesson, isUsableQuestion, lessonSchema, lessonSchemaForWidget,
+  balancedLesson, balancedQuestion, isUsableGeneratedQuestion, isUsableLesson, isUsableQuestion, lessonSchema, lessonSchemaForWidget,
   publicQuestionSchema, questionBatchSchema, questionSchema,
   type Lesson, type LessonRequest, type Question, type QuestionRequest,
 } from "./schemas";
@@ -51,7 +52,13 @@ async function bankQuestions(db: Db, node: string, { band, fallback, includeUnav
 
   const { data, error } = await query.order("id");
   if (error) throw error;
-  return questionRows(data);
+  // Anchor and transfer payloads have no figure slot. Cases that depend on
+  // a chart stay in diagnostics and guided probes, where the figure travels
+  // with the prompt. Keep the original authored example first for a lesson.
+  const rows = questionRows(data);
+  if (!fallback) return rows;
+  return rows.filter(row => !diagnosticExhibit(row.generation_key)).sort((a, b) =>
+    Number(!!b.generation_key?.startsWith("starter:")) - Number(!!a.generation_key?.startsWith("starter:")));
 }
 
 export async function replacementTransfer(db: Db, targetId: string, excludedPrompts: string[]) {
@@ -92,7 +99,7 @@ export async function generateQuestion(db: Db, request: QuestionRequest, provide
   if (node.subject_id !== request.subject_id) throw new GenerationError(400, "Subject does not match the skill node.");
 
   const band = questionDifficultyBand(request.target_difficulty);
-  const unseen = (rows: QuestionRow[]) => rows.filter(row => row.is_selectable && !request.exclude_item_ids.includes(row.id));
+  const unseen = (rows: QuestionRow[]) => rows.filter(row => row.is_selectable && !request.exclude_item_ids.includes(row.id) && balancedQuestion(row.payload));
   let available = unseen(await bankQuestions(db, node.id, { band }));
   if (available.length >= 3) return presentQuestion(available[0], "cache");
 
@@ -112,7 +119,7 @@ export async function generateQuestion(db: Db, request: QuestionRequest, provide
         difficulty: band,
         calibration: "Difficulty is an initial IRT estimate. -3 is introductory, 0 is typical for the skill, +3 is challenging.",
         excludePrompts: [...seenPrompts].slice(0, 36),
-      }, ({ items }) => items.length === needed && items.every(isUsableGeneratedQuestion)
+      }, ({ items }) => items.length === needed && items.every(balancedQuestion)
         && new Set(items.map(item => item.prompt.toLowerCase())).size === items.length
         && items.every(item => !seenPrompts.has(item.prompt.toLowerCase())));
       if (!output) return null;
@@ -164,7 +171,7 @@ async function cachedLesson(db: Db, source: string, target: string, widget: Less
   if (error) throw error;
   for (const item of data) {
     const parsed = lessonSchema.safeParse(item.payload_json);
-    if (parsed.success && isUsableLesson(parsed.data, widget)) {
+    if (parsed.success && isUsableLesson(parsed.data, widget) && balancedLesson(parsed.data)) {
       return { id: item.id, lesson: parsed.data, source: "cache" };
     }
   }
@@ -230,7 +237,7 @@ export async function generateLesson(
       const expectedVisual = widget === "visual_bridge" ? seededVisual(target, concept, concept).visualType : null;
       const generatedLesson = await getValidatedGeneration(
         provider, lessonSchemaForWidget(widget), widget === "code_sandbox" ? "outclass_code_lesson" : "outclass_lesson", input,
-        value => isUsableLesson(value, widget)
+        value => isUsableLesson(value, widget) && balancedLesson(value)
           && (!expectedVisual || expectedVisual === "evidence_board"
             || ("visualType" in value.bridge.widget && value.bridge.widget.visualType === expectedVisual)),
       );

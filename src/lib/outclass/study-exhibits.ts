@@ -17,6 +17,31 @@ function print(title: string, shapes: ("circle" | "square" | "triangle")[], size
   })) };
 }
 const exhibits: Record<string, StudyExhibit> = {
+  "math-subtraction:1": plot("bars", "Shell collections", "shells", ["Ben", "Ava"], [12, 8]),
+  "math-place-value:0": plot("bars", "Base-ten blocks", "blocks", ["Hundreds", "Tens", "Ones"], [3, 2, 5]),
+  "math-regrouping:0": plot("bars", "Class reading log", "pages", ["Monday", "Tuesday"], [38, 27]),
+  "math-factors:1": plot("bars", "Flowers to share", "flowers", ["Red", "White"], [18, 30]),
+  "math-fraction-units:0": { kind: "motif", title: "Paper strip", axis: "section", points:
+    Array.from({ length: 5 }, (_, i) => ({
+      label: "Section " + (i + 1), value: 1, shape: "square", color: i < 2 ? "#24478F" : "#DCE1EC",
+    })) },
+  "math-decimals:0": plot("bars", "Four amounts", "hundredths", ["0.82", "0.28", "0.80", "0.78"], [82, 28, 80, 78]),
+  "math-percents:1": plot("bars", "Club size", "members", ["Before", "After"], [40, 50]),
+  "math-slope:0": plot("line", "Tank volume", "L", ["1 min", "4 min"], [14, 8]),
+  "math-slope:1": plot("line", "Two points on a line", "units high", ["x = −2", "x = 3"], [4, 4]),
+  "math-exponential-growth:0": plot("bars", "A growing pattern", "tiles", ["Step 0", "Step 1", "Step 2"], [3, 9, 27]),
+  "math-perimeter:0": plot("bars", "Triangle sides", "m", ["Side A", "Side B", "Side C"], [5, 6, 8]),
+  "math-rectangle-area:0": plot("bars", "Mural rows", "tiles", ["Row 1", "Row 2", "Row 3", "Row 4", "Row 5"], [8, 8, 8, 8, 8]),
+  "math-volume:0": plot("bars", "Layers in the block", "cubes", ["Bottom", "Layer 2", "Layer 3", "Top"], [8, 8, 8, 8]),
+  "math-similarity:0": plot("bars", "Shadows at noon", "m", ["Post shadow", "Tree shadow"], [3, 12]),
+  "math-mean:0": plot("bars", "Pages read each day", "pages", ["Day 1", "Day 2", "Day 3"], [4, 6, 11]),
+  "math-median:0": plot("bars", "Time spent in line", "min", ["A", "B", "C", "D"], [2, 10, 4, 16]),
+  "math-median:1": plot("bars", "Original scores", "points", ["A", "B", "C", "D", "E"], [3, 3, 5, 8, 9]),
+  "math-simple-probability:0": plot("bars", "Spinner sectors", "sectors", ["Blue", "Red", "Gold"], [2, 3, 5]),
+  "math-integrals:0": plot("line", "Speed over time", "m/s", ["0 s", "1 s", "2 s", "3 s"], [2, 4, 6, 8]),
+  "science-density:0": plot("bars", "Equal-volume samples", "g", ["A", "B", "C"], [14, 21, 18]),
+  "engineering-loops:0": plot("bars", "Moves between turns", "steps", ["Move 1", "Move 2", "Move 3", "Move 4"], [5, 5, 5, 5]),
+  "arts-meter:1": plot("bars", "Accents over eight beats", "relative loudness", ["1","2","3","4","5","6","7","8"], [3,1,3,1,3,1,3,1]),
   "math-count-and-compare:1": plot("bars", "Two rows of counters", "counters", ["Red","Blue"], [6,4]),
   "math-addition-within-twenty:0": plot("bars", "Reading log", "pages", ["Before lunch","After lunch"], [8,7]),
   "math-equal-groups:0": plot("bars", "Chalk in four boxes", "sticks", ["A","B","C","D"], [3,3,3,3]),

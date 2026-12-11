@@ -3,7 +3,7 @@
 import { ArrowUp, ArrowUpRight, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import type { SubjectGrades } from "@/lib/outclass/dashboard";
-import { rankedPlacements } from "@/lib/outclass/otto";
+import { tutorStarters } from "@/lib/outclass/tutor";
 import { outclassPath } from "@/lib/outclass/routing";
 import { OttoMascot } from "./OttoMascot";
 
@@ -17,7 +17,7 @@ type StudyContext = {
   totalCount?: number;
   grades?: SubjectGrades;
 };
-type Turn = { role: "user" | "assistant"; content: string };
+type Turn = { role: "user" | "assistant"; content: string; guide?: boolean };
 
 export function OttoCompanionDrawer(props: StudyContext) {
   const [open, setOpen] = useState(false);
@@ -29,19 +29,17 @@ export function OttoCompanionDrawer(props: StudyContext) {
   </>;
 }
 
-function Chat({ brandedHost, stage, title, skillId, material, correctCount, totalCount, grades, close }: StudyContext & { close: () => void }) {
+function Chat({ brandedHost, stage, title, skillId, material, correctCount, totalCount, close }: StudyContext & { close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const end = useRef<HTMLDivElement>(null);
   const request = useRef<AbortController | null>(null);
-  const placements = useRef<Promise<SubjectGrades> | null>(null);
   const heading = useId();
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [retryable, setRetryable] = useState(false);
-  const starters = ["Explain using my strongest subject", "Give me a real-world example",
-    stage === "result" && correctCount !== (totalCount ?? 2) ? "Why did I miss this?" : stage === "practice" ? "Give me a small hint" : "What should I try next?"];
+  const starters = tutorStarters(stage, correctCount, totalCount);
 
   useEffect(() => {
     dialog.current?.showModal();
@@ -57,19 +55,13 @@ function Chat({ brandedHost, stage, title, skillId, material, correctCount, tota
     setError("");
     setRetryable(false);
     try {
-      if (!grades && !placements.current) {
-        // Lesson pages load placements only when a learner actually asks a question.
-        placements.current = fetch(outclassPath("/onboarding/mobile", brandedHost), { signal: controller.signal, cache: "no-store" })
-          .then(async r => r.ok ? (await r.json()).grades ?? {} : {}).catch(() => ({}));
-      }
-      const map = grades ?? await placements.current ?? {};
       // This alias of /api/outclass/companion receives the session cookie on the shared host.
       const response = await fetch(brandedHost ? "/api/outclass/companion" : "/outclass/api/companion", {
         method: "POST", signal: controller.signal, headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ companion_name: "Otto", skill_node_id: skillId ?? null,
-          strengths: rankedPlacements(map).slice(0, 3),
+          strengths: [],
           context: { stage, material: (material ?? title).slice(0, 1600), correct_count: correctCount, total_count: totalCount },
-          turns: next.slice(-13) }),
+          turns: next.slice(-13).map(({ role, content }) => ({ role, content })) }),
       });
       const body = await response.json();
       if (!response.ok || typeof body.reply !== "string" || !body.reply.trim()) {
@@ -77,7 +69,7 @@ function Chat({ brandedHost, stage, title, skillId, material, correctCount, tota
         setError(body.error || "Otto couldn’t finish that reply.");
         return;
       }
-      setTurns([...next, { role: "assistant", content: body.reply }]);
+      setTurns([...next, { role: "assistant", content: body.reply, guide: body.source === "guide" }]);
     } catch {
       if (!controller.signal.aborted) { setError("Couldn’t reach Otto. Check your connection and try again."); setRetryable(true); }
     } finally {
@@ -109,7 +101,7 @@ function Chat({ brandedHost, stage, title, skillId, material, correctCount, tota
             <button key={text} onClick={() => send(text)}>{text}<ArrowUpRight size={16} /></button>)}</div></>}
         <div role="log" aria-label="Conversation" aria-live="polite">{turns.map((turn, i) =>
           <div className="oc-chat-turn" data-role={turn.role} key={i}>
-            <strong>{turn.role === "user" ? "You" : "Otto"}</strong><p>{turn.content}</p>
+            <strong>{turn.role === "user" ? "You" : turn.guide ? "Study guide · AI unavailable" : "Otto"}</strong><p>{turn.content}</p>
           </div>)}</div>
         {busy && <p role="status">Otto is thinking…</p>}
         {error && <div className="oc-chat-error" role="alert">{error} {retryable &&

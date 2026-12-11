@@ -22,10 +22,18 @@ beforeEach(() => {
   m.rpc.mockResolvedValue({ data: true });
   m.provider.mockResolvedValue({ reply: "Consider a bridge built from equal beams." });
   m.from.mockImplementation((table: string) => {
+    const data = table === "outclass_skill_nodes" ? [
+      { id: "80518a44-bb4b-47e7-ae18-da42e120af37", title: "Unit rates", slug: "math-ratios", subject_id: "math", grade_equivalent: 7, prerequisite_ids: ["fraction"] },
+      { id: "fraction", title: "Fractions", slug: "math-fractions", subject_id: "math", grade_equivalent: 6, prerequisite_ids: [] },
+      { id: "chart", title: "Read a graph", slug: "math-linear-graphs", subject_id: "math", grade_equivalent: 8, prerequisite_ids: [] },
+    ] : [
+      { skill_node_id: "chart", status: "mastered", mastery_prob: 0.92 },
+      { skill_node_id: "fraction", status: "gap", mastery_prob: 0.22 },
+    ];
     const q = {
-      select: () => q, eq: (key: string, value: string) => { m.filter(table, key, value); return q; }, order: () => q,
-      limit: () => ({ data: [{ outclass_skill_nodes: { title: "Read a graph" } }] }),
-      maybeSingle: () => ({ data: { title: "Unit rates", subject_id: "math" } }), single: () => ({ data: profile }),
+      data, select: () => q, eq: (key: string, value: string) => { m.filter(table, key, value); return q; }, order: () => q,
+      limit: () => q, maybeSingle: () => ({ data: { completed_at: null, subject_scores_json: { math: { grade_equivalent: 6 } } } }),
+      single: () => ({ data: profile }),
     };
     return q;
   });
@@ -47,7 +55,9 @@ it("uses the active learner's mastery and keeps profile details out of the provi
   expect(m.filter).toHaveBeenCalledWith("outclass_user_skill_states", "user_id", "active");
   expect(m.rpc).toHaveBeenCalledWith("outclass_take_generation_request", { learner_id: "active" });
   expect(m.provider.mock.calls[0][2]).toMatchObject({ skill: { title: "Unit rates" }, mastered_skills: [{ title: "Read a graph" }] });
-  expect(JSON.stringify(m.provider.mock.calls[0][2])).not.toContain("high_school");
+  const payload = m.provider.mock.calls[0][2];
+  expect(payload).toMatchObject({ subject_placements: [{ subject: "math", grade: 6 }], blocking_gap: "Fractions" });
+  expect(JSON.stringify(payload)).not.toMatch(/high_school|80518a44|engineering/);
 });
 it("holds guardian-linked profiles until child chat is enabled and honors the generation quota", async () => {
   vi.stubEnv("OUTCLASS_COMPANION_CHILD_CHAT_ENABLED", "false");
@@ -72,4 +82,13 @@ it("returns a JSON retry response when the provider stalls", async () => {
   } finally {
     vi.useRealTimers();
   }
+});
+
+it("provides a labeled study guide with no model answer when generation fails", async () => {
+  m.provider.mockRejectedValueOnce(new Error("unavailable"));
+  const response = await request();
+  expect(await response.json()).toMatchObject({ source: "guide", reply: expect.stringContaining("Fractions") });
+  m.provider.mockResolvedValueOnce({ reply: "" });
+  const hint = await request({ context: { stage: "practice", material: "What is 12 / 4?" } });
+  expect(await hint.json()).toMatchObject({ source: "guide", reply: expect.not.stringContaining("12 / 4") });
 });

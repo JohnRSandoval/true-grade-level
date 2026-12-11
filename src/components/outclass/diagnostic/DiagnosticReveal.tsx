@@ -40,12 +40,18 @@ export function DiagnosticReveal({ view, dashboard, subjects, brandedHost }: {
         </figure>
         <dl className="oc-diagnostic-scores">
           {subjects.map(({ id: subject, title }) => {
-            const grade = result.scores[subject].grade_equivalent;
+            const score = result.scores[subject];
+            const grade = score.grade_equivalent;
+            const range = score.grade_range?.map(n => formatGradeEquivalent(n).replaceAll(" ", "\u00a0"));
+            const band = range && [...new Set(range)].join(" to ");
             const delta = deltaLabel(grade, view.reportedGrade);
             return (
               <div key={subject}>
                 <dt>{title}</dt>
-                <dd><span className="oc-nowrap">{grade === null ? "Not assessed" : formatGradeEquivalent(grade)}</span>{delta && <small>{delta}</small>}</dd>
+                <dd><span className="oc-nowrap">{grade === null ? "Not assessed" : formatGradeEquivalent(grade)}</span>{grade !== null && score.confidence && band
+                  ? <><small>{score.confidence === "preliminary" ? "Early estimate" : score.confidence === "supported" ? "Supported estimate" : "Developing estimate"} · {band}</small>
+                    {!!score.available_strands && <small>{score.sampled_strands ?? 0} of {score.available_strands} topics checked</small>}</>
+                  : delta && <small>{delta}</small>}</dd>
               </div>
             );
           })}

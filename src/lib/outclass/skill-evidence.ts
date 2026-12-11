@@ -1,11 +1,17 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import { createOutclassAdminClient } from "./admin";
+import { lessonDatabase } from "./lessons/database";
 import type { Database, OutclassUserSkillState } from "./types";
 
 type SkillState = Pick<OutclassUserSkillState, "skill_node_id" | "status" | "mastery_prob" | "updated_at"> & { missedPrompts?: string[] };
 const measuredSkills = z.array(z.object({ id: z.string(), probability: z.number(),
   status: z.enum(["mastered", "gap", "in_progress", "unmapped"]), missed: z.array(z.string()) }));
 const directEvidence = z.object({ nodeId: z.string(), misses: z.array(z.object({ prompt: z.string() })) });
+const lessonEvidence = z.object({
+  id: z.string(), target_node_id: z.string(), results: z.tuple([z.boolean(), z.boolean()]),
+  first: z.string().nullish(), second: z.string().nullish(),
+});
 
 // The progress ledger retains lifetime mastery for rewards. A newer direct check can reopen the learning gap.
 // The state and its receipt share the database transaction timestamp, so a subsequent mastery supersedes the gap.
@@ -17,12 +23,18 @@ export async function learnerSkillStates(db: SupabaseClient<Database>, learner: 
   const states: SkillState[] = data;
   const times = [...new Set(states.map(s => s.updated_at).filter(Boolean))];
   const diagnosticTimes = new Map<string, string>();
+  const lessonTimes = new Map<string, string>();
   const byNode = new Map(states.map(s => [s.skill_node_id, s]));
   for (let i = 0; i < times.length; i += 40) {
     const events = await db.from("outclass_progress_events").select("occurred_at,context,kind,event_key")
       .eq("user_id", learner).in("occurred_at", times.slice(i, i + 40));
     if (events.error) return { data: null, error: events.error };
     for (const event of events.data) {
+      if (event.kind === "lesson" && event.event_key.startsWith("lesson:")) {
+        const runId = z.uuid().safeParse(event.event_key.slice("lesson:".length)).data;
+        if (runId) lessonTimes.set(runId, event.occurred_at);
+        continue;
+      }
       if (event.kind === "diagnostic" && event.event_key.startsWith("diagnostic:")) {
         diagnosticTimes.set(event.event_key.slice("diagnostic:".length), event.occurred_at);
         continue;
@@ -39,6 +51,26 @@ export async function learnerSkillStates(db: SupabaseClient<Database>, learner: 
         state.mastery_prob = Math.min(state.mastery_prob, 0.74);
         state.missedPrompts = check.misses.map(miss => miss.prompt);
       }
+    }
+  }
+  // Lesson runs are private to the scoring service. Only inspect the completed runs
+  // identified by this learner's visible receipts, projecting no grading keys.
+  const runs = [...lessonTimes.keys()];
+  const admin = runs.length ? createOutclassAdminClient() : null;
+  for (let i = 0; admin && i < runs.length; i += 40) {
+    const records = await lessonDatabase(admin).from("outclass_lesson_runs")
+      .select("id,target_node_id,results:state_json->transfer_results,first:payload_json->transfer->0->>prompt,second:payload_json->transfer->1->>prompt")
+      .eq("user_id", learner).eq("stage", 5).in("id", runs.slice(i, i + 40));
+    if (records.error) return { data: null, error: records.error };
+    for (const row of records.data) {
+      const lesson = lessonEvidence.safeParse(row).data;
+      if (!lesson || lesson.results.every(Boolean)) continue;
+      const state = byNode.get(lesson.target_node_id);
+      if (!state || state.updated_at !== lessonTimes.get(lesson.id)) continue;
+      state.status = "gap";
+      state.mastery_prob = Math.min(state.mastery_prob, 0.74);
+      state.missedPrompts = [lesson.first, lesson.second].flatMap((prompt, index) =>
+        prompt && !lesson.results[index] ? [prompt.split(/\r?\n1\.\s/)[0].trim()] : []);
     }
   }
   const sessions = [...diagnosticTimes.keys()];

@@ -1,0 +1,55 @@
+.oc-missions {
+  min-width: 0;
+  padding: clamp(18px, 2.5vw, 30px);
+  border: 1px solid var(--oc-line);
+  border-radius: 22px;
+  background: var(--oc-surface);
+  box-shadow: var(--oc-shadow);
+}
+.oc-quest-levels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  margin-block: 18px;
+}
+.oc-quest-levels li { display: flex; gap: 10px; color: var(--oc-blue-light); }
+.oc-quest-levels li:nth-child(2) { color: #067a60; }
+.oc-quest-levels li:nth-child(3) { color: #8344ba; }
+.oc-quest-levels svg { flex: none; }
+.oc-quest-levels li div { flex: 1; display: grid; gap: 4px; font-size: .88rem; }
+.oc-quest-levels progress { appearance: none; background: var(--oc-raised); color: inherit; width: 100%; height: 6px; border: 0; border-radius: 5px; overflow: hidden; }
+.oc-quest-levels progress::-webkit-progress-bar { background: var(--oc-raised); }
+.oc-quest-levels progress::-webkit-progress-value { background: currentColor; }
+.oc-quest-levels progress::-moz-progress-bar { background: currentColor; }
+.oc-missions small, .oc-quest > span:first-child, .oc-topic-progress { font-size: .81rem; color: var(--oc-muted); }
+.oc-quest {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.65fr) auto;
+  align-items: center;
+  gap: 8px 20px;
+  padding-block: 15px;
+  font-size: .94rem;
+  font-weight: 620;
+  line-height: 1.4;
+  border-top: 1px solid var(--oc-line);
+}
+.oc-quest > span { display: grid; gap: 3px; }
+.oc-quest strong { color: var(--oc-text); font-size: .92rem; }
+.oc-quest small, .oc-quest > span:first-child { font-weight: 500; }
+.oc-quest:hover, .oc-quest svg { color: var(--oc-blue-light); }
+.oc-quest:last-child { padding-bottom: 0; }
+.oc-topic-picker { display: grid; gap: 7px; font-size: .86rem; font-weight: 650; min-width: 0; }
+.oc-topic-picker select {
+  width: 100%; max-width: 100%; min-width: 0; min-height: 44px; padding: 8px 10px;
+  color: var(--oc-text); border: 1px solid var(--oc-line); border-radius: 10px; background: var(--oc-canvas);
+  font-size: 1rem; text-overflow: ellipsis; cursor: pointer;
+}
+.oc-topic-progress { margin-top: -8px; line-height: 1.5; }
+@media (max-width: 660px) {
+  .oc-quest-levels { grid-template-columns: 1fr; gap: 14px; }
+  .oc-quest-levels li div { grid-template-columns: 1fr auto; align-items: center; }
+  .oc-quest-levels progress { grid-column: 1 / -1; grid-row: 2; }
+  .oc-quest { grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+  .oc-quest svg { grid-column: 2; grid-row: 1 / 3; }
+  .oc-quest > span { grid-column: 1; }
+}

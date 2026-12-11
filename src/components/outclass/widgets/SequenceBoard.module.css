@@ -1,0 +1,43 @@
+.status, .status button, .pieces button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.status { justify-content: space-between; }
+.status button {
+  color: var(--oc-blue-light);
+  min-height: 44px;
+  font-weight: 620;
+  gap: 6px;
+  padding-inline: 6px;
+}
+.status button:disabled { color: var(--oc-muted); opacity: .65; }
+.pieces { display: grid; gap: 10px; }
+.pieces button {
+  cursor: pointer;
+  text-align: left;
+  padding: 14px;
+  border: 1px solid var(--oc-line);
+  border-radius: 14px;
+  min-height: 62px;
+  gap: 14px;
+}
+.pieces button:hover { border-color: var(--oc-cobalt); }
+.pieces button[aria-pressed="true"] { border-color: var(--oc-cobalt); background: #eff4ff; }
+.pieces button > span:first-child {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: #edf2fc;
+  color: var(--oc-blue-light);
+  font-weight: 700;
+}
+.pieces button[aria-pressed="true"] > span:first-child { background: var(--oc-cobalt); color: white; }
+.pieces strong { display: block; font-size: .8rem; color: var(--oc-blue-light); }
+.pieces button:focus-visible, .status button:focus-visible {
+  outline: 3px solid var(--oc-cobalt);
+  outline-offset: 3px;
+}

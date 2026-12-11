@@ -40,6 +40,11 @@ const estimateSchema = z.object({
   observed_count: z.number().int().min(0),
   answered_count: z.number().int().min(0),
   correct_count: z.number().int().min(0),
+  grade_range: z.tuple([z.number().min(0).max(18), z.number().min(0).max(18)]).optional(),
+  sampled_skills: z.number().int().min(0).optional(),
+  sampled_strands: z.number().int().min(0).optional(),
+  available_strands: z.number().int().min(0).optional(),
+  confidence: z.enum(["preliminary", "developing", "supported"]).optional(),
 });
 
 export const diagnosticScoresSchema = z.record(z.enum(subjectIds), estimateSchema);

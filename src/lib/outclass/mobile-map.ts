@@ -1,3 +1,4 @@
+import { learningPlan } from "./learning-plan";
 import { learnerSkillStates } from "@/lib/outclass/skill-evidence";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { dashboardBridges, dashboardGrades, graphForLearner } from "./dashboard";
@@ -49,13 +50,15 @@ export async function mobileLearnHome(db: SupabaseClient<Database>, learner: str
     dueReview(db, learner).catch(() => null),
   ]);
   const assessed = new Set(assessmentSubjects(subjects).map(subject => subject.id));
-  const bridges = dashboardBridges(map.graph.filter(node => assessed.has(node.subject_id)), edges.data ?? [], focus);
+  const active = map.graph.filter(node => assessed.has(node.subject_id));
+  const bridges = dashboardBridges(active, edges.data ?? [], focus);
   const path = mixedDailyPath(bridges, focus, progress.data?.completed ?? 0);
   return { ...base, dailyPlan: {
+    ...learningPlan(active, map.grades, focus),
     bridges: edges.error && !path.length ? null : path.map(({ source, target, widget }) => ({
       id: lessonRouteId(source.id, target.id, widget), targetId: target.id, title: target.title,
       subject: target.subject_id, strength: source.title,
-      minutes: { visual_bridge: 7, code_sandbox: 8, studio_critique: 9 }[widget],
+      minutes: { visual_bridge: 10, code_sandbox: 12, studio_critique: 14 }[widget],
     })),
     completed: progress.data?.completed ?? null,
     review: review?.outclass_skill_nodes ? { id: review.skill_node_id, title: review.outclass_skill_nodes.title } : null,

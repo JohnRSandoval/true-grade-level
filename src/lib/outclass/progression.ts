@@ -32,11 +32,16 @@ export function mixedDailyPath(bridges: DashboardBridge[], focus: OutclassSubjec
     if (!best.has(bridge.target.subject_id)) best.set(bridge.target.subject_id, bridge);
   }
   const representatives = [...best.values()];
+  // Rotate between subjects of equal urgency. Keep a confirmed gap ahead
+  // of exploration even after the learner has completed today's first lesson.
+  const urgency = { gap: 0, in_progress: 1, unmapped: 2, mastered: 3 };
   representatives.sort((left, right) =>
-    Number(focus.includes(right.target.subject_id)) - Number(focus.includes(left.target.subject_id))
+    urgency[left.target.status] - urgency[right.target.status]
+    || Number(focus.includes(right.target.subject_id)) - Number(focus.includes(left.target.subject_id))
     || Number(right.source.subject_id !== right.target.subject_id) - Number(left.source.subject_id !== left.target.subject_id));
   const path = representatives.slice(0, 3);
   if (!path.length) return path;
-  const offset = completedToday % path.length;
-  return [...path.slice(offset), ...path.slice(0, offset)];
+  const urgent = path.filter(bridge => bridge.target.status === path[0].target.status);
+  const offset = completedToday % urgent.length;
+  return [...urgent.slice(offset), ...urgent.slice(0, offset), ...path.slice(urgent.length)];
 }

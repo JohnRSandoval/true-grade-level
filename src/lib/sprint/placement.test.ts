@@ -1,0 +1,98 @@
+import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { createClient } from "@supabase/supabase-js";
+import { expect, it, vi } from "vitest";
+import { createOutclassAdminClient } from "@/lib/outclass/admin";
+import { diagnosticExhibit } from "@/lib/outclass/diagnostic-bank";
+import { starterSubjects } from "@/lib/outclass/subjects";
+import type { Database, OutclassItem } from "@/lib/outclass/types";
+import { sprintAttemptSchema, type SprintAttempt } from "./contract";
+import { continueSprint, startSprint } from "./service";
+
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/outclass/admin", () => ({ createOutclassAdminClient: vi.fn() }));
+
+// Give the sprint only one skill per subject and the starter SQL item. In
+// particular, a missed kindergarten question has no lower grade to move to.
+it.each([0, 18])("can finish three distinct text-only questions per subject at grade %i", async grade => {
+  const curriculum = readFileSync("supabase/seed_outclass.sql", "utf8");
+  const questions = readFileSync("supabase/seed_outclass_items.sql", "utf8").split("\n");
+  const nodes = starterSubjects.map(({ id: subject_id }) => {
+    const line = curriculum.split("\n").find(row => row.trim().startsWith("('" + subject_id + "', '" + subject_id + "-")
+      && row.includes(grade === 0 ? "'elementary', 0," : "'college', 18,"))!;
+    const [, slug, title, tier] = [...line.matchAll(/'((?:[^']|'')*)'/g)].map(match => match[1]);
+    return { subject_id, slug, title, tier, id: randomUUID(), grade_equivalent: grade,
+      irt_difficulty: grade ? 3 : -3, prerequisite_ids: [] };
+  });
+  const rows: Pick<OutclassItem, "id" | "skill_node_id" | "generation_key" | "difficulty" | "payload_json" | "is_selectable">[] =
+    nodes.map(node => {
+      const line = questions.find(row => row.trim().startsWith("('" + node.slug + "',"))!;
+      const [, prompt, answer, a, b, c, explanation] = [...line.matchAll(/'((?:[^']|'')*)'/g)]
+        .map(match => match[1].replaceAll("''", "'"));
+      return { id: randomUUID(), skill_node_id: node.id, generation_key: "starter:" + node.slug, is_selectable: true,
+        difficulty: node.irt_difficulty, payload_json: { prompt, options: [answer, a, b, c], correctIndex: 0, explanation,
+          estimatedSeconds: 30, transferHook: "Try another example." } };
+    });
+  const disabledKey = "case-v1:" + nodes[0].slug + ":1";
+  rows.push({ ...rows[0], id: randomUUID(), payload_json: {}, generation_key: disabledKey, is_selectable: false });
+  let attempt: SprintAttempt;
+  const fetch: typeof globalThis.fetch = async (input, init) => {
+    const url = new URL(String(input));
+    const body = init?.body ? JSON.parse(String(init.body)) : {};
+    switch (url.pathname.split("/").at(-1)) {
+      case "outclass_subjects":
+        return Response.json(starterSubjects);
+      case "outclass_skill_nodes":
+        return Response.json(nodes.filter(n => url.searchParams.get("subject_id") === "eq." + n.subject_id));
+      case "outclass_item_bank":
+        if (init?.method === "POST") {
+          const row = { ...body, id: randomUUID(), is_selectable: true };
+          rows.push(row);
+          return Response.json([row]);
+        }
+        return Response.json(rows.filter(row => url.searchParams.get("skill_node_id")?.includes(row.skill_node_id)));
+      case "outclass_sprint_attempts":
+        if (init?.method === "POST") {
+          attempt = sprintAttemptSchema.parse(body);
+          return Response.json(attempt);
+        }
+        if (init?.method === "PATCH") {
+          attempt = sprintAttemptSchema.parse({ ...attempt, ...body });
+          return Response.json([attempt]);
+        }
+        return Response.json([]);
+      default:
+        throw new Error("Unexpected request " + url.pathname);
+    }
+  };
+  vi.mocked(createOutclassAdminClient).mockReturnValue(createClient<Database>("https://outclass.test", "test-key", {
+    global: { fetch }, auth: { autoRefreshToken: false, persistSession: false },
+  }));
+  const now = new Date();
+  const first = await startSprint("a".repeat(64), { action: "start", grade, challengeToken: null }, now);
+  const answer = () => {
+    const question = attempt.state.question!;
+    return continueSprint(attempt, { action: "answer", attemptId: attempt.id, revision: attempt.version, questionId: question.id,
+      choice: grade ? question.correctIndex : (question.correctIndex + 1) % 4 }, now);
+  };
+  await answer();
+  const back = await continueSprint(attempt!, { action: "back", attemptId: first.id, revision: 1 }, now);
+  expect(back.progress.question).toEqual(first.question);
+  for (let i = 0; i < 18; i++) {
+    const { progress } = await answer();
+    expect(progress.completed).toBe(i === 17);
+  }
+  const result = attempt!.result_json!;
+  expect(result.correctCount).toBe(grade ? 18 : 0);
+  for (const node of nodes) {
+    const answers = result.responses.filter(response => response.skill_node_id === node.id);
+    expect(new Set(answers.map(response => response.prompt)).size).toBe(3);
+    for (const response of answers) {
+      const row = rows.find(row => row.id === response.item_id)!;
+      expect(row.is_selectable).toBe(true);
+      expect(row.generation_key).not.toBe(disabledKey);
+      expect(diagnosticExhibit(row.generation_key)).toBeUndefined();
+      expect(row.payload_json.prompt).toEqual(response.prompt);
+    }
+  }
+});

@@ -17,9 +17,10 @@ export default async function RetentionReview({ params }: { params: Promise<{ no
 
   const { database, learnerId, brandedHost } = await requireOutclassAccount(`/review/${nodeId}`);
   const review = await dueReview(database, learnerId, nodeId);
-  const item = review ? await reviewQuestion(nodeId) : null;
-  const selection = review?.next_review_at && item
-    ? sealOutclassSelection(learnerId, reviewReceipt(nodeId, review.next_review_at), [item.id])
+  const receipt = review?.next_review_at && reviewReceipt(nodeId, review.next_review_at);
+  const item = receipt ? await reviewQuestion(nodeId, { learner: learnerId, receipt }) : null;
+  const selection = receipt && item
+    ? sealOutclassSelection(learnerId, receipt, ["review-v2", item.id])
     : null;
   const dashboard = outclassPath("/dashboard", brandedHost);
 

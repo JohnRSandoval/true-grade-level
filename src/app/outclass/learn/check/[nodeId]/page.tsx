@@ -1,3 +1,6 @@
+import { randomInt, randomUUID } from "node:crypto";
+import { challengeFor } from "@/lib/outclass/lessons/challenges";
+import { sequenceOrder } from "@/lib/outclass/adaptive-order";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { z } from "zod";
@@ -23,7 +26,8 @@ export default async function SkillCheckPage({ params, searchParams }: {
   const query = await searchParams;
   const path = "/learn/check/" + nodeId;
   const practice = query.mode === "practice";
-  const { database, learnerId, brandedHost } = await requireOutclassAccount(practice ? path + "?mode=practice" : path);
+  const mapping = query.mode === "map";
+  const { database, learnerId, brandedHost } = await requireOutclassAccount(path + (practice ? "?mode=practice" : mapping ? "?mode=map" : ""));
   const { data: node, error } = await database.from("outclass_skill_nodes")
     .select("slug,title,subject_id,prerequisite_ids").eq("id", nodeId).maybeSingle();
   if (error) throw error;
@@ -31,7 +35,7 @@ export default async function SkillCheckPage({ params, searchParams }: {
 
   const steps = skillPracticeSteps(node);
   const focus = typeof query.step === "string" && /^[0-2]$/.test(query.step) ? Number(query.step) : null;
-  const map = outclassPath("/dashboard?tab=map", brandedHost);
+  const map = outclassPath("/dashboard?tab=map&subject=" + encodeURIComponent(node.subject_id), brandedHost);
   const check = skillCheckPath(nodeId, brandedHost);
   const day = checkDay();
   const receipt = checkReceiptKey(nodeId, day);
@@ -41,10 +45,16 @@ export default async function SkillCheckPage({ params, searchParams }: {
   const checkItems = !practice && !initial && admin ? await getCheckItems(admin, learnerId, nodeId, node.slug, day, saved[0]?.assignment) : null;
   const selection = checkItems ? sealOutclassSelection(learnerId, receipt, checkItems.bankIds) : null;
   const example = practice && admin ? await workedSkillExample(admin, node) : null;
+  // Unscored rehearsal uses a new example, separate from the four signed
+  // verification items. No question-bank keys are sent to the browser.
+  const challenge = practice ? challengeFor(node.slug, randomInt(4)) : undefined;
+  const order = practice ? sequenceOrder(randomUUID(), node.slug, steps.length) : [];
 
   return <main className="oc-map-check">
-    {practice ? <SkillPractice skillId={nodeId} brandedHost={brandedHost} title={node.title} steps={steps} focus={focus} check={check} map={map} example={example} />
-      : <SkillCheck skillId={nodeId} brandedHost={brandedHost} title={node.title} day={day} questions={selection && checkItems ? checkItems.items.map(item => item.question) : []}
+    {practice ? <SkillPractice order={order} rehearsal={challenge && {
+      prompt: challenge.prompt, answer: challenge.options[challenge.correctIndex], hint: challenge.hints?.[0], explanation: challenge.explanation, exhibit: challenge.exhibit,
+    }} skillId={nodeId} brandedHost={brandedHost} title={node.title} steps={steps} focus={focus} check={check} map={map} example={example} />
+      : <SkillCheck mapping={mapping} skillId={nodeId} brandedHost={brandedHost} title={node.title} day={day} questions={selection && checkItems ? checkItems.items.map(item => item.question) : []}
         selection={selection} initial={initial} savedAnswers={saved.map(p => p.choice)}
         endpoint={outclassPath(path + "/complete", brandedHost)} map={map} practice={skillCheckPath(nodeId, brandedHost, -1)} />}
   </main>;

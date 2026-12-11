@@ -5,10 +5,10 @@ import { subjectLabels } from "@/lib/outclass/subjects";
 import type { OutclassSubjectId } from "@/lib/outclass/types";
 import { AnswerReaction } from "./AnswerReaction";
 import { StudyFigure } from "./StudyFigure";
-import type { StudyExhibit } from "@/lib/outclass/study-exhibits";
+import { parseNumberAnswer } from "@/lib/outclass/lessons/numbers";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import type { LessonAction, LessonSubmission, LessonView, RunFeedback } from "@/lib/outclass/lessons/contract";
+import type { LessonAction, LessonChoice, LessonSubmission, LessonView, RunFeedback } from "@/lib/outclass/lessons/contract";
 import { WorkpadDrawer } from "../tools/WorkpadDrawer";
 import { FlagItemButton } from "../ui/FlagItemButton";
 import { ProgressBar } from "../ui/ProgressBar";
@@ -20,15 +20,18 @@ import { VisualBridge } from "../widgets/VisualBridge";
 import { OttoCompanionDrawer } from "../otto/OttoCompanionDrawer";
 import { OttoMascot } from "../otto/OttoMascot";
 
-type Choice = { prompt: string; options: string[]; hints: string[]; exhibit?: StudyExhibit };
-
-function ChoiceCheck({ choice, busy, onChoose }: { choice: Choice; busy: boolean; onChoose: (index: number) => void }) {
+function ChoiceCheck({ choice, busy, onAnswer }: { choice: LessonChoice; busy: boolean; onAnswer: (answer: LessonSubmission) => void }) {
   const [selected, setSelected] = useState<number | null>(null);
   const [shown, setShown] = useState(0);
+  const [typed, setTyped] = useState("");
+  const [solveFirst, setSolveFirst] = useState(choice.numberUnit !== undefined);
+  const ready = solveFirst ? !!parseNumberAnswer(typed) : selected !== null;
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (selected !== null && !busy) onChoose(selected);
+    if (!ready || busy) return;
+    if (solveFirst) onAnswer({ kind: "number", value: typed });
+    else if (selected !== null) onAnswer({ kind: "choice", index: selected });
   }
 
   return (
@@ -36,7 +39,18 @@ function ChoiceCheck({ choice, busy, onChoose }: { choice: Choice; busy: boolean
       <fieldset>
         <legend>{choice.prompt}</legend>
         {choice.exhibit && <StudyFigure exhibit={choice.exhibit} />}
-        {choice.options.map((option, index) => (
+        {solveFirst ? <>
+          <label>
+            <span>Your answer {choice.numberUnit && "(" + choice.numberUnit + ")"}</span>
+            <input type="text" autoComplete="off" maxLength={32} required value={typed} disabled={busy}
+              className="min-w-0 flex-1 border-b border-current" aria-describedby="oc-number-hint"
+              onChange={event => setTyped(event.target.value)} />
+          </label>
+          <p id="oc-number-hint" className="oc-lesson-muted">Enter a number or use / for fractions. Leave off units.</p>
+          <button className="oc-lesson-hint" type="button" disabled={busy} onClick={() => setSolveFirst(false)}>
+            Show answer choices
+          </button>
+        </> : choice.options.map((option, index) => (
           <label key={index}>
             <input type="radio" name="lesson-choice" checked={selected === index}
               onChange={() => setSelected(index)} required disabled={busy} />
@@ -55,7 +69,7 @@ function ChoiceCheck({ choice, busy, onChoose }: { choice: Choice; busy: boolean
           )}
         </div>
       )}
-      <TactileButton type="submit" disabled={selected === null || busy}>{busy ? "Checking…" : "Check my answer"} <ArrowRight size={18} aria-hidden="true" /></TactileButton>
+      <TactileButton type="submit" disabled={!ready || busy}>{busy ? "Checking…" : "Check my answer"} <ArrowRight size={18} aria-hidden="true" /></TactileButton>
     </form>
   );
 }
@@ -128,6 +142,10 @@ export function LessonRunner({ skillId, subject, brandedHost, title, source, das
   const label = stage === 5 ? "Lesson complete" : view?.activity?.title ?? (stage === 1 ? "Warm-up" : stage === 2 ? "Explore the connection"
     : stage === 3 || stage === 4 ? "Practice " + (stage - 2) : "Lesson overview");
   const progress = view?.activity && stage < 5 ? 100 * (view.activity.number - 1) / view.activity.total : [0, 0, 25, 50, 75, 100][stage] ?? 0;
+  const material = step?.kind === "anchor" || step?.kind === "transfer" ? step.choice.prompt
+    : step?.kind === "visual_bridge" ? [step.concept, step.widget.instructions].join(" ")
+    : step?.kind === "code_sandbox" ? [step.concept, step.exercise.instructions].join(" ")
+    : step?.kind === "studio_critique" ? step.prompt : feedback?.message;
   const status = error || sync;
 
   return (
@@ -139,9 +157,10 @@ export function LessonRunner({ skillId, subject, brandedHost, title, source, das
             {view && stage < 5 && <WorkpadDrawer key={view.runId} questionKey={String(view.version)} canPin
               mentalMathOnly={step?.kind === "anchor" || step?.kind === "transfer" ? step.choice.mentalMathOnly : undefined} />}
             <OttoCompanionDrawer brandedHost={brandedHost} skillId={skillId} title={title}
-              stage={step?.kind === "complete" || feedback?.correct === false ? "result" : stage > 0 ? "practice" : "example"}
+              stage={step?.kind === "complete" ? "result" : stage > 0 ? "practice" : "example"}
               correctCount={step?.kind === "complete" ? step.transferResults.filter(Boolean).length : undefined}
-              material={[title, "Build on " + source, step?.kind === "anchor" || step?.kind === "transfer" ? step.choice.prompt : undefined, feedback?.message].filter(Boolean).join(". ")} />
+              totalCount={step?.kind === "complete" ? step.transferResults.length : undefined}
+              material={[title, "Build on " + source, label, material].filter(Boolean).join(". ")} />
           </div>
         </div>
         <h1 className="oc-lesson-title">{title}</h1>
@@ -175,12 +194,11 @@ export function LessonRunner({ skillId, subject, brandedHost, title, source, das
             </TactileButton>
           </div>}
           {(step?.kind === "anchor" || step?.kind === "transfer") &&
-            <ChoiceCheck key={view?.version} choice={step.choice} busy={busy}
-              onChoose={index => void submit({ kind: "choice", index })} />}
+            <ChoiceCheck key={view?.version} choice={step.choice} busy={busy} onAnswer={submit} />}
           {(step?.kind === "visual_bridge" || step?.kind === "code_sandbox") &&
             <p className="oc-lesson-source mb-4">{step.concept}</p>}
           {step?.kind === "visual_bridge" &&
-            <VisualBridge step={step} busy={busy} showTitle={step.widget.title !== title}
+            <VisualBridge key={view?.version} step={step} busy={busy} showTitle={step.widget.title !== title}
               onPass={(mapping, visited) => void submit({ kind: "visual", mapping, visited })} />}
           {step?.kind === "code_sandbox" &&
             <CodeSandbox exercise={step.exercise} title={step.title === title ? undefined : step.title} busy={busy}

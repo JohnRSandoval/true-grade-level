@@ -115,6 +115,76 @@ const evidence: Exercise = {
 };
 
 const codeSeeds: Partial<Record<string, Exercise>> = {
+  "math-mean": {
+    scenario: "A class tracks rainfall for three days. Design a display that shows the depth per day if all the water were shared equally.",
+    instructions: "Combine the three depths in millimeters, then find the mean. Test a dry day as well as a rainy one.",
+    variables: ["monday", "tuesday", "wednesday"],
+    resultName: "meanDepth",
+    solutionExpression: "(monday + tuesday + wednesday) / 3",
+    buggyExpression: "monday + tuesday + wednesday / 3",
+    hints: ["Include a zero reading in the count of days.", "Group the whole sum before you divide."],
+    testCases: [
+      { label: "One dry day", values: [9, 0, 6], expectedOutput: 5 },
+      { label: "Same amount daily", values: [4, 4, 4], expectedOutput: 4 },
+      { label: "Rain on the first day", values: [6, 0, 0], expectedOutput: 2 },
+    ],
+  },
+  "science-density": {
+    scenario: "A display compares blocks of different sizes. The scale reads grams and the water level rises by the volume of each submerged block in milliliters.",
+    instructions: "Show the mass per milliliter. Test whether a larger block of the same material produces the same density.",
+    variables: ["massGrams", "initialMl", "finalMl"],
+    resultName: "density",
+    solutionExpression: "massGrams / (finalMl - initialMl)",
+    buggyExpression: "massGrams / finalMl",
+    hints: ["Find how much the water level rose.", "Divide the mass by the change in volume."],
+    testCases: [
+      { label: "Small block", values: [20, 30, 40], expectedOutput: 2 },
+      { label: "Larger block of the same material", values: [40, 30, 50], expectedOutput: 2 },
+      { label: "Different material", values: [45, 10, 25], expectedOutput: 3 },
+    ],
+  },
+  "math-integrals": {
+    scenario: "A habitat accumulates energy in sunlight and loses energy in darkness. Both rates are positive magnitudes in joules per hour and stay constant during each interval.",
+    instructions: "Compute the net change in stored energy over one cycle. Treat each interval as a signed rectangle.",
+    variables: ["gainRate", "lightHours", "lossRate", "darkHours"],
+    resultName: "netJoules",
+    solutionExpression: "gainRate * lightHours - lossRate * darkHours",
+    buggyExpression: "gainRate * lightHours + lossRate * darkHours",
+    hints: ["Multiply each rate by the time it acts.", "The dark interval contributes a negative signed area."],
+    testCases: [
+      { label: "Long day", values: [3, 16, 2, 8], expectedOutput: 32 },
+      { label: "Break even", values: [2, 12, 2, 12], expectedOutput: 0 },
+      { label: "Long night", values: [3, 8, 2, 16], expectedOutput: -8 },
+    ],
+  },
+  "engineering-loops": {
+    scenario: "A mosaic builder places one row on each turn. Some tiles were on the board before the loop began.",
+    instructions: "Predict the final tile count for any number of turns, including a loop that runs zero times.",
+    variables: ["startTiles", "tilesPerRow", "turns"],
+    resultName: "finalTiles",
+    solutionExpression: "startTiles + tilesPerRow * turns",
+    buggyExpression: "(startTiles + tilesPerRow) * turns",
+    hints: ["The starting tiles count once.", "Each turn adds a full row. Multiply the row size by the number of turns."],
+    testCases: [
+      { label: "Empty board", values: [0, 5, 3], expectedOutput: 15 },
+      { label: "Pattern already started", values: [2, 3, 4], expectedOutput: 14 },
+      { label: "Zero turns", values: [7, 4, 0], expectedOutput: 7 },
+    ],
+  },
+  "math-inequalities": {
+    scenario: "A workshop pays a fixed setup fee of $6 plus $3 per kit. It can spend its full budget.",
+    instructions: "Return true if the order fits the budget. Check what your rule does when there is no money left over.",
+    variables: ["kits", "budgetDollars"],
+    resultName: "affordable",
+    solutionExpression: "6 + 3 * kits <= budgetDollars",
+    buggyExpression: "6 + 3 * kits < budgetDollars",
+    hints: ["Multiply only the per-kit charge by the kit count.", "The comparison must include equality."],
+    testCases: [
+      { label: "Money left over", values: [4, 20], expectedOutput: true },
+      { label: "At the limit", values: [5, 21], expectedOutput: true },
+      { label: "Over the limit", values: [6, 21], expectedOutput: false },
+    ],
+  },
   "math-probability": probability,
   "math-ratios": ratio,
   "engineering-constraints": budget,
@@ -147,6 +217,52 @@ function visual(
 
 export function seededVisual(target: OutclassSkillNode, concept: string, practice: string): Simulation {
   switch (target.slug) {
+    case "arts-beat":
+      return visual(target, {
+        visualType: "system_flow", model: "wave", fixed: 7, target: 2,
+        instructions: "Use each peak as a beat. Tap once per peak and find the setting for two taps per second.",
+      }, "Beats per second", [1, 2, 4], [
+        "One peak in a second gives one slow tap.",
+        "Two evenly spaced peaks give two taps each second.",
+        "Four peaks fit in a second. Each gap is half as long as at two taps per second.",
+      ]);
+    case "math-division":
+      return visual(target, {
+        visualType: "coordinate_plot", model: "area", fixed: 3, target: 5,
+        instructions: "Fit 15 square tiles into three equal rows. Move the right edge until every tile has a place.",
+      }, "Tiles per row", [3, 5, 6], [
+        "Three per row uses nine tiles, with six still waiting.",
+        "Five in each row fits all fifteen tiles. Each row gets one third of the pile.",
+        "Six per row would take eighteen tiles. That leaves three spaces empty.",
+      ]);
+    case "math-triangle-area":
+      return visual(target, {
+        visualType: "coordinate_plot", model: "area", fixed: 4, target: 5,
+        instructions: "Imagine cutting this rectangle along a diagonal. Find the base that gives each triangle an area of 10 square units.",
+      }, "Base", [2, 5, 6], [
+        "A base of two and height of four make eight square units. Each half covers four.",
+        "The rectangle covers twenty square units. Each triangle covers ten.",
+        "A six-unit base gives each triangle twelve square units, two over the goal.",
+      ]);
+    case "math-slope":
+      return visual(target, {
+        visualType: "coordinate_plot", model: "slope", fixed: 1, target: -1,
+        instructions: "Start at (0, 1). Slide the line until moving two units right takes you two units down. Compare the solid and dashed lines.",
+      }, "Slope", [-2, -1, 0, 1], [
+        "Moving two units right drops the line by four, twice the requested drop.",
+        "The line drops two units over a run of two. Rise divided by run is −1.",
+        "No change in height gives a slope of zero.",
+        "The line rises by one for each step right. The sign determines the direction.",
+      ]);
+    case "math-perimeter":
+      return visual(target, {
+        visualType: "coordinate_plot", model: "area", fixed: 3, target: 5,
+        instructions: "The rectangle is three units tall. Find the width that uses all 16 units of fencing. Trace all four sides to check.",
+      }, "Width", [2, 5, 6], [
+        "Two sides of three and two sides of two use ten units of fence.",
+        "The boundary is 3 + 5 + 3 + 5 = 16. The enclosed area is 15 square units.",
+        "The boundary needs eighteen units. One extra unit of width adds two units of fence.",
+      ]);
     case "arts-color-mixture":
     case "arts-value-contrast":
       return visual(target, {
@@ -177,6 +293,7 @@ export function seededVisual(target: OutclassSkillNode, concept: string, practic
         "The minimum is at x = 2, the same as the target.",
         "The minimum shifts to x = 4 without changing the height or shape of the parabola.",
       ]);
+    case "math-rectangle-area":
     case "math-multiplication-arrays":
     case "math-equal-groups":
       return visual(target, {

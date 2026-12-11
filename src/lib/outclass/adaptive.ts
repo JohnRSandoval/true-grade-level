@@ -1,4 +1,5 @@
 import { gradeToPriorTheta, MAX_OUTCLASS_GRADE } from "./grades";
+import { summarizeProbes } from "./diagnostic-mastery";
 import { subjectIds } from "./generation/schemas";
 import type { OutclassDiagnosticDuration, OutclassSkillTier, OutclassSubjectId } from "./types";
 
@@ -18,6 +19,12 @@ export type SubjectEstimate = {
   observed_count: number;
   answered_count: number;
   correct_count: number;
+  // Optional so already-completed diagnostics can be reopened.
+  grade_range?: [number, number];
+  sampled_skills?: number;
+  sampled_strands?: number;
+  available_strands?: number;
+  confidence?: "preliminary" | "developing" | "supported";
 };
 
 export type DiagnosticResponse = {
@@ -30,8 +37,11 @@ export type DiagnosticResponse = {
   choice: number | null;
 };
 
-export type Evidence = DiagnosticResponse & { correct: boolean | null; prompt?: string };
-export type AdaptiveItem = {
+type CurriculumPosition = { prerequisiteIds?: readonly string[]; strandId?: string };
+export type Evidence = DiagnosticResponse & CurriculumPosition & { correct: boolean | null; prompt?: string };
+export type AdaptiveItem = CurriculumPosition & {
+  quality?: number;
+  preference?: number;
   id: string;
   skillNodeId: string;
   grade: number;
@@ -90,31 +100,72 @@ function gradeFromTheta(theta: number): number {
   return Math.min(MAX_OUTCLASS_GRADE, Math.max(0, grade));
 }
 
-export function subjectEstimates(priors: SubjectRecord<number>, history: readonly Evidence[]): SubjectRecord<SubjectEstimate> {
-  return mapSubjects(subject => {
-    let theta = priors[subject];
-    let information = 0.8;
-    let observed = 0;
-    let answered = 0;
-    let correctCount = 0;
-
-    for (const response of history) {
-      if (response.subject !== subject) continue;
-      observed++;
-      if (response.correct === null) continue;
-      information += itemInformation(theta, response.difficulty);
-      theta = updateDiagnosticTheta(theta, response.difficulty, response.correct, answered);
-      answered++;
-      if (response.correct) correctCount++;
+// The authored grade is a curriculum coordinate. Bank IRT difficulties overlap
+// across grades, so converting their raw value to a grade biases placement.
+// Integrate over a broad prior with a four-choice guessing floor and a slip
+// allowance. The weights are design defaults, pending empirical calibration.
+function placement(prior: number, answered: readonly Evidence[]) {
+  const start = gradeFromTheta(prior);
+  const counts = new Map<string, number>();
+  for (const { skill_node_id: id } of answered) counts.set(id, (counts.get(id) ?? 0) + 1);
+  const probes = answered.map(response => ({
+    grade: response.itemGrade ?? gradeFromTheta(response.difficulty),
+    correct: response.correct,
+    // Several similar probes narrow the range less than independent skills.
+    weight: 1 / Math.sqrt(counts.get(response.skill_node_id)!),
+  }));
+  // Extend beyond K and college so truncation does not pull endpoint estimates
+  // toward the middle. Clamp only the reported values.
+  const grid = Array.from({ length: 145 }, (_, i) => {
+    const level = (i - 36) / 4;
+    // A Student t prior (four degrees of freedom, one theta unit of
+    // scale) lets sustained evidence outweigh even a distant starting grade.
+    let mass = (1 + ((level - start) / 3.6) ** 2 / 4) ** -2.5;
+    for (const probe of probes) {
+      const chance = 0.25 + 0.69 / (1 + Math.exp((probe.grade - level - 0.4) / 0.85));
+      mass *= (probe.correct ? chance : 1 - chance) ** probe.weight;
     }
+    return { level, mass };
+  });
+  const total = grid.reduce((sum, p) => sum + p.mass, 0);
+  const mean = grid.reduce((sum, p) => sum + p.mass * p.level, 0) / total;
+  const variance = grid.reduce((sum, p) => sum + p.mass * (p.level - mean) ** 2, 0) / total;
+  function quantile(fraction: number) {
+    let remaining = total * fraction;
+    for (const { level, mass } of grid) {
+      remaining -= mass;
+      if (remaining <= 0) return Math.min(MAX_OUTCLASS_GRADE, Math.max(0, level));
+    }
+    return MAX_OUTCLASS_GRADE;
+  }
 
+  // Avoid extrapolating entire untested years from one lucky pick or slip.
+  const floor = Math.max(0, Math.min(...probes.map(p => p.grade)) - 1);
+  const ceiling = Math.min(MAX_OUTCLASS_GRADE, Math.max(floor, ...probes.filter(p => p.correct).map(p => p.grade + 0.5)));
+  const grade = Math.max(floor, Math.min(ceiling, quantile(0.5)));
+  const grade_range: [number, number] = [Math.min(grade, quantile(0.1)), Math.max(grade, quantile(0.9))];
+  return { grade_equivalent: grade, grade_range, theta: gradeToPriorTheta(grade), standard_error: Math.sqrt(variance) / 3.6 };
+}
+
+export function subjectEstimates(priors: SubjectRecord<number>, history: readonly Evidence[]): SubjectRecord<SubjectEstimate> {
+  return mapSubjects<SubjectEstimate>(subject => {
+    const observed = history.filter(response => response.subject === subject);
+    const answered = observed.filter(response => response.correct !== null);
+    const sampled = new Set(answered.map(response => response.skill_node_id)).size;
+    const strands = new Set(answered.flatMap(response => response.strandId ? [response.strandId] : [])).size;
+    const correct = answered.filter(response => response.correct).length;
+    const estimate = answered.length ? placement(priors[subject], answered) : null;
+    const range = estimate?.grade_range;
+    const supported = range && range[1] - range[0] <= 4.5 && answered.length >= 6 && sampled >= 4
+      && strands >= 2 && correct > 0 && correct < answered.length;
     return {
-      theta,
-      standard_error: 1 / Math.sqrt(information),
-      grade_equivalent: answered ? gradeFromTheta(theta) : null,
-      observed_count: observed,
-      answered_count: answered,
-      correct_count: correctCount,
+      ...(estimate ?? { theta: priors[subject], standard_error: Math.SQRT2, grade_equivalent: null }),
+      observed_count: observed.length,
+      answered_count: answered.length,
+      correct_count: correct,
+      sampled_skills: sampled,
+      sampled_strands: strands,
+      confidence: supported ? "supported" : answered.length >= 3 && sampled >= 2 ? "developing" : "preliminary",
     };
   });
 }
@@ -127,7 +178,7 @@ export function nextDiagnosticSubject(
     .sort((left, right) => counts[left] - counts[right] || budget[right] - budget[left])[0];
 }
 
-type CalibrationEvidence = DiagnosticResponse & { correct?: boolean | null };
+type CalibrationEvidence = DiagnosticResponse & CurriculumPosition & { correct?: boolean | null };
 
 // Difficulty calibrations overlap between school tiers. Bound the curriculum first, then rank items inside it.
 export function gradeWindow(theta: number, startingGrade: number | null, history: readonly CalibrationEvidence[]) {
@@ -138,7 +189,14 @@ export function gradeWindow(theta: number, startingGrade: number | null, history
   const legacyBand = { elementary: [0, 5], middle_school: [6, 8], high_school: [9, 12], college: [13, 18] }[last.tier];
   const previous = last.itemGrade ?? Math.min(legacyBand[1], Math.max(legacyBand[0], placement));
   const consecutive = scored.length > 1 && last.correct === scored.at(-2)?.correct;
-  const aim = Math.max(0, Math.min(18, previous + (last.correct ? 1 : -1) * (consecutive ? 2 : 1)));
+  const step = (last.correct ? 1 : -1) * (consecutive ? 2 : 1);
+  const otherSide = scored.flatMap(response => {
+    if (response.correct === last.correct || response.itemGrade === undefined) return [];
+    const distance = (response.itemGrade - previous) * Math.sign(step);
+    return distance > 0 ? [distance] : [];
+  });
+  const distance = Math.min(Math.abs(step), Math.min(...otherSide) / 2);
+  const aim = Math.max(0, Math.min(18, previous + Math.sign(step) * distance));
   return { min: Math.max(0, previous - (last.correct ? 1 : 3)),
     max: Math.min(18, previous + (last.correct ? 2 : 0)), aim,
     maxTier: Math.min(3, tierOrder.indexOf(last.tier) + (last.correct ? 1 : 0)) };
@@ -150,18 +208,55 @@ export function withinWindow(grade: number, tier: OutclassSkillTier, window: Ret
 
 export function selectAdaptiveItem<T extends AdaptiveItem>(
   items: readonly T[], theta: number, grade: number | null, history: readonly CalibrationEvidence[],
-  _duration: OutclassDiagnosticDuration,
+  duration: OutclassDiagnosticDuration,
 ): T | undefined {
-  const seenItems = new Set(history.map(response => response.item_id));
-  const seenSkills = new Set(history.map(response => response.skill_node_id));
-  const window = gradeWindow(theta, grade, history.map(response => ({ ...response,
-    itemGrade: response.itemGrade ?? items.find(item => item.id === response.item_id)?.grade })));
-  const candidates = items.filter(item => !seenItems.has(item.id) && withinWindow(item.grade, item.tier, window));
+  const seen = new Set(history.map(response => response.item_id));
+  const bySkill = new Map(items.map(item => [item.skillNodeId, item]));
+  const calibrated = history.map(response => {
+    const node = bySkill.get(response.skill_node_id);
+    return { ...response, itemGrade: response.itemGrade ?? node?.grade, strandId: response.strandId ?? node?.strandId,
+      prerequisiteIds: response.prerequisiteIds ?? node?.prerequisiteIds };
+  });
+  const window = gradeWindow(theta, grade, calibrated);
+  const scored = calibrated.filter(response => typeof response.correct === "boolean");
+  const last = scored.at(-1);
+  const previous = scored.at(-2);
+  const totals = summarizeProbes(scored);
+  const sampledStrands = new Set(scored.map(response => response.strandId));
+  const hasAnchor = [...totals.values()].some(s => !s.wrong && (s.right >= 2 || s.successorPassed));
+  const reversal = last && previous && last.correct !== previous.correct;
+  // A short check needs a usable lesson anchor. On longer checks, reserve
+  // regular probes for independent strands instead of following a single chain.
+  const seekAnchor = !hasAnchor && scored.length >= 2 && (duration === 10 || reversal || scored.length >= 3);
+  const explore = !seekAnchor && scored.length >= 2 && (scored.length + 1) % 3 === 0;
+  const passed = last?.correct ? last : previous?.correct ? previous : undefined;
+  const missed = last?.correct === false ? last : previous?.correct === false ? previous : undefined;
+
   function utility(item: T) {
-    return itemInformation(theta, item.difficulty) * (seenSkills.has(item.skillNodeId) ? 0.94 : 1)
-      / (1 + 0.18 * Math.abs(item.grade - window.aim));
+    const skill = totals.get(item.skillNodeId);
+    const newStrand = item.strandId && !sampledStrands.has(item.strandId);
+    const distance = Math.abs(item.grade - window.aim);
+    let value = -distance + 2 * itemInformation(theta, item.difficulty) + (item.quality ?? 1) + (item.preference ?? 0);
+    if (newStrand) value += explore ? 5 : 0.35;
+    if (skill) value -= skill.right + skill.wrong >= 2 ? 8 : 2;
+
+    // Locate the failed dependency (including a second untested parent at
+    // a join). A success is a reason to try its child, never to credit it.
+    if (!skill && missed?.prerequisiteIds?.includes(item.skillNodeId) && (!last?.correct || reversal)) value += 6;
+    if (!skill && last?.correct && item.prerequisiteIds?.includes(last.skill_node_id)) value += 3;
+    if (skill && skill.right + skill.wrong === 1) {
+      // Verify the boundary with a different application of the same idea.
+      if (seekAnchor && item.skillNodeId === passed?.skill_node_id && skill.right) value += 9;
+      else if (reversal && item.skillNodeId === missed?.skill_node_id && skill.wrong) value += 6;
+      else if (last?.skill_node_id === item.skillNodeId && !last.correct && !last.prerequisiteIds?.length) value += 2;
+    }
+    return value;
   }
-  return candidates.sort((a, b) => utility(b) - utility(a) || a.id.localeCompare(b.id))[0];
+
+  const candidates = items.filter(item => !seen.has(item.id) && (item.quality ?? 1) >= 0.5
+    && withinWindow(item.grade, item.tier, window));
+  return candidates.map(item => ({ item, value: utility(item) }))
+    .sort((a, b) => b.value - a.value || a.item.id.localeCompare(b.item.id))[0]?.item;
 }
 
 export function diagnosticTierRising(previous: OutclassSkillTier | undefined, next: OutclassSkillTier): boolean {

@@ -3,11 +3,11 @@
 import { AnswerReaction } from "./AnswerReaction";
 import { StudyFigure } from "./StudyFigure";
 import type { RunFeedback } from "@/lib/outclass/lessons/contract";
-import { foundationPath } from "@/lib/outclass/mastery-graph";
+import { practiceAfterCheck, type subjectCoverage } from "@/lib/outclass/learning-plan";
 import { ArrowRight } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { outclassPath } from "@/lib/outclass/routing";
-import { checkResultSchema, skillCheckPath, type CheckQuestion, type CheckResult } from "@/lib/outclass/skill-check-contract";
+import { checkResultSchema, coverageCheckPath, skillCheckPath, type CheckQuestion, type CheckResult } from "@/lib/outclass/skill-check-contract";
 import { WorkpadDrawer } from "../tools/WorkpadDrawer";
 import { ProgressBar } from "../ui/ProgressBar";
 import { TactileButton, TactileLink } from "../ui/TactileButton";
@@ -15,32 +15,42 @@ import { TactileButton, TactileLink } from "../ui/TactileButton";
 import { OttoCompanionDrawer } from "../otto/OttoCompanionDrawer";
 import { OttoMascot } from "../otto/OttoMascot";
 
-type PathSkill = { id: string; title: string; status: string; subject_id: string; prerequisite_ids: string[] };
+type PathSkill = Parameters<typeof practiceAfterCheck>[0][number];
 
-function NextSkillLink({ id, brandedHost, passed }: { id: string; brandedHost: boolean; passed: boolean }) {
+function NextSkillLink({ id, brandedHost, passed, mapping }: { id: string; brandedHost: boolean; passed: boolean; mapping: boolean }) {
+  const [coverage, setCoverage] = useState<ReturnType<typeof subjectCoverage>>();
   const [next, setNext] = useState<PathSkill>();
   useEffect(() => {
     const controller = new AbortController();
     async function load() {
-      const response = await fetch(outclassPath("/mobile/skills", brandedHost), { signal: controller.signal, cache: "no-store" });
+      const path = "/mobile/skills" + (mapping ? "?after=" + encodeURIComponent(id) : "");
+      const response = await fetch(outclassPath(path, brandedHost), { signal: controller.signal, cache: "no-store" });
       if (!response.ok) return;
+      if (mapping) {
+        const { coverage } = await response.json();
+        if (!controller.signal.aborted) setCoverage(coverage);
+        return;
+      }
       const { skills }: { skills: PathSkill[] } = await response.json();
-      const index = skills.findIndex(skill => skill.id === id);
-      if (index < 0) return;
-      const candidates = skills.filter(skill => skill.id !== id && skill.status !== "mastered");
-      const sameSubject = (skill: PathSkill) => skill.subject_id === skills[index].subject_id && skill.status !== "mastered";
-      const foundation = !passed && foundationPath(skills, id)[0];
-      const successor = (foundation ? candidates.find(skill => skill.id === foundation.id) : undefined) ?? candidates.find(skill => skill.prerequisite_ids?.includes(id)) ?? skills.slice(index + 1).find(sameSubject)
-        ?? candidates.find(sameSubject) ?? candidates[0];
+      const successor = practiceAfterCheck(skills, id, passed);
       if (!controller.signal.aborted) setNext(successor);
     }
     void load().catch(() => { /* The map and practice links still work offline. */ });
     return () => controller.abort();
-  }, [id, brandedHost, passed]);
-  return next ? <TactileLink href={skillCheckPath(next.id, brandedHost, -1)}>Next skill · {next.title} <ArrowRight size={17} /></TactileLink> : null;
+  }, [id, brandedHost, passed, mapping]);
+  if (mapping) return coverage ? <>
+    <p role="status">{coverage.checked} of {coverage.total} skills checked directly · {coverage.gaps} {coverage.gaps === 1 ? "gap" : "gaps"}
+      {coverage.checked === coverage.total ? ". You’ve checked every skill in this subject."
+        : !coverage.next ? ". Review your foundations before going further." : ""}</p>
+    {coverage.next && <TactileLink href={coverageCheckPath(coverage.next.id, brandedHost)} variant={passed ? "primary" : "secondary"}>
+      Next check · {coverage.next.title} <ArrowRight size={18} aria-hidden="true" />
+    </TactileLink>}
+  </> : null;
+  return next ? <TactileLink href={skillCheckPath(next.id, brandedHost, -1)}>{passed ? "Next skill" : "Review a foundation"} · {next.title} <ArrowRight size={17} /></TactileLink> : null;
 }
 
-export function SkillCheck({ skillId, brandedHost, title, day, questions, selection, initial, endpoint, map, practice, savedAnswers }: {
+export function SkillCheck({ mapping = false, skillId, brandedHost, title, day, questions, selection, initial, endpoint, map, practice, savedAnswers }: {
+  mapping?: boolean;
   skillId: string;
   brandedHost: boolean;
   title: string;
@@ -100,7 +110,7 @@ export function SkillCheck({ skillId, brandedHost, title, day, questions, select
           mentalMathOnly={current?.mentalMathOnly} available={Boolean(current && !result)} />
       </div>
       <div className="oc-check-body">
-      <p className="oc-check-kicker">Skill check</p>
+      <p className="oc-check-kicker">{mapping ? "Subject mapping · Skill check" : "Skill check"}</p>
       <h1>{title}</h1>
       <OttoCompanionDrawer brandedHost={brandedHost} skillId={skillId} stage={result ? "result" : "practice"} title={title}
         correctCount={result?.correctCount} totalCount={result?.totalCount} material={result ? questions.slice(0, answers.length).map((q, i) => q.prompt + " — Learner chose: " + q.options[answers[i]]).join("\n") || title : current?.prompt} />
@@ -111,7 +121,7 @@ export function SkillCheck({ skillId, brandedHost, title, day, questions, select
         {!!result.misses?.length && <section><h2>What to revisit</h2><ul>{result.misses.map(m => <li key={m.prompt}>{m.prompt}<br /><strong>{m.answer}</strong></li>)}</ul></section>}
         {result.xpAwarded !== undefined && result.xpAwarded > 0 && <p>+{result.xpAwarded} XP for this check</p>}
         <div className="oc-check-actions">
-          <NextSkillLink passed={passed} id={skillId} brandedHost={brandedHost} />
+          <NextSkillLink mapping={mapping} passed={passed} id={skillId} brandedHost={brandedHost} />
           <TactileLink href={passed ? map : practice}>{passed ? "Back to skill map" : "Practice this skill"} <ArrowRight size={18} aria-hidden="true" /></TactileLink>
           {!passed && <TactileLink href={map} variant="secondary">Back to skill map</TactileLink>}
         </div>

@@ -42,7 +42,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const total = check.items.length;
     if (index >= total || (!input.checkpoint && input.answers.length !== total)) return reply({ error: "Incomplete skill check." }, 400);
     let answers = input.answers;
-    if (selectedIds[0] === "check-v2") {
+    if (selectedIds[0] === "check-v2" || selectedIds[0] === "check-v3") {
       if (!input.checkpoint) return reply({ error: "Check each answer before finishing." }, 400);
       const saved = await readCheckpoints(db, learner, receipt);
       if (index > saved.length || saved.some(p => p.assignment.join() !== selectedIds.join())

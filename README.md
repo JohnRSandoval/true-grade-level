@@ -49,7 +49,7 @@ Open `http://localhost:3000/outclass` to try the public mastery preview. To test
 
 Set `OUTCLASS_CONTACT_EMAIL` to a monitored public support mailbox and redeploy to publish it on Privacy and Terms. Before enabling public guardian enrollment, confirm the responsible operator details, data retention and deletion practices, and the guardian notice and consent process against the [FTC children’s privacy rule](https://www.ecfr.gov/current/title-16/chapter-I/subchapter-C/part-312).
 
-For account access, apply the Outclass migrations in numeric order, then run [the starter graph seed](supabase/seed_outclass.sql) in the same Supabase project. The seed is safe to re-run and preserves node IDs. Set `NEXT_PUBLIC_OUTCLASS_SUPABASE_PUBLISHABLE_KEY` to the project’s public key. Set `NEXT_PUBLIC_OUTCLASS_SUPABASE_URL` when Outclass uses a separate project. It otherwise uses `NEXT_PUBLIC_SUPABASE_URL`.
+For account access, apply the Outclass migrations in numeric order, then run [the starter graph seed](supabase/seed_outclass.sql) followed by [the question seed](supabase/seed_outclass_items.sql) in the same Supabase project. Re-running the seeds preserves node and starter item IDs. Set `NEXT_PUBLIC_OUTCLASS_SUPABASE_PUBLISHABLE_KEY` to the project’s public key. Set `NEXT_PUBLIC_OUTCLASS_SUPABASE_URL` when Outclass uses a separate project. It otherwise uses `NEXT_PUBLIC_SUPABASE_URL`.
 
 For public email signup, configure [custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp) on the Outclass Supabase project with a verified sender and email confirmation enabled. Disable email provider click tracking and install these [Auth email templates](https://supabase.com/docs/guides/auth/auth-email-templates). Set `OUTCLASS_PUBLIC_EMAIL_ENABLED=true` after verifying a signup and recovery message reach an external test inbox.
 
@@ -79,6 +79,19 @@ The portal reports rolling 24-hour and seven-day learner activity. It counts man
 ### Outclass onboarding and generation
 
 Apply the Outclass migrations, run `supabase/seed_outclass.sql`, then run `supabase/seed_outclass_items.sql`. This covers the skill graph through College Year 6, diagnostic progress, lesson runs, Studio rubric receipts, and badge awards. Set `OUTCLASS_SUPABASE_SECRET_KEY` on the server if Outclass uses a dedicated project. A shared project can reuse the pilot's server-side key. Set `OPENAI_API_KEY` for dynamic generation and Studio grading. The seed supplies a fallback question for each starter skill and supports lessons if OpenAI is unavailable. Starter difficulty values are initial estimates pending response calibration.
+
+### Adaptive learning
+
+For an existing installation through migration 028, apply [029](supabase/migrations/029_outclass_sprint_evidence.sql) and both seeds in the order above before deploying the app. This changes future sprint imports. Existing imports keep their results. Running the seeds updates the curriculum, including prerequisite links and starter wording. Review any local edits to those rows first.
+
+- **Placement** starts near a reported or previously estimated level. The diagnostic probes adjacent skills, revisits uncertain results with different questions and samples other topics. Grade ranges describe uncertainty under the current model. Their accuracy needs validation with real learners.
+- **Coverage** counts skills checked directly. From **Skill map**, select a subject and **Check next skill** to continue in four-question rounds. A likely foundation remains eligible for a direct check. The suggested path pauses harder dependencies while a known gap is open. The topic filter still shows every skill.
+- **Practice** uses recent evidence for the daily path, quests and spaced reviews. Guided lessons can add a warmup, a prerequisite exercise, a reconstruction puzzle or a stretch problem. Practice notes and unscored examples award no mastery. Current gaps can reopen without removing a learner’s past rewards.
+- **Otto** uses the active skill, observed strengths, prerequisites and current activity. When generation is unavailable, the web companion can show a labeled study guide. Existing child chat settings still apply.
+
+Run `npm test`, `npm run typecheck` and `npm run build`. The curriculum tests load both SQL seeds, walk every subject, validate the prerequisite graph and exercise fallback lessons. They also check how often choosing the longest or shortest option would succeed across each question set.
+
+### Generation and learner accounts
 
 The generation API accepts a verified Supabase bearer token at `/api/outclass/generate-question` and `/api/outclass/generate-lesson`. For same-origin browser calls on the shared True Grade Level host, use `/outclass/api/generate-question` and `/outclass/api/generate-lesson` so the browser sends the scoped Outclass cookie. A branded Outclass host uses `/api/outclass/*` for same-origin calls. The question response contains only learner-facing fields. The grading key stays in the server-side bank.
 

@@ -5,7 +5,8 @@ import { z } from "zod";
 import { getOutclassAdminCredentials } from "./admin";
 
 const selectedIdsSchema = z.union([z.array(z.uuid()).min(1).max(2),
-  z.tuple([z.literal("check-v2")]).rest(z.union([z.uuid(), z.enum(["companion", "case0", "case1", "case2"])]))
+  z.tuple([z.literal("review-v2"), z.uuid()]),
+  z.tuple([z.enum(["check-v2", "check-v3"])]).rest(z.union([z.uuid(), z.enum(["companion", "case0", "case1", "case2"])]))
     .refine(ids => ids.length === 5 && new Set(ids).size === 5)]);
 
 function signature(learner: string, activity: string, encoded: string) {

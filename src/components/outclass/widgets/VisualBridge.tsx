@@ -5,6 +5,7 @@ import type { VisualPair } from "@/lib/outclass/lessons/checks";
 import type { LessonStep } from "@/lib/outclass/lessons/contract";
 import { TactileButton } from "../ui/TactileButton";
 import { BridgeCanvas } from "./BridgeCanvas";
+import { SequenceBoard } from "./SequenceBoard";
 
 type Step = Extract<LessonStep, { kind: "visual_bridge" }>;
 type Drag = { id: number; x: number; y: number };
@@ -14,14 +15,21 @@ function closestPoint(points: VisualPair[], value: number) {
     Math.abs(candidate.value - value) < Math.abs(nearest.value - value) ? candidate : nearest, points[0]);
 }
 
-export function VisualBridge({
-  step, busy, showTitle, onPass,
-}: {
+type Props = {
   step: Step;
   busy: boolean;
   showTitle: boolean;
   onPass: (mapping: number[], visited: number[]) => void;
-}) {
+};
+
+export function VisualBridge(props: Props) {
+  const { step, busy, onPass } = props;
+  if (step.puzzleOrder) return <SequenceBoard title={step.widget.title} pairs={step.pairs} order={step.puzzleOrder}
+    busy={busy} onPass={onPass} />;
+  return <ExploreAndMatch {...props} />;
+}
+
+function ExploreAndMatch({ step, busy, showTitle, onPass }: Props) {
   const { widget, pairs } = step;
   const [value, setValue] = useState(widget.slider.initial);
   const [selected, setSelected] = useState<number | null>(null);
@@ -94,7 +102,7 @@ export function VisualBridge({
       <p className="oc-lesson-observation" role="status">{Math.abs(active.value - value) < 1e-8
         ? active.observation : "Select a checkpoint to see its observation."}</p>
       <section aria-labelledby="oc-lesson-mapper">
-        <h3 id="oc-lesson-mapper">Match the analogies</h3>
+        <h3 id="oc-lesson-mapper">Match the observations</h3>
         <p>Drag a checkpoint to its observation, or select a checkpoint and then an observation.</p>
         <div className="oc-lesson-mapper">
           <div aria-label="Checkpoints to match">
@@ -137,7 +145,7 @@ export function VisualBridge({
       </section>
       <TactileButton disabled={!complete || busy}
         onClick={() => onPass(pairs.map(pair => mapping[pair.id]), visited)}>
-        Continue to transfer
+        Continue
       </TactileButton>
     </div>
   );

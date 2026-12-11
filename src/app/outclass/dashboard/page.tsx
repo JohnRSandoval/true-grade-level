@@ -1,3 +1,4 @@
+import { learningPlan } from "@/lib/outclass/learning-plan";
 import { learnerSkillStates } from "@/lib/outclass/skill-evidence";
 import type { Metadata } from "next";
 import { AppShell } from "@/components/outclass/AppShell";
@@ -34,10 +35,10 @@ export const metadata: Metadata = { title: "Dashboard", robots: { index: false, 
 export default async function OutclassDashboard({
   searchParams,
 }: {
-  searchParams: Promise<{ notice?: string; progress?: string }>;
+  searchParams: Promise<{ notice?: string; progress?: string; subject?: string }>;
 }) {
   const { database, claims, learnerId, isChild, brandedHost } = await requireOutclassAccount("/dashboard");
-  const { notice, progress } = await searchParams;
+  const { notice, progress, subject } = await searchParams;
   const now = Date.now();
   const weekAgo = now - 7 * 86_400_000;
   const [profile, events, due, definitions, owned, receipt, catalog, skills, transfers, diagnostics, daily, publicMap, pins, subjects, sprint] = await Promise.all([
@@ -72,7 +73,8 @@ export default async function OutclassDashboard({
   const focus = profile.data?.focus_subjects ?? [];
   const core = assessmentSubjects(subjects);
   const assessed = new Set(core.map(subject => subject.id));
-  const bridges = dashboardBridges(nodes.filter(node => assessed.has(node.subject_id)), transfers.data ?? [], focus);
+  const active = nodes.filter(node => assessed.has(node.subject_id));
+  const bridges = dashboardBridges(active, transfers.data ?? [], focus);
   const baseline = sprintBaselineResponses.safeParse(sprint?.data?.responses_json).data;
   const suggested = baseline ? sprintImportBridge(baseline,
     (catalog.data ?? []).filter(node => assessed.has(node.subject_id)), transfers.data ?? []) : null;
@@ -108,12 +110,12 @@ export default async function OutclassDashboard({
       event={receipt?.data ? progressCelebration(receipt.data) : null}
       childMode={isChild ? { name: profile.data?.display_name ?? null, guardian: outclassPath("/guardian", brandedHost) } : undefined}
       panels={{
-        learn: <LearnPanel name={profile.data?.display_name} grades={grades} path={path} bridges={bridges} points={points} subjects={core} hasBaseline={Boolean(baseline || history.length)}
+        learn: <LearnPanel plan={learningPlan(active, grades, focus, grade)} name={profile.data?.display_name} grades={grades} path={path} bridges={bridges} points={points} subjects={core} hasBaseline={Boolean(baseline || history.length)}
           dailyGoal={dailyGoal} review={review} brandedHost={brandedHost} />,
         map: <>
           {baseline && <ImportedSprintBaseline responses={baseline} bridge={originalBridge ?? bridges[0] ?? null} brandedHost={brandedHost} />}
           <DashboardMastery brandedHost={brandedHost} grades={grades} subjects={subjects} nodes={nodes} bridges={bridges}
-            initialSubject={focus[0]} grade={grade} share={share} />
+            initialSubject={subjects.find(s => s.id === subject)?.id ?? focus[0]} grade={grade} share={share} />
         </>,
         badges: <BadgeShelf badges={badges} earned={earned}
           selected={showcase.map(badge => badge.id)} brandedHost={brandedHost}

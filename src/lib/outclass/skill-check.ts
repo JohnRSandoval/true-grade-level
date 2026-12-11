@@ -1,15 +1,18 @@
 import "server-only";
 
+import { choiceQuality } from "./choice-quality";
 import { z } from "zod";
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { recordOutclassProgress } from "./achievements";
 import { caseFeedback } from "./case-feedback";
+import { diagnosticExhibit } from "./diagnostic-bank";
 import { skillCases, type SkillProbe } from "./skill-cases";
 import { exhibitFor } from "./study-exhibits";
 import { optionOrder, promptKey } from "./option-order";
+import { placementOrder } from "./adaptive-order";
 import { skillCheckCompanions } from "./skill-check-companions";
-import { isUsableQuestion, questionSchema } from "./generation/schemas";
+import { balancedQuestion, isUsableQuestion, questionSchema } from "./generation/schemas";
 import { checkResultSchema, type CheckQuestion, type CheckResult, type WorkedSkillExample } from "./skill-check-contract";
 import type { Database, OutclassSkillNode, OutclassSubjectId } from "./types";
 
@@ -37,23 +40,34 @@ function permute(learner: string, slug: string, prompt: string, options: readonl
 export async function getCheckItems(
   db: SupabaseClient<Database>, learner: string, nodeId: string, slug: string, day: string, assignedIds?: string[], legacy = false,
 ) {
-  let query = db.from("outclass_item_bank").select("id,payload_json,generation_key")
+  let query = db.from("outclass_item_bank").select("id,payload_json,generation_key,is_selectable")
     .eq("skill_node_id", nodeId).eq("item_type", "mcq");
-  const editionTwo = !legacy && (!assignedIds || assignedIds[0] === "check-v2");
+  // The signed version fixes the shuffle for the lifetime of an assignment.
+  const edition = assignedIds ? assignedIds[0] : legacy ? undefined : "check-v3";
   const bankIds = assignedIds?.filter(id => /^[0-9a-f]{8}-/i.test(id));
-  query = bankIds?.length ? query.in("id", bankIds) : query.eq("is_selectable", true);
+  if (bankIds?.length) query = query.in("id", bankIds);
+  else if (legacy) query = query.eq("is_selectable", true);
   const { data, error } = await query.order("is_ai_generated").order("id").limit(16);
   if (error) throw error;
 
+  // A persisted case may also exist locally. Retiring it must remove both
+  // representations from new checks, without changing any issued selection.
+  const blocked = new Set<string>();
+  const eligible = assignedIds || legacy ? isUsableQuestion : balancedQuestion;
   const questions = data.flatMap(row => {
     const item = questionSchema.safeParse(row.payload_json).data;
-    return item && isUsableQuestion(item) ? [{ ...item, id: row.id, seed: row.generation_key === "starter:" + slug }] : [];
+    if (!assignedIds && row.is_selectable === false) {
+      if (item) blocked.add(promptKey(item.prompt));
+      return [];
+    }
+    if (!item || !eligible(item)) return [];
+    return [{ ...item, id: row.id, seed: row.generation_key === "starter:" + slug, exhibit: diagnosticExhibit(row.generation_key) }];
   });
-  if (editionTwo) {
+  if (edition === "check-v2" || edition === "check-v3") {
     const seed = learner + ":" + slug + ":" + day;
     const probes = new Map(questions.map(item => [item.id, {
       prompt: item.prompt, options: [...item.options], correctIndex: item.correctIndex, mentalMathOnly: item.mentalMathOnly ?? false,
-      exhibit: undefined as CheckQuestion["exhibit"], explanation: item.explanation,
+      exhibit: item.exhibit, explanation: item.explanation,
     }]));
     function add(ref: string, probe: SkillProbe | undefined, index: number) {
       if (probe) probes.set(ref, { prompt: probe[0], options: probe.slice(1), correctIndex: 0,
@@ -63,11 +77,19 @@ export async function getCheckItems(
     skillCases[slug]?.forEach((probe, index) => add("case" + index, probe, index));
     const rank = (id: string) => createHash("sha256").update(seed + ":" + id).digest("hex");
     const poolRank = (id: string) => createHash("sha256").update(learner + ":" + slug + ":" + id).digest("hex");
-    const pool = [...probes.keys()].sort((a, b) => poolRank(a).localeCompare(poolRank(b)));
+    const pool = [...probes.keys()].filter(id => !blocked.has(promptKey(probes.get(id)!.prompt)))
+      .sort((a, b) => poolRank(a).localeCompare(poolRank(b)));
     const offset = Math.floor(Date.parse(day) / 86_400_000) % Math.max(1, pool.length);
     const rotated = [...pool.slice(offset), ...pool.slice(0, offset)];
     const visual = rotated.find(id => probes.get(id)?.exhibit);
     const ordered = visual ? [visual, ...rotated.filter(id => id !== visual)] : rotated;
+    // Rank fresh checks only. Keep the persisted references authoritative
+    // on resume, and preserve four unique prompts in a small offline bank.
+    const quality = (id: string) => {
+      const probe = probes.get(id)!;
+      return choiceQuality(probe.options, probe.correctIndex);
+    };
+    ordered.sort((a, b) => Number(quality(a) < 0.5) - Number(quality(b) < 0.5));
     const selected: string[] = [];
     const prompts = new Set<string>();
     const correctTexts = new Set<string>();
@@ -81,9 +103,10 @@ export async function getCheckItems(
     }
     const pinned = assignedIds?.slice(1) ?? selected.sort((a, b) => rank(a).localeCompare(rank(b)));
     if (pinned.length !== 4 || pinned.some(id => !probes.has(id))) return null;
-    return { bankIds: ["check-v2", ...pinned], items: pinned.map((id, i) => {
+    const shuffle = edition === "check-v2" ? optionOrder : placementOrder;
+    return { bankIds: [edition, ...pinned], items: pinned.map((id, i) => {
       const probe = probes.get(id)!;
-      const order = optionOrder(seed, i, id, probe.correctIndex, probe.options.length);
+      const order = shuffle(seed, i, id, probe.correctIndex, probe.options.length);
       return { question: { prompt: probe.prompt, options: order.map(n => probe.options[n]),
         mentalMathOnly: probe.mentalMathOnly, exhibit: probe.exhibit } as CheckQuestion,
         answer: order.indexOf(probe.correctIndex), explanation: probe.explanation };

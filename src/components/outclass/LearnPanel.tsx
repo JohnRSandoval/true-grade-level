@@ -1,5 +1,8 @@
 "use client";
 
+import type { learningPlan } from "@/lib/outclass/learning-plan";
+import { SkillMissions, missionPath } from "./SkillMissions";
+import "./learning-plan.css";
 import { ArrowRight, CircleCheck, Clock3, RefreshCw, Zap } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
@@ -15,9 +18,10 @@ import { ProgressionChart } from "./ProgressionChart";
 import { TactileLink } from "./ui/TactileButton";
 import { OttoCompanionDrawer } from "./otto/OttoCompanionDrawer";
 
-const lessonMinutes = { visual_bridge: 7, code_sandbox: 8, studio_critique: 9 };
+const lessonMinutes = { visual_bridge: 10, code_sandbox: 12, studio_critique: 14 };
 
-export function LearnPanel({ name, path, bridges, points, dailyGoal, review, brandedHost, subjects, hasBaseline, grades }: {
+export function LearnPanel({ plan, name, path, bridges, points, dailyGoal, review, brandedHost, subjects, hasBaseline, grades }: {
+  plan: ReturnType<typeof learningPlan>;
   name?: string | null;
   grades: SubjectGrades;
   path: DashboardBridge[];
@@ -34,7 +38,8 @@ export function LearnPanel({ name, path, bridges, points, dailyGoal, review, bra
   const [limit, setLimit] = useState(3);
   const first = name?.trim().split(/\s+/)[0];
   const greeting = hasBaseline || bridge ? "Welcome back" : "Welcome";
-  const title = bridge?.target.title ?? (hasBaseline ? "Find your next skill" : "Find your starting point");
+  const mission = hasBaseline && !bridge ? plan.missions[0] : undefined;
+  const title = bridge?.target.title ?? mission?.target.title ?? (hasBaseline ? "Find your next skill" : "Find your starting point");
   const options = new Map<string, DashboardBridge>();
   for (const candidate of [...upNext, ...bridges]) {
     if (!options.has(candidate.target.id)) options.set(candidate.target.id, candidate);
@@ -52,17 +57,18 @@ export function LearnPanel({ name, path, bridges, points, dailyGoal, review, bra
       </header>
       <div className="oc-learn-feature">
         <section className="oc-learn-hero" data-long={title.length > 38 || (bridge?.source.title.length ?? 0) > 45} aria-labelledby="oc-learn-hero-title">
-          <div className="oc-hero-subject">{bridge ? "Next lesson · " + outclassSubjectTitle(subjects, bridge.target.subject_id) : "Skill assessment"}</div>
+          <div className="oc-hero-subject">{bridge ? "Next lesson · " + outclassSubjectTitle(subjects, bridge.target.subject_id) : mission ? mission.target.strand.title : "Skill assessment"}</div>
           <h2 id="oc-learn-hero-title">{title}</h2>
-          <p>{bridge ? <>Build on <strong>{bridge.source.title}</strong></> : hasBaseline
+          <p>{bridge ? <>Build on <strong>{bridge.source.title}</strong></> : mission
+            ? (mission.kind === "repair" ? "Work through the steps, then check your understanding." : "Try four questions to sharpen your skill map.") : hasBaseline
             ? "Update your skill map with a fresh assessment to get new lesson recommendations."
             : "Answer a few questions to get lessons that match your skills."}</p>
           <div className="oc-hero-meta">
-            <span><Clock3 size={16} aria-hidden="true" /> {bridge ? "About " + lessonMinutes[bridge.widget] : 15} min</span>
-            <span><Zap size={16} aria-hidden="true" /> {bridge ? "10+ XP" : "25+ XP"}</span>
+            <span><Clock3 size={16} aria-hidden="true" /> {bridge ? "About " + lessonMinutes[bridge.widget] : mission ? "About 4" : 15} min</span>
+            {!mission && <span><Zap size={16} aria-hidden="true" /> {bridge ? "10+ XP" : "25+ XP"}</span>}
           </div>
-          <TactileLink href={bridge ? dashboardLessonPath(bridge, brandedHost) : assessmentPath(15)}>
-            {bridge ? "Open lesson" : "Start assessment"} <ArrowRight size={18} aria-hidden="true" />
+          <TactileLink href={bridge ? dashboardLessonPath(bridge, brandedHost) : mission ? missionPath(mission, brandedHost) : assessmentPath(15)}>
+            {bridge ? "Open lesson" : mission ? "Start quest" : "Start assessment"} <ArrowRight size={18} aria-hidden="true" />
           </TactileLink>
         </section>
         {dailyGoal && <DailyGoalRing progress={dailyGoal} endpoint={outclassPath("/dashboard/daily-goal", brandedHost)} />}
@@ -72,6 +78,7 @@ export function LearnPanel({ name, path, bridges, points, dailyGoal, review, bra
         <div><h2 id="oc-review-heading">2-minute review</h2><p>{review.title}</p></div>
         <TactileLink variant="secondary" href={outclassPath("/review/" + review.id, brandedHost)}>Start review <ArrowRight size={16} aria-hidden="true" /></TactileLink>
       </section>}
+      {hasBaseline && plan.strands.length > 0 && <SkillMissions plan={plan} brandedHost={brandedHost} />}
       {all.length > 0 && <section className="oc-learn-alternates" aria-labelledby="oc-learn-alternates-heading">
         <h2 id="oc-learn-alternates-heading">Explore lessons</h2>
         <div className="oc-learn-subject-filters" role="group" aria-label="Filter lessons by subject">

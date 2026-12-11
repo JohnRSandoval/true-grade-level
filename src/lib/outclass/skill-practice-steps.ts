@@ -2,6 +2,211 @@ import type { OutclassSkillNode } from "./types";
 
 type PracticeSteps = readonly [string, string, string];
 export const starterPracticeSteps: Record<string, PracticeSteps | undefined> = {
+  "math-subtraction": [
+    "Count the starting set",
+    "Slide away the pieces that leave",
+    "Add the pieces back to check your count",
+  ],
+  "math-place-value": [
+    "Build a bundle of ten ones",
+    "Trade ten bundles for one hundred",
+    "Read each digit by its place",
+  ],
+  "math-regrouping": [
+    "Line up tens with tens and ones with ones",
+    "Trade one ten for ten ones or bundle ten ones into a ten",
+    "Check the total with the inverse operation",
+  ],
+  "math-division": [
+    "Draw one circle for each group",
+    "Deal one item to each circle until the groups are full",
+    "Multiply the group size by the group count to check",
+  ],
+  "math-factors": [
+    "Arrange the total in equal rows",
+    "Record each pair of row and column counts",
+    "Circle the factors found in both lists",
+  ],
+  "math-fraction-units": [
+    "Choose one whole strip of paper",
+    "Fold it into equal parts and count the sections",
+    "Count how many sections you marked",
+  ],
+  "math-unlike-fractions": [
+    "Draw two fraction strips of the same length",
+    "Split both into a common size of piece",
+    "Add the piece counts and simplify",
+  ],
+  "math-fraction-products": [
+    "Shade one fraction of a rectangle in rows",
+    "Mark the other fraction across columns",
+    "Count the overlap out of all the equal cells",
+  ],
+  "math-decimals": [
+    "Make a grid with 100 cells",
+    "Trade a row of ten cells for one tenth",
+    "Compare both amounts in hundredths",
+  ],
+  "math-percents": [
+    "Mark the whole amount as 100%",
+    "Scale it to 10% or 1%",
+    "Combine those parts to reach the requested percent",
+  ],
+  "math-signed-numbers": [
+    "Draw zero at the center of a number line",
+    "Mark the starting point and trace the signed change",
+    "Reverse your steps to verify the start",
+  ],
+  "math-order-of-operations": [
+    "Circle each grouping and work inside it first",
+    "Do multiplication and division from left to right",
+    "Finish addition and subtraction from left to right",
+  ],
+  "math-powers": [
+    "Identify the base and exponent",
+    "Write one copy of the base for each factor",
+    "Multiply the factors and check the grouping",
+  ],
+  "math-inequalities": [
+    "Mark the boundary where both sides are equal",
+    "Reverse the inequality when dividing by a negative",
+    "Test a value on each side of the boundary",
+  ],
+  "math-slope": [
+    "Mark two points on a line",
+    "Find the vertical and horizontal changes in the same direction",
+    "Divide the rise by the run and check its sign",
+  ],
+  "math-factoring": [
+    "Find two integers whose product is the constant",
+    "Check that their sum equals the coefficient of x",
+    "Multiply the two binomials to verify",
+  ],
+  "math-exponential-growth": [
+    "Mark the initial value at time zero",
+    "Convert the percent increase to a growth factor",
+    "Raise the factor to the number of periods",
+  ],
+  "math-logarithms": [
+    "Identify the exponential base and output",
+    "Rewrite the logarithm as an exponential equation",
+    "Substitute the exponent back into the power",
+  ],
+  "math-perimeter": [
+    "Trace the outside edge with a finger",
+    "Label each side length once",
+    "Add side lengths in the same unit",
+  ],
+  "math-rectangle-area": [
+    "Cover one row with unit squares",
+    "Count the number of equal rows",
+    "Multiply and label the area in square units",
+  ],
+  "math-volume": [
+    "Tile the bottom face with unit squares",
+    "Count how many layers of cubes fit",
+    "Multiply the base area by the height in matching units",
+  ],
+  "math-angles": [
+    "Trace the whole turn with a pencil",
+    "Mark a right turn as 90° and a straight turn as 180°",
+    "Subtract the known angles from the whole",
+  ],
+  "math-triangle-area": [
+    "Choose one side to use as the base",
+    "Draw a perpendicular from the opposite vertex",
+    "Double the triangle to see why its area is half the base times height",
+  ],
+  "math-pythagorean-theorem": [
+    "Mark the side opposite the right angle",
+    "Set the sum of the squared legs equal to the squared hypotenuse",
+    "Take the positive square root and compare side lengths",
+  ],
+  "math-similarity": [
+    "Match vertices with equal angles",
+    "Divide a new length by its matching original length",
+    "Scale each corresponding side by the same factor",
+  ],
+  "math-mean": [
+    "Stack one pile of counters per data value",
+    "Move counters from taller piles until all piles match",
+    "Divide the original total by the number of piles to check",
+  ],
+  "math-median": [
+    "Put each value on a card and sort the cards",
+    "Remove a lowest and a highest card together",
+    "Read the middle card or average the final pair",
+  ],
+  "math-simple-probability": [
+    "List all equally likely results",
+    "Mark each result that counts as a success",
+    "Divide the number of marked results by the total",
+  ],
+  "math-integrals": [
+    "Shade the region between the graph and the horizontal axis",
+    "Subtract areas below the axis from areas above",
+    "Verify with the change in an antiderivative",
+  ],
+  "math-vectors": [
+    "Draw the second arrow from the tip of the first",
+    "Add horizontal components and vertical components separately",
+    "Check the resultant length with the Pythagorean theorem",
+  ],
+  "science-food-chains": [
+    "Draw the plant that captures energy from sunlight",
+    "Point each arrow from food to eater",
+    "Follow the arrows to find an indirect energy source",
+  ],
+  "science-water-cycle": [
+    "Sketch water on the ground and a cloud above it",
+    "Label each arrow with the change in state or location",
+    "Trace a drop back to its starting point",
+  ],
+  "science-density": [
+    "Record mass and volume in matching units for each sample",
+    "Divide mass by volume to find density",
+    "Compare equal volumes as a check",
+  ],
+  "reading-prefixes": [
+    "Cover the first part of the word and read the base",
+    "Uncover the prefix and say what it adds",
+    "Try the new meaning in the sentence",
+  ],
+  "reading-figurative-language": [
+    "Underline the surprising description",
+    "Name a feature shared by the things being compared",
+    "Check your interpretation against the surrounding action",
+  ],
+  "writing-agreement": [
+    "Underline who or what performs the action",
+    "Set aside extra words between subject and verb",
+    "Choose the verb form for one subject or several",
+  ],
+  "writing-dialogue": [
+    "Mark only the words the speaker says",
+    "Decide whether the spoken words make a statement or a question",
+    "Check the closing punctuation and the speaker tag",
+  ],
+  "engineering-loops": [
+    "Write the starting state in the first row",
+    "Run the body once for each turn",
+    "Check the final value against the stopping condition",
+  ],
+  "engineering-binary": [
+    "Label the places from right to left with powers of two",
+    "Mark each place with a 1 when it contributes",
+    "Add the marked place values to check your code",
+  ],
+  "arts-beat": [
+    "Tap a foot at even intervals",
+    "Clap different patterns over the same foot taps",
+    "Keep the taps going through a rest",
+  ],
+  "arts-meter": [
+    "Tap each beat at the same pace",
+    "Clap the strongest beat in each repeated group",
+    "Count the beats from one strong beat up to the next",
+  ],
   "reading-rhyming-words": [
     "Listen for the last sound",
     "Group words by sound",

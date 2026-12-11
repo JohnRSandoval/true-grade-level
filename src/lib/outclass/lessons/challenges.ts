@@ -1,4 +1,5 @@
 import type { GuidedProbe } from "./contract";
+import { fieldChallenge } from "./field-challenges";
 import type { StudyExhibit } from "../study-exhibits";
 
 function chart(title: string, axis: string, labels: string[], values: number[], kind: "line" | "bars" = "bars"): StudyExhibit {
@@ -205,5 +206,7 @@ export function challengeFor(slug: string, variant: number): GuidedProbe | undef
       return make(`A ${n} kg cart must accelerate at 2 m/s². Friction pushes back with 3 N. What forward force in newtons is needed?`,
         [2 * n + 3, 2 * n, 2 * n - 3, 3 * n + 3], "Find the net force first. Which way does friction act?",
         `The net force must be ${n} × 2 = ${2 * n} N. Add 3 N to balance friction, for a forward push of ${2 * n + 3} N.`);
+    default:
+      return fieldChallenge(slug, variant);
   }
 }

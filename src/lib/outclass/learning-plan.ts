@@ -124,9 +124,32 @@ export function skillRanks(groups: StrandProgress[]) {
   });
 }
 
+// Pick the earliest actionable gap in each dependency chain. Alternate topics
+// before repeating a topic, and never treat a skipped or inferred skill as a miss.
+export function comebackTargets(nodes: DashboardNode[]) {
+  const blocked = dependentSkills(nodes);
+  const pool = nodes.filter(n => !blocked.has(n.id)
+    && (n.status === "gap" || (n.status === "in_progress" && n.missedPrompts?.length)));
+  const supports = new Map<string, number>();
+  for (const node of nodes) {
+    for (const parent of node.prerequisite_ids) supports.set(parent, (supports.get(parent) ?? 0) + 1);
+  }
+  const round: DashboardNode[] = [];
+  const topics = new Set<string>();
+  while (round.length < 3 && pool.length) {
+    const rank = (n: DashboardNode) => (n.status === "gap" ? 20 : 0) + (topics.has(strandFor(n.slug).id) ? 0 : 10)
+      + Math.min(4, n.missedPrompts?.length ?? 0) + Math.min(4, supports.get(n.id) ?? 0);
+    pool.sort((a, b) => rank(b) - rank(a) || a.grade_equivalent - b.grade_equivalent || a.slug.localeCompare(b.slug));
+    const target = pool.shift()!;
+    topics.add(strandFor(target.slug).id);
+    round.push(target);
+  }
+  return round;
+}
+
 export function learningPlan(nodes: DashboardNode[], grades: SubjectGrades, focus: OutclassSubjectId[], grade?: number | null) {
   const strands = strandProgress(nodes);
-  return { strands, missions: skillMissions(nodes, grades, focus, grade), ranks: skillRanks(strands) };
+  return { strands, comebackCount: comebackTargets(nodes).length, missions: skillMissions(nodes, grades, focus, grade), ranks: skillRanks(strands) };
 }
 
 // An optional, resumable subject check uses the same evidence as the map.

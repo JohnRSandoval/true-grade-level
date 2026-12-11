@@ -1,0 +1,9 @@
+.feedback, .summary { display: grid; gap: 14px; line-height: 1.5; }
+.feedback ol { padding-left: 22px; list-style: decimal; }
+.feedback li { margin-bottom: 8px; }
+.feedback svg, .summary svg { display: inline; vertical-align: middle; }
+.summary li { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; justify-content: space-between; padding: 14px 0; border-top: 1px solid var(--oc-line); }
+.summary small { display: block; color: var(--oc-muted); }
+.summary a { padding: 8px 0; }
+.number { flex-wrap: wrap; font-weight: 550; }
+.number input[type="text"], .number input:not([type]) { width: 9rem; flex: 1 1 7rem; min-width: 0; height: 44px; background: var(--oc-surface); border: 1px solid var(--oc-line); border-radius: 10px; color: inherit; font: inherit; padding-inline: 12px; }

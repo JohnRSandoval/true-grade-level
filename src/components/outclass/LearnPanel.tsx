@@ -3,7 +3,7 @@
 import type { learningPlan } from "@/lib/outclass/learning-plan";
 import { SkillMissions, missionPath } from "./SkillMissions";
 import "./learning-plan.css";
-import { ArrowRight, CircleCheck, Clock3, RefreshCw, Zap } from "lucide-react";
+import { ArrowRight, CircleCheck, Clock3, RefreshCw, RotateCcw, Zap } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { dashboardLessonPath, type DashboardBridge, type SubjectGrades } from "@/lib/outclass/dashboard";
@@ -77,6 +77,12 @@ export function LearnPanel({ plan, name, path, bridges, points, dailyGoal, revie
         <RefreshCw size={22} aria-hidden="true" />
         <div><h2 id="oc-review-heading">2-minute review</h2><p>{review.title}</p></div>
         <TactileLink variant="secondary" href={outclassPath("/review/" + review.id, brandedHost)}>Start review <ArrowRight size={16} aria-hidden="true" /></TactileLink>
+      </section>}
+      {plan.comebackCount > 0 && <section className="oc-learn-review" aria-labelledby="oc-comeback-heading">
+        <RotateCcw size={22} aria-hidden="true" />
+        <div><h2 id="oc-comeback-heading">Comeback round</h2>
+          <p>Try {plan.comebackCount === 1 ? "a skill" : plan.comebackCount + " skills"} you missed</p></div>
+        <TactileLink variant="secondary" href={outclassPath("/learn/comeback", brandedHost)}>Practice <ArrowRight size={16} aria-hidden="true" /></TactileLink>
       </section>}
       {hasBaseline && plan.strands.length > 0 && <SkillMissions plan={plan} brandedHost={brandedHost} />}
       {all.length > 0 && <section className="oc-learn-alternates" aria-labelledby="oc-learn-alternates-heading">

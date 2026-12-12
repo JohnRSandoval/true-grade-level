@@ -4,6 +4,7 @@ import { subjectIds } from "./generation/schemas";
 import { dependentSkills } from "./learning-plan";
 import { isAssessedSubject, subjectLabels } from "./subjects";
 import { discoverTopics } from "./topic-discovery";
+import { topicGamePreview, type TopicGamePreview } from "./topic-games";
 import { topicGraph } from "./topic-graphs";
 import type { OutclassSubjectId } from "./types";
 
@@ -20,6 +21,7 @@ export type TopicChoice = {
   subject: OutclassSubjectId;
   reason: string;
   graph: boolean;
+  game?: TopicGamePreview;
 };
 export type TopicDeck = { choices: TopicChoice[]; more: boolean; subject?: OutclassSubjectId };
 
@@ -49,5 +51,6 @@ export function topicReply(context: Context): { reply: string; topics: TopicDeck
     reply = "I couldn’t find another untried " + name + "topic at your level."
       + (first ? " Want to revisit this one?" : subject ? " Try another subject." : " Tell me a skill you’d like to practice.");
   }
-  return { reply, topics: { choices: picks.map(p => ({ ...p, graph: !!topicGraph(p.slug) })), more, subject } };
+  const choices = picks.map(p => ({ ...p, graph: !!topicGraph(p.slug), game: topicGamePreview(p.slug) }));
+  return { reply, topics: { choices, more, subject } };
 }

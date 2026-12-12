@@ -2,6 +2,7 @@ import { z } from "zod";
 import { diagnosticUuidSchema, type DiagnosticNextStep } from "./diagnostic-contract";
 import { subjectIds } from "./generation/schemas";
 import { MAX_OUTCLASS_GRADE, MIN_OUTCLASS_GRADE } from "./grades";
+import { topicGamePreview } from "./topic-games";
 import { topicGraph } from "./topic-graphs";
 import type { OutclassMasteryStatus, OutclassSkillNode } from "./types";
 
@@ -86,6 +87,6 @@ export function diagnosticNextSteps(nodes: readonly Node[], skills: readonly Ski
     const pick = candidates.find(candidate => candidate.node.subject_id === subject);
     if (!pick) return [];
     const { id, slug, title } = pick.node;
-    return [{ id, slug, title, subject, kind: pick.kind, graph: !!topicGraph(slug) }];
+    return [{ id, slug, title, subject, kind: pick.kind, graph: !!topicGraph(slug), game: topicGamePreview(slug) }];
   });
 }

@@ -26,7 +26,8 @@ describe("diagnostic next steps", () => {
   it("prioritizes a missed foundation through an untested link over a separate earlier gap", () => {
     const nodes = [graphsSkill, equations, counting, ratios];
     const skills = [skill(counting, "gap"), skill(graphsSkill, "gap", true), skill(ratios, "in_progress", true)];
-    const expected = [{ id: ratios.id, slug: ratios.slug, title: ratios.title, subject: "math", kind: "practice", graph: true }];
+    const expected = [{ id: ratios.id, slug: ratios.slug, title: ratios.title, subject: "math", kind: "practice", graph: true,
+      game: { title: "Mix a sunset mural", rounds: 3 } }];
     expect(diagnosticNextSteps(nodes, skills)).toEqual(expected);
     expect(diagnosticNextSteps([...nodes].reverse(), [...skills].reverse())).toEqual(expected);
   });
@@ -58,7 +59,8 @@ describe("diagnostic next steps", () => {
       const skills = [ratios, equations, reading].map(n => ({ ...skill(n, "mastered"), prompt: "private", probability: 0.97 }));
       expect(diagnosticNextSteps(nodes, skills)).toEqual([
         { id: reading.id, title: reading.title, slug: reading.slug, subject: "reading", kind: "challenge", graph: false },
-        { id: equations.id, title: equations.title, slug: equations.slug, subject: "math", kind: "challenge", graph: true },
+        { id: equations.id, title: equations.title, slug: equations.slug, subject: "math", kind: "challenge", graph: true,
+          game: { title: "Unlock the arcade", rounds: 3 } },
       ]);
       expect(graph.mock.calls).toEqual([[reading.slug], [equations.slug]]);
     } finally {

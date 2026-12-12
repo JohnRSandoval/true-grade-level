@@ -110,6 +110,7 @@ it("persists a reversible, server-graded prerequisite path and commits its evide
   ]);
   expect(final.result?.nextSteps).toEqual([{
     id: graphs.id, subject: "math", title: graphs.title, slug: graphs.slug, kind: "practice", graph: true,
+    game: { title: "Power the glow rink", rounds: 3 },
   }]);
   expect(JSON.stringify(final)).not.toMatch(/probability|skillEvidence|correctIndex|missed|prompt|choice/);
   expect(await getDiagnosticView(randomUUID(), { id: final.id })).toBeNull();

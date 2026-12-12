@@ -1,3 +1,4 @@
+import type { TopicGamePreview } from "./topic-games";
 import type { StudyExhibit } from "./study-exhibits";
 import { z } from "zod";
 import { subjectIds } from "./generation/schemas";
@@ -58,6 +59,7 @@ export type DiagnosticNextStep = {
   subject: OutclassSubjectId;
   kind: "practice" | "check" | "challenge";
   graph: boolean;
+  game?: TopicGamePreview;
 };
 
 export type DiagnosticView = {

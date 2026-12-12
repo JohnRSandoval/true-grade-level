@@ -229,7 +229,8 @@ function Chat({ brandedHost, suggestions, resultTopic, canReviewWork, stage, tit
                 i === index ? { ...item, selectedTopic: choice.slug } : item))}
               onStart={startTopic} onMore={all => moreTopics(turn.topics!, all)} />}
             {turn.role === "assistant" && media && !turn.guide && voice.speakButton(i, turn.topics
-              ? [turn.content, ...turn.topics.choices.map(c => c.title + ". " + c.reason)].join(" ") : turn.content)}
+              ? [turn.content, ...turn.topics.choices.map(c => c.title + ". " + c.reason
+                + (c.game ? " Play " + c.game.title + " in " + c.game.rounds + " rounds." : ""))].join(" ") : turn.content)}
             {(turn.plan || turn.activity) && <div className={turns[i - 1]?.topicRequest ? "oc-topic-activity" : undefined}>
               {turn.plan && <OttoPlan plan={turn.plan} brandedHost={brandedHost} onChange={(goal, minutes) =>
                 edits.current.set(turn, { title: goal.title, slug: goal.slug, minutes })} />}

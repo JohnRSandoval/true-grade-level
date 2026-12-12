@@ -1,12 +1,24 @@
 import { usableActivity, type OttoActivityData } from "./otto-activity";
+import { artsMissions } from "./topic-games-arts";
+import { literacyMissions } from "./topic-games-literacy";
+import { mathMissions } from "./topic-games-math";
+import { scienceMissions } from "./topic-games-science";
 import { algebraRetries } from "./topic-retry-algebra";
 import { numberRetries } from "./topic-retry-numbers";
 
 type Game = Extract<OttoActivityData, { kind: "game" }>;
 export type AuthoredRound = [prompt: string, answer: string, distractor1: string, distractor2: string, distractor3: string, explanation: string];
 
+export type TopicGamePreview = { title: string; rounds: number };
+type RoundSet = [AuthoredRound, AuthoredRound, AuthoredRound];
+export type TopicMissions = Record<string, { title: string; rounds: RoundSet; retries: RoundSet }>;
+
 // Original practice scenarios. The first choice is the key only in this authoring format.
-const presets: Record<string, { title: string; rounds: AuthoredRound[] }> = {
+const presets: Record<string, { title: string; rounds: RoundSet; retries?: RoundSet }> = {
+  ...artsMissions,
+  ...literacyMissions,
+  ...mathMissions,
+  ...scienceMissions,
   "math-quadratics": {
     title: "Design a skate bowl",
     rounds: [
@@ -258,6 +270,13 @@ function shuffledRound([prompt, answer, a, b, c, explanation]: AuthoredRound) {
   return { prompt, explanation, options, correctIndex: options.indexOf(answer) };
 }
 
+// Browsing a card should neither shuffle a game nor send its questions or keys.
+export function topicGamePreview(slug: string): TopicGamePreview | undefined {
+  if (!Object.hasOwn(presets, slug)) return;
+  const { title, rounds } = presets[slug];
+  return { title, rounds: rounds.length };
+}
+
 export function topicGame(slug: string): Game | undefined {
   if (!Object.hasOwn(presets, slug)) return;
   const { title, rounds } = presets[slug];
@@ -270,7 +289,9 @@ const retries: Record<string, AuthoredRound[]> = { ...algebraRetries, ...numberR
 // same idea with different values. If the pair is incomplete, use the
 // original game's normal retry behavior instead.
 export function topicRetryRounds(slug: string, game: Game) {
-  if (!Object.hasOwn(retries, slug) || retries[slug].length !== game.rounds.length) return;
-  const parallel = usableActivity({ ...game, rounds: retries[slug].map(shuffledRound) });
+  if (!Object.hasOwn(presets, slug)) return;
+  const rounds = presets[slug].retries ?? retries[slug];
+  if (rounds?.length !== game.rounds.length) return;
+  const parallel = usableActivity({ ...game, rounds: rounds.map(shuffledRound) });
   if (parallel?.kind === "game") return parallel.rounds;
 }

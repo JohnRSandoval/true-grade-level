@@ -53,7 +53,7 @@
 }
 .card[data-active="true"] .mark { background: var(--oc-cobalt); border-color: var(--oc-cobalt); color: white; }
 .card p { margin: 0 14px 12px; color: #415578; font-size: .86rem; line-height: 1.45; }
-.actions { display: flex; gap: 6px; padding: 0 11px 12px; }
+.actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 11px 12px; }
 .actions button, .more {
   display: inline-flex;
   align-items: center;
@@ -87,6 +87,18 @@
   .pick .art { width: 32px; }
   .card p { margin: 0 10px 10px; }
 }
+.actions button.play {
+  flex: 1 0 100%;
+  flex-direction: row;
+  gap: 10px;
+  padding: 9px 13px;
+  text-align: left;
+  font-size: .96rem;
+  line-height: 1.3;
+}
+.play span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.play small { display: block; font-weight: 550; font-size: .75rem; margin-bottom: 1px; }
+.play svg { flex: none; }
 @media (prefers-reduced-motion: no-preference) {
   .actions button:active { transform: scale(.97); }
   .card[data-active="true"] .art { animation: selectTopic .24s ease-out; }

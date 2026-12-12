@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useId } from "react";
-import { BookOpen, ChartSpline, Check, Gamepad2, Route, Shuffle } from "lucide-react";
+import { ArrowRight, BookOpen, ChartSpline, Check, Gamepad2, Route, Shuffle } from "lucide-react";
 import { subjectLabels } from "@/lib/outclass/subjects";
 import type { TopicAction, TopicChoice, TopicDeck } from "@/lib/outclass/topic-chat";
 import css from "./OttoTopics.module.css";
@@ -38,11 +38,18 @@ export function OttoTopics({ deck, selected, disabled, onChoose, onStart, onMore
         {active && <>
           <p>{choice.reason}</p>
           <div role="group" aria-label={"Try " + choice.title} className={css.actions}>
-            {actions.filter(a => a.kind !== "graph" || choice.graph).map(({ kind, label, Icon }) =>
-              <button type="button" key={kind} data-kind={kind} disabled={disabled}
-                onClick={() => onStart(choice, kind)}>
-                <Icon size={18} aria-hidden />{label}
-              </button>)}
+            {choice.game && <button type="button" data-kind="game" className={css.play} disabled={disabled}
+              onClick={() => onStart(choice, "game")}>
+              <Gamepad2 size={24} aria-hidden />
+              <span><small>Play game · {choice.game.rounds} rounds</small>{choice.game.title}</span>
+              <ArrowRight size={18} aria-hidden />
+            </button>}
+            {actions.filter(a => (a.kind !== "graph" || choice.graph) && (a.kind !== "game" || !choice.game))
+              .map(({ kind, label, Icon }) =>
+                <button type="button" key={kind} data-kind={kind} disabled={disabled}
+                  onClick={() => onStart(choice, kind)}>
+                  <Icon size={18} aria-hidden />{label}
+                </button>)}
           </div>
         </>}
       </div>;

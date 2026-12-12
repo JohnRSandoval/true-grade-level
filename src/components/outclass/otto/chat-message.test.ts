@@ -114,3 +114,20 @@ it("ties typed activity choices to the assessment card until the learner changes
   expect(chatTopicRequest([...turns, { role: "user", content: "Explain that" }], "Plan", topic)).toBeUndefined();
   expect(chatTopicRequest([], "Explain the graph", topic)).toBeUndefined();
 });
+
+it("recognizes spoken play commands for the selected game or one just offered by name", () => {
+  const choices = offered.topics!.choices.map((c, i) => ({
+    ...c, game: { title: i ? "Power the glow rink" : "Design a skate bowl", rounds: 3 },
+  }));
+  const card: Turn = { ...offered, topics: { choices, more: false }, selectedTopic: choices[1].slug };
+  for (const question of ["Play", "Let's play!", "Start this game", "Can we play a game?", "Play it, please."]) {
+    expect(chatTopicRequest([card], question)).toEqual({ kind: "game", slug: choices[1].slug });
+  }
+  expect(chatTopicRequest([card], "Otto, play design a skate bowl!")).toEqual({ kind: "game", slug: choices[0].slug });
+  expect(chatTopicRequest([], "Play", choices[0])).toEqual({ kind: "game", slug: choices[0].slug });
+  for (const question of ["Why play this game?", "Play a song", "Play design a skate bowl with new rules", "Don't play"]) {
+    expect(chatTopicRequest([card], question)).toBeUndefined();
+  }
+  expect(chatTopicRequest([offered], "Play")).toBeUndefined();
+  expect(chatTopicRequest([card, { role: "assistant", content: "Another subject" }], "Play design a skate bowl")).toBeUndefined();
+});

@@ -56,6 +56,18 @@ export function chatTopicRequest(turns: Turn[], question: string, resultChoice?:
   }
   const choice = last ? currentChoice(last) ?? activityTopic(turns, resultChoice) : resultChoice;
   if (!choice) return;
+  // A spoken game title can identify any card Otto just read aloud. Only
+  // accept a whole command, so a question about the game stays a question.
+  if (question.length <= 180) {
+    const normalize = (text: string) => text.toLowerCase().replace(/[‘’']/g, "").replace(/\s+/g, " ").trim()
+      .replace(/(?:,? please)?[?!.]*$/, "");
+    const command = normalize(question).replace(/^(?:otto,? )?(?:(?:can|could|would) (?:we|you) |lets )?(?:please )?/, "");
+    if (choice.game && /^(?:play|(?:play|start) (?:this|that|the|a) game|play it)$/.test(command)) {
+      return { kind: "game", slug: choice.slug };
+    }
+    const named = (last?.topics?.choices ?? [choice]).find(c => c.game && command === "play " + normalize(c.game.title));
+    if (named) return { kind: "game", slug: named.slug };
+  }
   const action = question.toLowerCase().trim().match(/^(?:(?:play|make|give|start|show|build)(?: me)? (?:a |the )?)?(game|graph|lesson|plan)(?: it| please)?[?!.]*$/);
   if (action && (action[1] !== "graph" || choice.graph)) return { kind: action[1] as TopicAction, slug: choice.slug };
 }

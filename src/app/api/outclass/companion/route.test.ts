@@ -31,6 +31,7 @@ beforeEach(() => {
       { id: "chart", title: "Read a graph", slug: "math-linear-graphs", subject_id: "math", grade_equivalent: 8, prerequisite_ids: [] },
       { id: "squares", title: "Interpret quadratic functions", slug: "math-quadratics", subject_id: "math", grade_equivalent: 7, prerequisite_ids: ["chart"] },
       { id: "story", title: "Read stories", slug: "reading-theme", subject_id: "reading", grade_equivalent: 6, prerequisite_ids: [] },
+      { id: "view", title: "Compare narrators", slug: "reading-perspective", subject_id: "reading", grade_equivalent: 9, prerequisite_ids: ["story"] },
     ] : [
       { skill_node_id: "chart", status: "mastered", mastery_prob: 0.92 },
       { skill_node_id: "fraction", status: "gap", mastery_prob: 0.22 },
@@ -204,10 +205,12 @@ it("answers the map starter with actual untried choices, even when generation is
   expect(result.status).toBe(200);
   const { topics } = await result.json();
   expect(topics.choices).toEqual([
-    { title: "Interpret quadratic functions", slug: "math-quadratics", reason: expect.stringContaining("Read a graph"), subject: "math", graph: true },
-    { title: "Read stories", slug: "reading-theme", reason: expect.any(String), subject: "reading", graph: false },
+    { title: "Interpret quadratic functions", slug: "math-quadratics", reason: expect.stringContaining("Read a graph"), subject: "math", graph: true,
+      game: { title: "Design a skate bowl", rounds: 3 } },
+    { title: "Read stories", slug: "reading-theme", reason: expect.any(String), subject: "reading", graph: false,
+      game: { title: expect.any(String), rounds: 3 } },
   ]);
-  expect(JSON.stringify(topics)).not.toMatch(/80518a44|missedPrompts|learner|masteryProbability/);
+  expect(JSON.stringify(topics)).not.toMatch(/80518a44|missedPrompts|learner|masteryProbability|prompt|correctIndex|retryRounds|explanation/);
   const reading = await (await request(topicQuestion("Suggest a new reading topic"), true)).json();
   expect(reading.topics.choices).toHaveLength(1);
   expect(reading.topics.choices[0].subject).toBe("reading");
@@ -253,13 +256,27 @@ it("requires safe, existing targets and preserves ordinary chat, checks and phot
   expect(m.provider.mock.calls[2][3]).toHaveLength(1);
 });
 
+it("starts the advertised reading game and provides one new question per round without generation", async () => {
+  const { topics } = await (await request(topicQuestion("Find a new reading topic"), true)).json();
+  const { slug, game } = topics.choices[0];
+  expect(slug).toBe("reading-theme");
+  const response = await request({ ...topicQuestion("Play"), topic_request: { kind: "game", slug } }, true);
+  expect(response.headers.get("cache-control")).toContain("no-store");
+  const { activity, retryRounds } = await response.json();
+  expect(activity).toMatchObject({ kind: "game", title: game.title });
+  expect(activity.rounds).toHaveLength(game.rounds);
+  expect(retryRounds).toHaveLength(game.rounds);
+  expect(new Set([...activity.rounds, ...retryRounds].map(r => r.prompt)).size).toBe(6);
+  expect(m.provider).not.toHaveBeenCalled();
+});
+
 it("constrains generated games to the selected skill and retries a text-only response explicitly", async () => {
-  const start = { ...topicQuestion("A private draft"), topic_request: { kind: "game", slug: "reading-theme" } };
+  const start = { ...topicQuestion("A private draft"), topic_request: { kind: "game", slug: "reading-perspective" } };
   expect((await request(start, true)).status).toBe(503);
   expect(m.provider.mock.calls[0][1]).toBe("topic_game");
-  expect(m.provider.mock.calls[0][2]).toMatchObject({ topic: "Read stories", subject: "reading" });
-  expect(JSON.stringify(m.provider.mock.calls[0][2])).not.toMatch(/A private draft|80518a44|reading-theme/);
-  const question = { prompt: "Which theme?", options: ["Courage", "Patience"], correctIndex: 1, explanation: "The hero waited." };
+  expect(m.provider.mock.calls[0][2]).toMatchObject({ topic: "Compare narrators", subject: "reading" });
+  expect(JSON.stringify(m.provider.mock.calls[0][2])).not.toMatch(/A private draft|80518a44|reading-perspective/);
+  const question = { prompt: "Who narrates?", options: ["A spectator", "The runner"], correctIndex: 1, explanation: "The runner recalls the race." };
   const game = { kind: "game", title: "Read me", rounds: [question, { ...question, prompt: "Which idea?" }] };
   m.provider.mockResolvedValueOnce(JSON.stringify(game));
   const reply = await (await request(start, true)).json();

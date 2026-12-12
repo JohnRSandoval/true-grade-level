@@ -65,7 +65,7 @@ export function DiagnosticNext({ picks, result, brandedHost }: {
     <div className="oc-result-next-actions">
       <TactileLink href={href}>{action} <ArrowRight aria-hidden size={17} /></TactileLink>
       <OttoCompanionDrawer key={id} stage="result" title={subjectTitle + " assessment"} skillId={id}
-        brandedHost={brandedHost} resultTopic={{ subject, title, slug, graph, reason }}
+        brandedHost={brandedHost} resultTopic={{ subject, title, slug, graph, reason, game: step.game }}
         material={resultSummary(subjectTitle, score) + " Next, work on " + title + ". " + reason} />
     </div>
     <p className="oc-result-next-hint">Ask Otto for a game, {graph && "graph, "}lesson or study plan.</p>

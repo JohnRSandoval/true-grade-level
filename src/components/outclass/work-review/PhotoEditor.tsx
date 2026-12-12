@@ -1,6 +1,7 @@
 import React, { useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import { Camera, Check, Crop as CropIcon, ImagePlus, RotateCw, Trash2, Undo2, X } from "lucide-react";
-import { acceptedImages, cropPhoto, fullFrame, preparePhoto, rotatePhoto, type Crop } from "./photo";
+import { maxLessonPhotos } from "@/lib/outclass/work-review/contract";
+import { acceptedImages, asPage, cropPhoto, fullFrame, preparePages, rotatePhoto, type Crop, type PhotoPage } from "./photo";
 
 function Notebook() {
   return <svg width="164" height="118" viewBox="0 0 164 118" fill="none" aria-hidden="true">
@@ -53,30 +54,59 @@ function CropEditor({ photo, onApply, onCancel }: {
   </>;
 }
 
+export function PageStrip({ images, numbers, selected, select }: {
+  images: string[];
+  numbers?: number[];
+  selected: number;
+  select: (index: number) => void;
+}) {
+  if (images.length < 2) return null;
+  return <div className="wr-pages" role="group" aria-label="Select a page">
+    {images.map((image, index) => {
+      const page = numbers?.[index] ?? index + 1;
+      return <button key={index} type="button" aria-label={"Page " + page} aria-pressed={selected === index} onClick={() => select(index)}>
+        <img src={image} alt="" draggable={false} />
+        <span>{page}</span>
+      </button>;
+    })}
+  </div>;
+}
+
 type PhotoEditorProps = {
-  photo: string;
+  pages: PhotoPage[];
+  selected: number;
   lesson: boolean;
   editing: boolean;
   disabled: boolean;
   onEdit: (editing: boolean) => void;
-  onChange: (photo: string) => void;
+  onChange: (pages: PhotoPage[], selected: number) => void;
   onPrepare: (preparing: boolean) => void;
 };
 
-export function PhotoEditor({ photo, lesson, editing, disabled, onEdit, onChange, onPrepare }: PhotoEditorProps) {
+export function PhotoEditor({ pages, selected, lesson, editing, disabled, onEdit, onChange, onPrepare }: PhotoEditorProps) {
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState("");
-  const [original, setOriginal] = useState("");
   const picker = useRef<HTMLInputElement>(null);
+  const replace = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
+  const page = pages[selected];
+  const room = maxLessonPhotos - pages.length;
 
-  async function processPhoto(operation: Promise<string>, isNew = false) {
+  function change(next: PhotoPage[], index: number) {
+    setError("");
+    onChange(next, index);
+  }
+
+  function update(replacement: PhotoPage) {
+    change(pages.map((item, index) => index === selected ? replacement : item), selected);
+  }
+
+  async function processPhotos(operation: () => Promise<void>) {
+    if (disabled) return;
     onPrepare(true);
     setError("");
     try {
-      const image = await operation;
-      if (isNew) setOriginal(image);
-      onChange(image);
+      await operation();
     } catch (error) {
       setError(error instanceof Error ? error.message : "Choose another photo and try again.");
     } finally {
@@ -84,14 +114,29 @@ export function PhotoEditor({ photo, lesson, editing, disabled, onEdit, onChange
     }
   }
 
-  function select(files: FileList | null) {
-    if (disabled || !files?.length) return;
-    if (files.length > 1) return setError("Choose just one photo at a time.");
-    void processPhoto(preparePhoto(files[0]), true);
+  function transform(crop?: Crop) {
+    void processPhotos(async () => {
+      const image = await (crop ? cropPhoto(page.image, crop) : rotatePhoto(page.image));
+      update({ ...page, image });
+    });
+  }
+
+  function select(files: FileList | null, replacing = false) {
+    if (disabled || editing || !files?.length) return;
+    const batch = Array.from(files);
+    void processPhotos(async () => {
+      if (replacing && batch.length !== 1) throw new Error("Choose one replacement for this page.");
+      if (!replacing && batch.length > room) {
+        throw new Error("You can add up to " + maxLessonPhotos + " pages. Choose fewer photos or remove a page first.");
+      }
+      const incoming = (await preparePages(batch)).map(asPage);
+      if (replacing) update(incoming[0]);
+      else change([...pages, ...incoming], pages.length);
+    });
   }
 
   function pick(event: ChangeEvent<HTMLInputElement>) {
-    select(event.target.files);
+    select(event.target.files, event.target === replace.current);
     event.target.value = "";
   }
 
@@ -101,43 +146,60 @@ export function PhotoEditor({ photo, lesson, editing, disabled, onEdit, onChange
     select(event.dataTransfer.files);
   }
 
-  return <fieldset className="wr-editor" disabled={disabled}>
-    <legend className="sr-only">Photo of your work</legend>
-    {!photo ? <div className="wr-empty" data-dragging={dragging}
-      onDragOver={event => { event.preventDefault(); setDragging(true); }}
-      onDragLeave={event => {
-        if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setDragging(false);
-      }}
-      onDrop={drop}>
+  return <fieldset className="wr-editor" disabled={disabled} data-dragging={dragging}
+    onDragOver={event => {
+      event.preventDefault();
+      if (!editing && !disabled && event.dataTransfer.types.includes("Files")) setDragging(true);
+    }}
+    onDragLeave={event => {
+      if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setDragging(false);
+    }}
+    onDrop={drop}>
+    <legend className="sr-only">Photos of your work</legend>
+    <input ref={picker} hidden type="file" multiple accept={acceptedImages} onChange={pick} />
+    <input ref={replace} hidden type="file" accept={acceptedImages} onChange={pick} />
+    <input ref={camera} hidden type="file" accept="image/*" capture="environment" onChange={pick} />
+    {!page ? <div className="wr-empty">
       <Notebook />
-      <h2>{dragging ? "Drop your photo here" : lesson ? "Choose a page to study" : "Show your steps"}</h2>
-      <p>{lesson ? "Use one clear page of homework, a quiz or a returned test. You can study another page separately."
+      <h2>{dragging ? "Drop your photos here" : lesson ? "Choose pages to study" : "Show your steps"}</h2>
+      <p>{lesson ? "Use homework, quizzes or returned tests. Take a clear photo of each page."
         : "Fit one problem in the frame. Keep the page flat and the writing in focus."}</p>
-      <input ref={picker} hidden type="file" accept={acceptedImages} onChange={pick} />
-      <input ref={camera} hidden type="file" accept="image/*" capture="environment" onChange={pick} />
       <div className="wr-pickers">
         <button type="button" className="oc-button oc-button--primary" onClick={() => picker.current?.click()}>
-          <ImagePlus size={18} /> Choose photo
+          <ImagePlus size={18} /> Choose photos
         </button>
         <button type="button" className="oc-button oc-button--secondary" onClick={() => camera.current?.click()}>
           <Camera size={18} /> Take photo
         </button>
       </div>
-      <small>Or drop an image here · Up to 20 MB</small>
-    </div> : editing ? <CropEditor photo={photo} onApply={crop => void processPhoto(cropPhoto(photo, crop))}
+      <small>Or drop up to {maxLessonPhotos} photos here · 20 MB each</small>
+    </div> : editing ? <CropEditor photo={page.image} onApply={transform}
       onCancel={() => { setError(""); onEdit(false); }} /> : <>
-      <div className="wr-stage"><img src={photo} alt="Preview of the photo Otto will review" /></div>
-      <small role="status">Edits stay on this device until you send the photo.</small>
-      <div className="wr-tools">
+      <div className="wr-page-head">
+        <strong aria-live="polite">Page {selected + 1} of {pages.length}</strong>
+        <div className="wr-tools">
+          {room > 0 && <>
+            <button type="button" onClick={() => picker.current?.click()}><ImagePlus size={17} /> Add photos</button>
+            <button type="button" onClick={() => camera.current?.click()}><Camera size={17} /> Camera</button>
+          </>}
+          {!room && <small>All {maxLessonPhotos} pages added</small>}
+        </div>
+      </div>
+      <PageStrip images={pages.map(p => p.image)} selected={selected} select={index => change(pages, index)} />
+      <div className="wr-stage"><img src={page.image} draggable={false} alt={"Preview of page " + (selected + 1)} /></div>
+      <div className="wr-tools" role="group" aria-label={"Edit page " + (selected + 1)}>
         <button type="button" onClick={() => onEdit(true)}><CropIcon size={17} /> Crop</button>
-        <button type="button" onClick={() => void processPhoto(rotatePhoto(photo))}><RotateCw size={17} /> Rotate</button>
-        {original && original !== photo && <button type="button" onClick={() => { setError(""); onChange(original); }}>
+        <button type="button" onClick={() => transform()}><RotateCw size={17} /> Rotate</button>
+        {page.original !== page.image && <button type="button" onClick={() => update(asPage(page.original))}>
           <Undo2 size={17} /> Reset
         </button>}
-        <button type="button" onClick={() => { setOriginal(""); setError(""); onChange(""); }}>
+        <button type="button" onClick={() => replace.current?.click()}><ImagePlus size={17} /> Replace</button>
+        <button type="button" onClick={() => change(pages.filter((_, index) => index !== selected),
+          Math.max(0, Math.min(selected, pages.length - 2)))}>
           <Trash2 size={17} /> Remove
         </button>
       </div>
+      <small>Edits stay on this device until you send your work.</small>
     </>}
     {error && <p role="alert" className="wr-error">{error}</p>}
   </fieldset>;

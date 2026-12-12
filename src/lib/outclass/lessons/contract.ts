@@ -11,7 +11,11 @@ const sandboxEvidenceSchema = z.discriminatedUnion("mode", [
   z.strictObject({ mode: z.literal("trace"), predictions: z.array(z.string().max(20)).min(1).max(5) }),
 ]);
 
+const coordinate = z.number().int().min(-8).max(8);
+const vector = z.tuple([coordinate, coordinate]);
+
 export const lessonSubmissionSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("matrix"), points: z.tuple([vector, vector]) }),
   z.strictObject({ kind: z.literal("choice"), index: z.number().int().min(0).max(3) }),
   z.strictObject({ kind: z.literal("number"), value: z.string().max(32).refine(value => !!parseNumberAnswer(value)) }),
   z.strictObject({

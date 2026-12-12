@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { skillPracticeSteps } from "@/lib/outclass/skill-practice-steps";
 import { LessonRunner } from "@/components/outclass/learn/LessonRunner";
 import { TactileLink } from "@/components/outclass/ui/TactileButton";
 import { createOutclassAdminClient } from "@/lib/outclass/admin";
@@ -28,7 +29,7 @@ export default async function LearnPage({ params }: { params: Promise<{ lessonId
   }
 
   const [{ data: skills, error }, latest, { data: profile }] = await Promise.all([
-    database.from("outclass_skill_nodes").select("id,title,subject_id").in("id", [route.sourceId, route.targetId]),
+    database.from("outclass_skill_nodes").select("id,slug,title,subject_id").in("id", [route.sourceId, route.targetId]),
     readLatestRun(db, learnerId, route),
     database.from("outclass_profiles").select("xp").eq("user_id", learnerId).maybeSingle(),
   ]);
@@ -39,7 +40,7 @@ export default async function LearnPage({ params }: { params: Promise<{ lessonId
   const initial = latest ? await showLessonRun(db, learnerId, latest) : null;
 
   return <LessonRunner
-    skillId={target.id} subject={target.subject_id} brandedHost={brandedHost}
+    method={skillPracticeSteps(target)} slug={target.slug} skillId={target.id} subject={target.subject_id} brandedHost={brandedHost}
     initial={initial}
     startingXp={profile?.xp ?? 0}
     source={source.title}

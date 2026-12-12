@@ -1,5 +1,6 @@
 "use client";
 
+import { photoReturn } from "@/lib/outclass/work-review/handoff";
 import Script from "next/script";
 import { useState } from "react";
 import { appleScript, appleWebConfigured, authorizeApple } from "@/lib/outclass/apple-web";
@@ -31,7 +32,7 @@ export function AppleAccountButton({ brandedHost, next, signup = false, eligible
       if (!response.ok || !body.verified) throw new Error(body.error || "Apple could not verify this sign-in.");
       const state = await fetch(outclassPath("/onboarding/mobile", brandedHost), { cache: "no-store" });
       const destination = state.ok ? (await state.json()).destination : null;
-      const target = destination === "guardian" ? "/guardian" : destination === "home" && next.startsWith("/onboarding") ? "/dashboard" : next;
+      const target = destination === "guardian" ? "/guardian" : destination === "home" && next.startsWith("/onboarding") && !photoReturn(next) ? "/dashboard" : next;
       window.location.assign(outclassPath(target, brandedHost));
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Apple sign-in didn’t finish.");

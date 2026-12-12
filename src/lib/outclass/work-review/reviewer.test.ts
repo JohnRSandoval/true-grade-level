@@ -1,7 +1,7 @@
 import sharp from "sharp";
 import { describe, expect, it, vi } from "vitest";
 import { jpegPrefix, maxPhotoBytes, type WorkReviewResult } from "./contract";
-import { checkedLesson, checkedReview, cleanPhoto } from "./reviewer";
+import { checkedLesson, checkedLessonSet, checkedReview, cleanPhoto } from "./reviewer";
 
 vi.mock("server-only", () => ({}));
 
@@ -109,6 +109,33 @@ describe("checkedLesson", () => {
       { options: ["1", "2", "3"] }, { correctIndex: 4 }, { feedback: "www.example.test" },
     ]) {
       expect(checkedLesson({ lesson: { ...lesson, parts: [part, { ...part, ...invalid }] } }, [])).toBeNull();
+    }
+  });
+});
+
+describe("checkedLessonSet", () => {
+  const group = { lesson, subject: "Math", pages: [1] };
+  const parse = (lessons: unknown[], unreadablePages: number[] = []) =>
+    checkedLessonSet({ lessons, unreadablePages }, ["math-ratios"], 2);
+
+  it("rejects missing, reused or out-of-range page numbers and duplicate subject lessons", () => {
+    for (const pages of [[1], [1, 1], [0, 1], [1, 3], [1.5, 2], [], [2, 1, 2]]) {
+      expect(parse([{ ...group, pages }])).toBeNull();
+    }
+    expect(parse([group], [1])).toBeNull();
+    expect(parse([], [1, 2])?.lessons).toEqual([]);
+    for (const subject of ["math", "  MATH  ", "Mathematics", "Algebra"]) {
+      expect(parse([group, { ...group, subject, pages: [2] }])).toBeNull();
+    }
+  });
+
+  it("applies output and link checks to every group, even if earlier lessons are valid", () => {
+    const second = { ...group, subject: "Science", pages: [2] };
+    expect(parse([group, second])?.lessons[1].lesson.skill_slug).toBeNull();
+    for (const invalid of [{ subject: "https://example.test" }, { subject: "private@example.test" },
+      { lesson: { ...lesson, reading: "www.example.test" } }, { lesson: { ...lesson, parts: [part] } },
+      { matchedSkill: { id: "untrusted" } }]) {
+      expect(parse([group, { ...second, ...invalid }])).toBeNull();
     }
   });
 });

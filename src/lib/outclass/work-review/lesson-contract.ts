@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { maxLessonPhotos } from "./contract";
 
 export const photoLesson = z.strictObject({
   title: z.string().trim().min(1).max(120),
@@ -18,3 +19,20 @@ export const photoLesson = z.strictObject({
 
 export type PhotoLesson = z.infer<typeof photoLesson>;
 export const photoLessonResponse = z.strictObject({ lesson: photoLesson.nullable() });
+
+const pages = z.array(z.number().int().min(1).max(maxLessonPhotos)).max(maxLessonPhotos);
+const group = z.strictObject({
+  subject: z.string().trim().min(1).max(64),
+  pages: pages.min(1),
+  lesson: photoLesson,
+});
+export const photoLessonSetResponse = z.strictObject({
+  lessons: z.array(group).max(maxLessonPhotos),
+  unreadablePages: pages,
+});
+
+// Only the server can attach links to verified catalog records.
+export type PhotoLessonGroup = z.infer<typeof group> & {
+  matchedSkill?: { id: string; slug: string; title: string };
+};
+export type PhotoLessonSet = { lessons: PhotoLessonGroup[]; unreadablePages: number[] };

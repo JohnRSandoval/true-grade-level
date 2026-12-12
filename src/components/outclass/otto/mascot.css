@@ -1,0 +1,64 @@
+.oc-otto img.oc-otto-shadow { inset: auto; left: 17.5%; top: 86.3%; width: 65%; height: 11%; }
+.oc-otto .oc-otto-pose, .oc-otto .oc-otto-effect { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.oc-otto .oc-otto-pose { transform-origin: 50% 85%; }
+.oc-otto .oc-otto-pose > img + img { opacity: 0; }
+.oc-otto .oc-otto-effect { overflow: visible; }
+.oc-otto .oc-otto-effect path { transform-box: fill-box; transform-origin: center; }
+.oc-otto[data-mood=celebrating] .oc-otto-effect { opacity: 0; }
+
+/* Short gestures use the original poses. Every animation has a resting state. */
+@media (prefers-reduced-motion: no-preference) {
+  .oc-otto:is([data-mood=idle], [data-mood=waving]) .oc-otto-pose { animation: otto-bob 2s ease-in-out 2; }
+  .oc-otto:is([data-mood=idle], [data-mood=waving]) .oc-otto-shadow { animation: otto-lift 2s ease-in-out 2; }
+  .oc-otto:is([data-mood=idle], [data-mood=waving]) .oc-otto-pose > img { animation: otto-rest 2s steps(1) 2; }
+  .oc-otto[data-mood=idle] .oc-otto-pose > img { animation-delay: .65s; }
+  .oc-otto .oc-otto-pose > img:nth-child(2) { animation-name: otto-arm; }
+  .oc-otto .oc-otto-pose > img:nth-child(3) { animation-name: otto-wave; }
+  .oc-otto .oc-otto-pose > img:nth-child(4) { animation-name: otto-smile; }
+  .oc-otto[data-mood=welcome][data-small=false] .oc-otto-pose,
+  .oc-ask-otto:is(:focus-visible,:hover) .oc-otto-pose { animation: otto-greet .88s ease-out; }
+  .oc-otto[data-mood=thinking] .oc-otto-pose { animation: otto-ponder 2.2s ease-in-out 2; }
+  .oc-otto[data-mood=thinking] circle { animation: otto-thought 1.45s ease-in-out 3; }
+  .oc-otto[data-mood=thinking] circle:nth-child(2) { animation-delay: .14s; }
+  .oc-otto[data-mood=thinking] circle:nth-child(3) { animation-delay: .28s; }
+  .oc-otto[data-mood=focused] .oc-otto-scan { animation: otto-scan 1.5s ease-in-out 3; }
+  .oc-otto[data-mood=focused] .oc-otto-pose { animation: otto-nod 1.5s ease-in-out 2; }
+  .oc-otto[data-mood=encouraging] .oc-otto-pose { animation: otto-nod 1.05s ease-in-out; }
+  .oc-otto[data-mood=curious] .oc-otto-pose { animation: otto-peek 1.55s ease-in-out; }
+  .oc-otto:is([data-mood=curious],[data-mood=surprised]) .oc-otto-effect { animation: otto-pop .54s ease-out; }
+  .oc-otto:is([data-mood=celebrating],[data-mood=cheering],[data-mood=surprised]) .oc-otto-pose { animation: otto-jump .86s ease-in-out; }
+  .oc-otto:is([data-mood=celebrating],[data-mood=cheering],[data-mood=surprised]) .oc-otto-shadow { animation: otto-lift .76s ease-in-out; }
+  .oc-otto:is([data-mood=celebrating],[data-mood=cheering]) .oc-otto-effect { animation: otto-burst .89s ease-out both; }
+  .oc-otto[data-mood=cheering] :is(.oc-otto-pose,.oc-otto-shadow,.oc-otto-effect) { animation-iteration-count: 2; }
+}
+
+@keyframes otto-rest { 0%, 87% { opacity: 1; } 13% { opacity: 0; } }
+@keyframes otto-arm { 0%, 31%, 77% { opacity: 0; } 13%, 45% { opacity: 1; } }
+@keyframes otto-wave { 0%, 45% { opacity: 0; } 31% { opacity: 1; } }
+@keyframes otto-smile { 0%, 87% { opacity: 0; } 77% { opacity: 1; } }
+@keyframes otto-bob { 50% { transform: translateY(-7%) rotate(-3deg); } }
+@keyframes otto-lift { 45% { opacity: .48; transform: scaleX(.69); } }
+@keyframes otto-greet {
+  0% { transform: translateY(5%) rotate(-6deg); }
+  34% { transform: translateY(-6%) rotate(6deg); }
+  63% { transform: translateY(-1%) rotate(-4deg); }
+  84% { transform: rotate(2deg); }
+}
+@keyframes otto-ponder { 37% { transform: rotate(-5deg) translateY(-3%); } 76% { transform: rotate(4deg); } }
+@keyframes otto-thought { 0%, 58%, 100% { opacity: .45; } 24% { transform: translateY(-4%); opacity: 1; } }
+@keyframes otto-scan { 25% { transform: translateY(-10%); } 75% { transform: translateY(10%); } }
+@keyframes otto-nod { 25%, 70% { transform: translateY(4%) rotate(-4deg); } 50% { transform: translateY(-2%); } }
+@keyframes otto-peek { 22%, 56% { transform: rotate(10deg) translateX(3%); } 82% { transform: rotate(-4deg); } }
+@keyframes otto-pop { 0% { transform: translateY(10%) scale(.85); opacity: 0; } 67% { transform: translateY(-2%); } }
+@keyframes otto-jump {
+  13% { transform: translateY(4%); }
+  39% { transform: translateY(-13%) rotate(-6deg); }
+  55% { transform: translateY(-11%) rotate(5deg); }
+  76% { transform: translateY(2%); }
+  87% { transform: translateY(-2%); }
+}
+@keyframes otto-burst {
+  0%, 14% { transform: scale(.52); opacity: 0; }
+  47% { transform: scale(1.01); opacity: 1; }
+  100% { transform: scale(1.23); opacity: 0; }
+}

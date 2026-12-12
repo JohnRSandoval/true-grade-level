@@ -1,9 +1,10 @@
 import Image from "next/image";
-import { ArrowRight, ArrowUpRight, Check, Play, Plus } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Camera, Check, Plus } from "lucide-react";
 import { starterSubjects } from "@/lib/outclass/subjects";
 import { EmailLinkRedirect } from "@/components/outclass/EmailLinkRedirect";
 import { LandingBridge } from "@/components/outclass/marketing/LandingBridge";
 import { LandingConstellation } from "@/components/outclass/marketing/LandingConstellation";
+import { LandingPhotoLesson } from "@/components/outclass/marketing/LandingPhotoLesson";
 import { FaqJsonLd, JsonLd } from "@/components/outclass/seo/JsonLd";
 import { TactileLink } from "@/components/outclass/ui/TactileButton";
 import { marketingPath, outclassCanonicalUrl, outclassMetadata, trueGradeCheckHref } from "@/lib/outclass/marketing";
@@ -14,9 +15,10 @@ export const metadata = outclassMetadata({ title: "Learn from what you already k
 
 const faq = [
   { question: "Who is Outclass for?", answer: "Outclass covers skills from kindergarten through College Year 6. You can start from a school grade or choose out of school. Your starting point can differ by subject." },
-  { question: "How long does the first assessment take?", answer: "Choose 10, 15, 30, or 60 minutes. A short assessment gives you an early estimate. Longer sessions give you more chances to show what you know across subjects." },
+  { question: "Can I turn my homework into a lesson?", answer: "Independent learners in high school and beyond can choose up to five photos. Otto groups pages by subject and creates a lesson with new examples and practice questions for each group. Remove identifying details before sharing." },
+  { question: "How long does the first assessment take?", answer: "Choose one subject or all six, then pick 10, 15, 30, or 60 minutes. A short assessment gives you an early estimate. Longer sessions give you more chances to show what you know across subjects." },
   { question: "Can learners under 13 use Outclass?", answer: "Guardian-managed setup requires approval from a parent or guardian before the learner can begin. Availability depends on early-access enrollment." },
-  { question: "How does Outclass fit alongside school or ChatGPT?", answer: "A class usually follows a shared timetable. A chat can help you practice a topic you choose. Outclass finds gaps by subject, suggests a lesson based on a strength you already have, and schedules a review to see what stuck." },
+  { question: "How does Outclass fit alongside school or a chatbot?", answer: "A class usually follows a shared timetable. A chat can help you practice a topic you choose. Outclass finds gaps by subject, suggests a lesson based on a strength you already have, and schedules a review to see what stuck." },
   { question: "What does it cost?", answer: "Outclass is free during early access. You don’t need a credit card." },
 ] as const;
 
@@ -60,8 +62,8 @@ export default function OutclassHome() {
           <p>Outclass maps your skills across six subjects and uses your strengths to teach you what’s next.</p>
           <div className="oc-flight-actions">
             <TactileLink href={start}>Map your skills <ArrowRight aria-hidden="true" size={20} /></TactileLink>
-            <TactileLink variant="secondary" href="#try-a-lesson">
-              <Play size={16} fill="currentColor" aria-hidden="true" /> Try a lesson
+            <TactileLink variant="secondary" href="#photo-lesson">
+              <Camera size={18} aria-hidden /> Photo lesson
             </TactileLink>
           </div>
           <div className="oc-flight-trust">
@@ -76,6 +78,8 @@ export default function OutclassHome() {
           <span className="oc-subject-art" data-subject={id} aria-hidden="true" />{title}
         </li>)}
       </ul>
+
+      <LandingPhotoLesson />
 
       <section id="how-it-works" className="oc-landing-block oc-width oc-landing-split" aria-labelledby="oc-map-title">
         <div>

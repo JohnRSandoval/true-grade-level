@@ -1,3 +1,4 @@
+import { photoReturn, photoSignup } from "@/lib/outclass/work-review/handoff";
 import Link from "next/link";
 import Image from "next/image";
 import { AppleAccountButton } from "./AppleAccountButton";
@@ -33,15 +34,16 @@ export async function OutclassAuthForm({
   const validNotice = notice && Object.hasOwn(notices, notice) ? notices[notice] : undefined;
   const message = configured ? validNotice : notices.config;
   const guardian = destination === "/guardian" || destination === "/onboarding?role=guardian";
-  const signupUrl = outclassPath(guardian ? "/onboarding?role=guardian" : "/onboarding", brandedHost);
+  const photos = photoReturn(destination);
+  const signupUrl = outclassPath(photos ? photoSignup(photos) : guardian ? "/onboarding?role=guardian" : "/onboarding", brandedHost);
   const authUrl = outclassPath("/auth", brandedHost);
 
   return (
-    <main className="oc-account">
+    <main className="oc-account" data-photo-login={photos ? true : undefined}>
       <OutclassCard className="oc-account-card oc-login-card">
         <Image src="/outclass/otto/welcome.png" alt="" width={106} height={106} className="oc-login-otto" priority />
         <h1>{guardian ? "Guardian login" : "Sign in to Outclass"}</h1>
-        <p>{guardian ? "Sign in to manage your family’s learner profiles." : "Pick up where you left off."}</p>
+        <p>{guardian ? "Sign in to manage your family’s learner profiles." : photos ? "Sign in to review the photos you chose in this browser." : "Pick up where you left off."}</p>
         {message && (
           <p role="status" className="oc-auth-message">
             {message}

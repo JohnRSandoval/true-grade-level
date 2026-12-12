@@ -19,6 +19,7 @@ const tools = [
 ];
 
 type StudyContext = {
+  suggestions?: string[];
   canReviewWork?: boolean;
   brandedHost: boolean;
   stage: "map" | "example" | "practice" | "result";
@@ -41,7 +42,7 @@ export function OttoCompanionDrawer(props: StudyContext) {
   </>;
 }
 
-function Chat({ brandedHost, canReviewWork, stage, title, skillId, material, correctCount, totalCount, close }: StudyContext & { close: () => void }) {
+function Chat({ brandedHost, suggestions, canReviewWork, stage, title, skillId, material, correctCount, totalCount, close }: StudyContext & { close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const end = useRef<HTMLDivElement>(null);
   const composer = useRef<HTMLTextAreaElement>(null);
@@ -55,7 +56,7 @@ function Chat({ brandedHost, canReviewWork, stage, title, skillId, material, cor
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [retryable, setRetryable] = useState(false);
-  const starters = tutorStarters(stage, correctCount, totalCount);
+  const starters = suggestions ?? tutorStarters(stage, correctCount, totalCount);
 
   useEffect(() => {
     dialog.current?.showModal();
@@ -124,7 +125,7 @@ function Chat({ brandedHost, canReviewWork, stage, title, skillId, material, cor
     onClose={event => { event.stopPropagation(); close(); }}>
     <div className="oc-chat-layout">
       <div className="oc-chat-header">
-        <OttoMascot mood={busy ? "thinking" : "welcome"} size={62} />
+        <OttoMascot mood={busy ? "thinking" : error ? "encouraging" : tool ? "curious" : turns.at(-1)?.activity ? "cheering" : "welcome"} size={62} />
         <div><small>AI study companion</small><h2 id={heading}>Ask Otto</h2></div>
         <button type="button" className="oc-chat-expand" aria-label={expanded ? "Narrow chat" : "Expand chat"} onClick={() => setExpanded(!expanded)}>
           {expanded ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
@@ -169,7 +170,7 @@ function Chat({ brandedHost, canReviewWork, stage, title, skillId, material, cor
             }} />
           <button disabled={busy || (!draft.trim() && !tool) || tooLong} aria-label="Send question"><ArrowUp size={19} /></button>
         </form>
-        <p>Sending shares your chat, current activity and strengths with OpenAI. <a href={outclassPath("/privacy", brandedHost)} target="_blank" rel="noreferrer">Privacy</a></p>
+        <p>Sending shares your chat, current activity and strengths with our AI provider. <a href={outclassPath("/privacy", brandedHost)} target="_blank" rel="noreferrer">Privacy</a></p>
       </div>
     </div>
   </dialog>;

@@ -1,11 +1,15 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, BookOpen, Check, ChevronDown, CircleCheck, FlaskConical, Lightbulb, Route, X } from "lucide-react";
 import { labForSkill, labs } from "@/lib/outclass/labs/catalog";
 import { outclassPath } from "@/lib/outclass/routing";
 import { skillCheckPath } from "@/lib/outclass/skill-check-contract";
 import type { PhotoLesson } from "@/lib/outclass/work-review/lesson-contract";
+import { lessonCoaching, replayParts, type PracticeAnswer as Answer } from "@/lib/outclass/work-review/coaching";
+import { OttoCompanionDrawer } from "../otto/OttoCompanionDrawer";
 import { OttoMarkdown } from "../otto/OttoMarkdown";
 import { OttoMascot } from "../otto/OttoMascot";
+import { OttoCelebration } from "../otto/OttoCelebration";
+import { PageStrip } from "./PhotoEditor";
 import "./photo-lesson.css";
 
 export type LessonResponse = {
@@ -13,14 +17,17 @@ export type LessonResponse = {
   matchedSkill?: { id: string; title: string; slug: string } | null;
 };
 
-type Props = LessonResponse & { brandedHost: boolean; photo: string; edit: () => void; restart: () => void };
-type Answer = { first: number; final: number | null };
+type Props = LessonResponse & {
+  brandedHost: boolean; images: string[]; pages: number[];
+  edit: () => void; restart: () => void; complete: () => void; chooseAnother?: () => void;
+};
 type Part = PhotoLesson["parts"][number];
 
 function Practice({ part, answer, onAnswer, next, last }: {
   part: Part; answer?: Answer; onAnswer: (answer: Answer) => void; next: () => void; last: boolean;
 }) {
   const [choice, setChoice] = useState<number | null>(null);
+  const promptId = useId();
   const finished = answer?.final != null;
   const again = answer?.final === null;
   const selected = answer?.final ?? choice;
@@ -34,18 +41,21 @@ function Practice({ part, answer, onAnswer, next, last }: {
   }
 
   useEffect(() => {
-    if (answer) feedback.current?.focus({ preventScroll: true });
+    if (answer) {
+      feedback.current?.focus({ preventScroll: true });
+      feedback.current?.scrollIntoView({ block: "nearest" });
+    }
   }, [answer]);
 
   return <section className="wr-question-card">
     <h3>Your turn</h3>
-    <div id="wr-prompt"><OttoMarkdown text={part.prompt} /></div>
-    <fieldset className="wr-options" aria-labelledby="wr-prompt">
+    <div id={promptId}><OttoMarkdown text={part.prompt} /></div>
+    <fieldset className="wr-options" aria-labelledby={promptId}>
       {part.options.map((text, index) => {
         const right = finished && index === part.correctIndex;
         const missed = answer && !right && (index === answer.first || index === answer.final);
         return <label key={index} data-outcome={right ? "right" : missed ? "miss" : undefined}>
-          <input type="radio" name="wr-option" checked={selected === index} disabled={finished || !!missed}
+          <input type="radio" name={promptId} checked={selected === index} disabled={finished || !!missed}
             onChange={() => setChoice(index)} />
           <span>{right ? <Check size={17} /> : missed ? <X size={16} /> : "ABCD"[index]}</span>
           <OttoMarkdown text={text} />
@@ -53,13 +63,16 @@ function Practice({ part, answer, onAnswer, next, last }: {
       })}
     </fieldset>
     {answer && <div className="wr-response" role="status" ref={feedback} tabIndex={-1} data-right={finished && correct}>
+      <OttoMascot mood={again ? "curious" : !correct ? "encouraging" : answer.first === selected ? "celebrating" : "cheering"} size={54} />
+      <div>
       {again ? <>
         <strong>Give it one more try</strong>
         <p>Compare your choice with the worked example. What changed in this question?</p>
       </> : <>
-        <strong>{correct ? "You’ve got it" : "Let’s unpack it"} · Answer {"ABCD"[part.correctIndex]}</strong>
+        <strong>{!correct ? "Let’s unpack it" : answer.first === selected ? "You’ve got it" : "You worked it out"} · Answer {"ABCD"[part.correctIndex]}</strong>
         <OttoMarkdown text={part.feedback} />
       </>}
+      </div>
     </div>}
     <div className="wr-actions">
       {finished ? <button type="button" className="oc-button oc-button--primary" onClick={next}>
@@ -75,11 +88,12 @@ function Practice({ part, answer, onAnswer, next, last }: {
   </section>;
 }
 
-function NextSteps({ matchedSkill, brandedHost }: Pick<Props, "matchedSkill" | "brandedHost">) {
+function NextSteps({ matchedSkill, brandedHost, coach }: Pick<Props, "matchedSkill" | "brandedHost"> & { coach: React.ReactNode }) {
   const key = matchedSkill && labForSkill(matchedSkill.slug);
   const lab = key && labs.find(item => item.key === key);
   return <div className="wr-next">
     <h3>Keep practicing</h3>
+    {coach}
     {matchedSkill && <>
       <p>{matchedSkill.title}</p>
       <a href={skillCheckPath(matchedSkill.id, brandedHost)}><CircleCheck size={18} /> Take a skill check <ArrowRight size={17} /></a>
@@ -93,49 +107,64 @@ function NextSteps({ matchedSkill, brandedHost }: Pick<Props, "matchedSkill" | "
   </div>;
 }
 
-export default function PhotoLessonPlayer({ lesson, matchedSkill, photo, brandedHost, edit, restart }: Props) {
+export default function PhotoLessonPlayer({ lesson, matchedSkill, images, pages, brandedHost, edit, restart, complete, chooseAnother }: Props) {
+  const [preview, setPreview] = useState(0);
   const [step, setStep] = useState(-1);
   const [answers, setAnswers] = useState<Answer[]>([]);
   const panel = useRef<HTMLElement>(null);
-  const { parts } = lesson;
+  const celebrated = useRef(false);
+  const [celebration, setCelebration] = useState<"recovery" | "milestone" | null>(null);
+  const [parts, setParts] = useState(lesson.parts);
   const part = parts[step];
+  const coach = step >= 0 && <div className="wr-coaching">
+    <OttoCompanionDrawer key={step} brandedHost={brandedHost} skillId={matchedSkill?.id}
+      {...lessonCoaching({ ...lesson, parts }, step, answers)} />
+    <span>{part ? "Get a hint or try another example." : "Try a personalized game or teach it back."} Your photo stays out of chat.</span>
+  </div>;
   useEffect(() => {
     panel.current?.focus({ preventScroll: true });
     panel.current?.scrollIntoView({ block: "start" });
   }, [step]);
 
   function practiceAgain() {
+    setParts(replayParts(parts));
+    setCelebration(null);
     setAnswers([]);
     setStep(0);
   }
 
   return <section className="wr-lesson oc-card" ref={panel} tabIndex={-1} aria-label={lesson.title}>
+    {celebration && <OttoCelebration kind={celebration}
+      title={celebration === "recovery" ? "You turned it around" : "Every part solved"}
+      message={celebration === "recovery" ? "You corrected a missed step on your next try." : "You solved each new problem on your first try."} />}
     {step < 0 ? <div className="wr-workspace">
       <div className="wr-sent">
-        <div className="wr-stage"><img src={photo} alt="The page used for this lesson" /></div>
+          <PageStrip images={images} numbers={pages} selected={preview} select={setPreview} />
+          <div className="wr-stage"><img src={images[preview]} alt={"Page " + pages[preview] + " used for this lesson"} /></div>
+          <small>Page {pages[preview]} {images.length > 1 && "· " + images.length + " pages combined"}</small>
       </div>
       <div className="wr-panel">
         <div className="wr-intro">
-          <OttoMascot mood="encouraging" size={70} />
+          <OttoMascot mood="curious" size={70} />
           <div><small>Preview · {parts.length} parts</small><h2>{lesson.title}</h2></div>
         </div>
         <div><h3>What Otto read</h3><OttoMarkdown text={lesson.reading} /></div>
         <ul className="wr-topics" aria-label="Topics">
           {lesson.topics.map((topic, i) => <li key={i}>{topic}</li>)}
         </ul>
-        <p>Compare this with your page. If Otto misread anything, add a correction and send it again.</p>
+        <p>Compare this with your work. If Otto misread anything, add a correction and send it again.</p>
         <div className="wr-actions">
           <button type="button" className="oc-button oc-button--primary" onClick={() => setStep(0)}>
             {answers.length ? "Return to lesson" : "Start lesson"} <ArrowRight size={17} />
           </button>
           <button type="button" className="oc-inline-link" onClick={edit}>Add a correction</button>
-          <button type="button" className="oc-inline-link" onClick={restart}>Use a different page</button>
+          {!chooseAnother && <button type="button" className="oc-inline-link" onClick={restart}>Use different photos</button>}
         </div>
       </div>
     </div> : part ? <>
       <div className="wr-coursebar">
         <button type="button" className="oc-inline-link" onClick={() => setStep(step - 1)}>
-          <ArrowLeft size={16} /> {step ? "Previous part" : "Your page"}
+          <ArrowLeft size={16} /> {step ? "Previous part" : "Lesson preview"}
         </button>
         <span>Part {step + 1} of {parts.length}</span>
         <progress className="oc-progress" aria-label="Lesson position" value={step + 1} max={parts.length} />
@@ -148,10 +177,24 @@ export default function PhotoLessonPlayer({ lesson, matchedSkill, photo, branded
             <h3><BookOpen size={18} /> Worked example</h3>
             <OttoMarkdown text={part.example} />
           </div>
+          {coach}
         </article>
         <Practice part={part} answer={answers[step]} last={step === parts.length - 1}
           onAnswer={answer => setAnswers(current => { const copy = current.slice(); copy[step] = answer; return copy; })}
-          next={() => setStep(step + 1)} />
+          next={() => {
+            if (step === parts.length - 1) {
+              complete();
+              if (!celebrated.current) {
+                const recovered = parts.some((item, i) => answers[i].first !== item.correctIndex && answers[i].final === item.correctIndex);
+                const clean = parts.every((item, i) => answers[i].first === item.correctIndex);
+                if (recovered || clean) {
+                  setCelebration(recovered ? "recovery" : "milestone");
+                  celebrated.current = true;
+                }
+              }
+            }
+            setStep(step + 1);
+          }} />
       </div>
     </> : <div className="wr-workspace wr-recap">
       <section>
@@ -175,10 +218,12 @@ export default function PhotoLessonPlayer({ lesson, matchedSkill, photo, branded
         })}
         <div className="wr-actions">
           <button type="button" className="oc-button oc-button--secondary" onClick={practiceAgain}>Practice again</button>
-          <button type="button" className="oc-inline-link" onClick={restart}>Study another page</button>
+          <button type="button" className="oc-inline-link" onClick={chooseAnother ?? restart}>
+            {chooseAnother ? "Choose another lesson" : "Study another page"}
+          </button>
         </div>
       </section>
-      <NextSteps matchedSkill={matchedSkill} brandedHost={brandedHost} />
+      <NextSteps coach={coach} matchedSkill={matchedSkill} brandedHost={brandedHost} />
     </div>}
   </section>;
 }

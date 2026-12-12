@@ -7,7 +7,7 @@ import { AnswerReaction } from "./AnswerReaction";
 import { StudyFigure } from "./StudyFigure";
 import { parseNumberAnswer } from "@/lib/outclass/lessons/numbers";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useRef, useState, type FormEvent } from "react";
 import type { LessonAction, LessonChoice, LessonSubmission, LessonView, RunFeedback } from "@/lib/outclass/lessons/contract";
 import { WorkpadDrawer } from "../tools/WorkpadDrawer";
 import { FlagItemButton } from "../ui/FlagItemButton";
@@ -15,6 +15,8 @@ import { ProgressBar } from "../ui/ProgressBar";
 import { TactileButton, TactileLink } from "../ui/TactileButton";
 import { CodeSandbox } from "../widgets/CodeSandbox";
 import { StudioCritique } from "../widgets/StudioCritique";
+import { MatrixChallenge, PlotChoices } from "../widgets/MatrixStudy";
+import { OttoCelebration } from "../otto/OttoCelebration";
 import { VisualBridge } from "../widgets/VisualBridge";
 
 import { OttoCompanionDrawer } from "../otto/OttoCompanionDrawer";
@@ -39,6 +41,7 @@ function ChoiceCheck({ choice, busy, onAnswer }: { choice: LessonChoice; busy: b
       <fieldset>
         <legend>{choice.prompt}</legend>
         {choice.exhibit && <StudyFigure exhibit={choice.exhibit} />}
+        <PlotChoices question={choice} selected={selected} onSelect={setSelected} disabled={busy}>
         {solveFirst ? <>
           <label>
             <span>Your answer {choice.numberUnit && "(" + choice.numberUnit + ")"}</span>
@@ -58,6 +61,7 @@ function ChoiceCheck({ choice, busy, onAnswer }: { choice: LessonChoice; busy: b
             <span>{option}</span>
           </label>
         ))}
+        </PlotChoices>
       </fieldset>
       {!!choice.hints.length && (
         <div className="oc-lesson-hints" aria-live="polite">
@@ -75,6 +79,8 @@ function ChoiceCheck({ choice, busy, onAnswer }: { choice: LessonChoice; busy: b
 }
 
 type Props = {
+  slug?: string;
+  method?: readonly string[];
   skillId: string;
   subject: OutclassSubjectId;
   brandedHost: boolean;
@@ -88,19 +94,20 @@ type Props = {
   startingXp: number;
 };
 
-export function LessonRunner({ skillId, subject, brandedHost, title, source, dashboard, endpoint, studioEndpoint, flagEndpoint, initial, startingXp }: Props) {
+export function LessonRunner({ slug, method, skillId, subject, brandedHost, title, source, dashboard, endpoint, studioEndpoint, flagEndpoint, initial, startingXp }: Props) {
   const [view, setView] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<RunFeedback | undefined>(initial?.feedback);
   const [busy, setBusy] = useState(false);
   const [sync, setSync] = useState<string | null>(null);
+  const [award, setAward] = useState<{ id: number; title: string; message: string; kind: "milestone" | "recovery" }>();
   const pending = useRef(false);
-  const stepHeading = useRef<HTMLHeadingElement>(null);
   const reduceMotion = useReducedMotion();
   const stage = view?.stage ?? 0;
 
-  useEffect(() => {
-    if (stage > 0) stepHeading.current?.focus();
+  // A new section mounts after the previous one finishes its exit animation.
+  const stepHeading = useCallback((heading: HTMLHeadingElement | null) => {
+    if (stage > 0 && heading) heading.focus();
   }, [stage, view?.version]);
 
   async function send(action: LessonAction) {
@@ -121,7 +128,14 @@ export function LessonRunner({ skillId, subject, brandedHost, title, source, das
       };
       if (data.view && (response.ok || response.status === 409)) {
         setView(data.view);
-        setFeedback(data.feedback ?? data.view.feedback);
+        const result = data.feedback ?? data.view.feedback;
+        setFeedback(result);
+        if (response.ok && action.action === "submit" && data.view.version !== view?.version) {
+          setAward(data.view.step.kind === "complete" ? { id: data.view.version, title: data.view.step.mastered ? "Skill mastered!" : "Lesson complete!",
+            message: "You finished both transfer challenges.", kind: "milestone" }
+            : result?.correct && feedback?.correct === false ? { id: data.view.version, title: "Back on track!",
+              message: "You worked through a tricky step.", kind: "recovery" } : undefined);
+        }
         if (response.status === 409) setSync("The lesson changed. Review the current step to continue.");
       } else {
         setError(data.error ?? "We couldn’t save that step. Try again.");
@@ -139,10 +153,12 @@ export function LessonRunner({ skillId, subject, brandedHost, title, source, das
   }
 
   const step = view?.step;
-  const label = stage === 5 ? "Lesson complete" : view?.activity?.title ?? (stage === 1 ? "Warm-up" : stage === 2 ? "Explore the connection"
+  const matrix = slug === "math-linear-algebra" && step?.kind === "visual_bridge" && !step.puzzleOrder;
+  const label = matrix ? "Plot the output" : stage === 5 ? "Lesson complete" : view?.activity?.title ?? (stage === 1 ? "Warm-up" : stage === 2 ? "Explore the connection"
     : stage === 3 || stage === 4 ? "Practice " + (stage - 2) : "Lesson overview");
   const progress = view?.activity && stage < 5 ? 100 * (view.activity.number - 1) / view.activity.total : [0, 0, 25, 50, 75, 100][stage] ?? 0;
   const material = step?.kind === "anchor" || step?.kind === "transfer" ? step.choice.prompt
+    : matrix ? "Plot how each row of a diagonal matrix changes the coordinates of an input vector."
     : step?.kind === "visual_bridge" ? [step.concept, step.widget.instructions].join(" ")
     : step?.kind === "code_sandbox" ? [step.concept, step.exercise.instructions].join(" ")
     : step?.kind === "studio_critique" ? step.prompt : feedback?.message;
@@ -150,6 +166,7 @@ export function LessonRunner({ skillId, subject, brandedHost, title, source, das
 
   return (
     <main className="oc-lesson">
+      {award && <OttoCelebration key={award.id} title={award.title} message={award.message} kind={award.kind} />}
       <header className="oc-lesson-header">
         <div className="oc-lesson-toolbar">
           <span className="oc-lesson-subject"><span className="oc-subject-art" aria-hidden="true" data-subject={subject} />{subjectLabels[subject]}</span>
@@ -195,11 +212,12 @@ export function LessonRunner({ skillId, subject, brandedHost, title, source, das
           </div>}
           {(step?.kind === "anchor" || step?.kind === "transfer") &&
             <ChoiceCheck key={view?.version} choice={step.choice} busy={busy} onAnswer={submit} />}
-          {(step?.kind === "visual_bridge" || step?.kind === "code_sandbox") &&
+          {step?.kind === "code_sandbox" &&
             <p className="oc-lesson-source mb-4">{step.concept}</p>}
-          {step?.kind === "visual_bridge" &&
-            <VisualBridge key={view?.version} step={step} busy={busy} showTitle={step.widget.title !== title}
-              onPass={(mapping, visited) => void submit({ kind: "visual", mapping, visited })} />}
+          {step?.kind === "visual_bridge" && (matrix
+            ? <MatrixChallenge key={view?.version} busy={busy} onPass={points => void submit({ kind: "matrix", points })} />
+            : <VisualBridge method={method} key={view?.version} step={step} busy={busy} showTitle={step.widget.title !== title}
+              onPass={(mapping, visited) => void submit({ kind: "visual", mapping, visited })} />)}
           {step?.kind === "code_sandbox" &&
             <CodeSandbox exercise={step.exercise} title={step.title === title ? undefined : step.title} busy={busy}
               onPass={evidence => void submit({ kind: "sandbox", evidence })} />}

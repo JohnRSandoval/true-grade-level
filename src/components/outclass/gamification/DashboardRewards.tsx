@@ -5,13 +5,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ProgressCelebration as Reward } from "@/lib/outclass/achievements";
 import { playOutclassSound } from "@/lib/outclass/sound";
 import { RewardToast } from "../ui/RewardToast";
+import { OttoCelebration } from "../otto/OttoCelebration";
 import { ProgressCelebration } from "./ProgressCelebration";
 
 export function DashboardRewards({ event, onBadges }: { event: Reward; onBadges: () => void }) {
   const [phase, setPhase] = useState<"celebrate" | "toast" | null>(null);
   const seen = useRef(false);
   const advanced = event.upgrades.length > 0 || event.gradeUpSubjects.length > 0;
-  const hasToast = Boolean(event.xp || event.badgeIds.length || event.feedback);
+  const detail = Boolean(event.badgeIds.length || event.feedback);
+  const hasToast = detail || (!advanced && Boolean(event.xp || event.streakAdvanced));
 
   useEffect(() => {
     if (seen.current || (!advanced && !hasToast)) return;
@@ -32,7 +34,12 @@ export function DashboardRewards({ event, onBadges }: { event: Reward; onBadges:
   return <>
     {phase === "celebrate" && <ProgressCelebration event={event} onContinue={() => setPhase(hasToast ? "toast" : null)} />}
     <AnimatePresence>
-      {phase === "toast" && (
+      {phase === "toast" && !detail && (
+        <OttoCelebration kind={event.streakAdvanced ? "streak" : "xp"} onDismiss={dismissToast}
+          title={event.streakAdvanced ? event.streak + "-day streak" : "+" + event.xp + " XP"}
+          message={event.streakAdvanced && event.xp ? "+" + event.xp + " XP earned" : undefined} />
+      )}
+      {phase === "toast" && detail && (
         <RewardToast xp={event.xp} badgeCount={event.badgeIds.length} feedback={event.feedback}
           onDismiss={dismissToast} onBadges={() => { dismissToast(); onBadges(); }} />
       )}

@@ -163,3 +163,11 @@
   .oc-entry .oc-onboarding-nav .oc-button { padding-inline: 12px; }
   .oc-entry .oc-choice-inline { grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); }
 }
+
+.oc-marketing-shell:has(.oc-photo-signup) .oc-entry-login,
+.oc-marketing-shell:has([data-photo-login]) .oc-marketing-start { display: none; }
+.oc-photo-signup .oc-otto { margin: 0 auto 12px; display: block; }
+.oc-photo-signup .oc-auth-fields { margin-top: 16px; }
+.oc-photo-signup select { min-width: 0; width: 100%; }
+.oc-photo-signup .oc-photo-age { display: flex; align-items: flex-start; gap: 10px; font-size: .92rem; line-height: 1.45; margin-top: 18px; }
+.oc-photo-signup .oc-photo-age input { flex: none; margin-top: 2px; width: 18px; height: 18px; }

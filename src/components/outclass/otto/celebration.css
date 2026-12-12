@@ -1,0 +1,57 @@
+.oc-otto-award {
+  --award-accent: #ffdb73;
+  position: fixed;
+  z-index: 35;
+  inset: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) auto auto;
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 7px 12px 13px;
+  width: min(375px, calc(100vw - 28px));
+  color: white;
+  background: radial-gradient(circle at 12% 0, #385ab8, transparent 56%), #152859;
+  border: 1px solid #3858ad;
+  box-shadow: 0 14px 32px -11px #10245666, inset 0 1px #ffffff20;
+  border-radius: 22px;
+  overflow-wrap: anywhere;
+  text-align: left;
+  pointer-events: none;
+}
+.oc-otto-award[data-kind=recovery] { --award-accent: #7ef1cb; }
+.oc-otto-award[data-kind=streak] { --award-accent: #ffad69; }
+.oc-otto-award .oc-otto-medallion {
+  display: grid;
+  position: relative;
+  place-items: center;
+  border-radius: 50%;
+  height: 64px;
+  background: #e7f3ff;
+  box-shadow: 0 0 0 4px #ffffff19, 0 1px 8px #17399644;
+}
+.oc-otto-award .oc-otto-medallion > svg {
+  position: absolute;
+  right: -1px;
+  bottom: -2px;
+  padding: 3px;
+  background: var(--award-accent);
+  color: #13204b;
+  border-radius: 50%;
+}
+.oc-otto-award [role=status] strong { display: block; color: white; font: 790 1.04rem/1.33 var(--site-display); }
+.oc-otto-award [role=status] span { display: block; color: #e3edff; font-size: .84rem; line-height: 1.37; margin-top: 4px; }
+.oc-otto-award > button { pointer-events: auto; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: #e3efff; }
+.oc-otto-award > button:hover { background: #ffffff18; }
+.oc-otto-award > button:focus-visible { outline-color: var(--award-accent); outline-offset: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .oc-otto-award { animation: otto-arrive .44s cubic-bezier(.2,.9,.26,1.2); }
+  .oc-otto-award .oc-otto-medallion > svg { animation: otto-unlock .5s .13s cubic-bezier(.2,.9,.26,1.5) both; }
+}
+@keyframes otto-arrive {
+  from { transform: translateY(-28%) scale(.95); opacity: 0; }
+  to { transform: translateY(0) scale(1); opacity: 1; }
+}
+@keyframes otto-unlock {
+  from { transform: scale(.4) rotate(-32deg); opacity: 0; }
+  to { transform: scale(1) rotate(0); opacity: 1; }
+}

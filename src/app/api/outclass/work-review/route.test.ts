@@ -1,8 +1,8 @@
 import { NextRequest } from "next/server";
 import sharp from "sharp";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { jpegPrefix } from "@/lib/outclass/work-review/contract";
-import type { PhotoLesson } from "@/lib/outclass/work-review/lesson-contract";
+import { jpegPrefix, maxPhotoBytes } from "@/lib/outclass/work-review/contract";
+import type { PhotoLesson, PhotoLessonSet } from "@/lib/outclass/work-review/lesson-contract";
 import { POST } from "./route";
 
 // Exercise the route through real decoding, provider request construction and
@@ -203,5 +203,117 @@ describe("work review responses", () => {
     expect(response.status).toBe(503);
     expect(response.headers.get("Cache-Control")).toContain("no-store");
     expect(await response.text()).not.toMatch(/internal error|base64/);
+  });
+});
+
+function pageRequest(images: string[], extra: object = {}) {
+  return request(JSON.stringify({ mode: "lesson", images, consent: true, ...extra }));
+}
+
+describe("photo lesson sets", () => {
+  it("cleans all five pages before one non-stored request and returns ordered, vetted subject groups", async () => {
+    const photos = await Promise.all([58, 68, 78, 88, 98].map(async width => {
+      const jpeg = await sharp({ create: { width, height: 80, channels: 3, background: "white" } })
+        .withMetadata().jpeg().toBuffer();
+      return jpegPrefix + jpeg.toString("base64");
+    }));
+    vi.stubEnv("OUTCLASS_WORK_REVIEW_MODEL", "");
+    vi.stubEnv("OUTCLASS_OTTO_MODEL", "");
+    m.generate.mockResolvedValueOnce(generated({
+      lessons: [
+        { subject: "History", pages: [5, 2], lesson: { ...lesson, skill_slug: "unknown" } },
+        { subject: "Mathematics", pages: [4, 1], lesson },
+      ], unreadablePages: [3],
+    }));
+    const response = await pageRequest(photos, { skill_node_id: skill.id, question: "  Review my notes.  " });
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Cache-Control")).toContain("no-store");
+    const set = await response.json() as PhotoLessonSet;
+    expect(set.unreadablePages).toEqual([3]);
+    expect(set.lessons).toHaveLength(2);
+    expect(set.lessons[0]).toMatchObject({ pages: [1, 4], subject: "Math", matchedSkill: skill });
+    expect(set.lessons[1]).toMatchObject({ pages: [2, 5], subject: "History", lesson: { skill_slug: null } });
+    expect(set.lessons[1].matchedSkill).toBeUndefined();
+    for (const group of set.lessons) {
+      expect(group.lesson.parts.map(p => p.options[p.correctIndex])).toEqual(["6", "3"]);
+    }
+    expect(m.quota).toHaveBeenCalledOnce();
+    expect(m.generate).toHaveBeenCalledOnce();
+    const [payload, options] = m.generate.mock.calls[0];
+    expect(payload).toMatchObject({
+      model: "gpt-6.3-astra", reasoning: { effort: "low" }, store: false,
+      text: { format: { name: "photo_lesson_set", type: "json_schema", strict: true } },
+    });
+    expect(options.signal).toBeInstanceOf(AbortSignal);
+    const [note, ...cleaned] = payload.input[0].content;
+    expect(JSON.parse(note.text)).toEqual({
+      topic: skill.title, question: "Review my notes.", allowed_skill_slugs: [skill.slug], page_count: 5,
+    });
+    expect(cleaned).toHaveLength(5);
+    for (const [index, photo] of cleaned.entries()) {
+      expect(photo).toMatchObject({ type: "input_image", detail: "high" });
+      expect(photo.image_url).not.toBe(photos[index]);
+      const info = await sharp(Buffer.from(photo.image_url.slice(jpegPrefix.length), "base64")).metadata();
+      expect(info.exif).toBeUndefined();
+      expect(info.width).toBe(58 + 10 * index);
+    }
+    expect(JSON.stringify(payload)).not.toContain(skill.id);
+  });
+
+  it.each([1, 3])("delivers a single cohesive lesson for %i pages of the same subject", async count => {
+    const pages = Array.from({ length: count }, (_, index) => index + 1);
+    m.generate.mockResolvedValueOnce(generated({ lessons: [{ subject: "Math", pages, lesson }], unreadablePages: [] }));
+    const response = await pageRequest(pages.map(() => image));
+    expect(response.status).toBe(200);
+    const result = await response.json();
+    expect(result.lessons).toHaveLength(1);
+    expect(result.lessons[0]).toMatchObject({ subject: "Math", pages, matchedSkill: skill });
+  });
+
+  it("requires one to five JPEGs with consent in lesson mode and applies the same privacy rules", async () => {
+    for (const extra of [{ images: [] }, { images: Array(6).fill(image) }, { mode: "review" }, { mode: undefined },
+      { image }, { consent: false }, { question: "pupil@example.test" }, { learner_id: "another" },
+      { images: [image, "https://example.test/private"] }]) {
+      expect((await pageRequest([image], extra)).status).toBe(400);
+    }
+    m.session.mockResolvedValueOnce({ status: "verified", learnerId: "managed", isChild: true });
+    expect((await pageRequest([image])).status).toBe(403);
+    m.profile.mockResolvedValueOnce({ data: { ...profile, school_status: "elementary" } });
+    expect((await pageRequest([image])).status).toBe(403);
+    expect(m.quota).not.toHaveBeenCalled();
+    expect(m.generate).not.toHaveBeenCalled();
+  });
+
+  it("bounds both the encoded set and the complete streamed body, including unknown content lengths", async () => {
+    const url = jpegPrefix + "/9j/" + "A".repeat(1_960_000);
+    expect((await pageRequest([url, url])).status).toBe(413);
+    const tooBig = jpegPrefix + "/9j/" + "A".repeat(Math.ceil(maxPhotoBytes / 3) * 4);
+    expect((await pageRequest([tooBig])).status).toBe(400);
+    expect((await request({}, { "content-length": "4000001" })).status).toBe(413);
+    expect((await request(" ".repeat(4_000_001))).status).toBe(413);
+    expect(m.quota).not.toHaveBeenCalled();
+    expect(m.generate).not.toHaveBeenCalled();
+  });
+
+  it("identifies a corrupt later photo before sending any images and respects the generation quota", async () => {
+    const bad = await pageRequest([image, jpegPrefix + "/9j/AA=="]);
+    expect(bad.status).toBe(400);
+    expect((await bad.json()).error).toContain("photo 2");
+    m.quota.mockResolvedValueOnce({ data: false });
+    expect((await pageRequest([image, image])).status).toBe(429);
+    expect(m.generate).not.toHaveBeenCalled();
+  });
+
+  it("gives actionable responses for unreadable sets, incomplete grouping and provider timeouts", async () => {
+    m.generate.mockResolvedValueOnce(generated({ lessons: [], unreadablePages: [1, 2] }))
+      .mockResolvedValueOnce(generated({ lessons: [{ subject: "Math", pages: [1], lesson }], unreadablePages: [] }))
+      .mockRejectedValueOnce(Object.assign(new Error("private details"), { name: "APIConnectionTimeoutError" }));
+    const empty = await pageRequest([image, image]);
+    expect(empty.status).toBe(422);
+    expect(await empty.json()).toMatchObject({ unreadablePages: [1, 2], error: expect.any(String) });
+    expect((await pageRequest([image, image])).status).toBe(422);
+    const timeout = await pageRequest([image, image]);
+    expect(timeout.status).toBe(504);
+    expect(await timeout.text()).not.toMatch(/private details|base64/);
   });
 });

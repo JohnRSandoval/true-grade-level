@@ -16,6 +16,7 @@ import { checkNumberAnswer } from "./numbers";
 import { skillPracticeSteps } from "../skill-practice-steps";
 import { sequenceOrder } from "../adaptive-order";
 import { passesAnalogy, visualPairs } from "./checks";
+import { passesMatrix } from "./matrix";
 import { runStateSchema, type LessonStep, type LessonSubmission, type RunFeedback, type RunState } from "./contract";
 import { lessonDatabase, type LessonRunRow } from "./database";
 import type { LessonRoute } from "./route-id";
@@ -262,9 +263,19 @@ async function assess(
     return { correct, message: correct ? "Rubric check passed." : "Pass the rubric check to continue." };
   }
   if (run.stage === 2) {
+    if (widget.kind === "visual_bridge" && submission.kind === "matrix") {
+      const { data, error } = await db.from("outclass_skill_nodes").select("slug").eq("id", run.target_node_id).maybeSingle();
+      if (error) throw error;
+      if (data?.slug !== "math-linear-algebra") return null;
+      const correct = passesMatrix(submission.points);
+      return { correct, message: correct ? "You plotted both transformations. Each matrix row gives one coordinate of the output."
+        : "Check the first row for x and the second row for y, including the signs." };
+    }
     if (widget.kind === "visual_bridge" && submission.kind === "visual") {
       const correct = passesAnalogy(widget, submission.mapping, submission.visited);
-      return { correct, message: correct ? lesson.bridge.concept : "Visit each checkpoint and match each analogy." };
+      const summary = /^Apply .+ to the new skill/i.test(lesson.bridge.concept)
+        ? "You finished the example. Try the same approach with a new problem." : lesson.bridge.concept;
+      return { correct, message: correct ? summary : "Complete each step to move on." };
     }
     if (widget.kind === "code_sandbox" && submission.kind === "sandbox") {
       const result = gradeSandbox(makeSandbox(widget), submission.evidence);

@@ -1,5 +1,6 @@
 "use client";
 
+import { PlotChoices } from "../widgets/MatrixStudy";
 import { AnswerReaction } from "./AnswerReaction";
 import { StudyFigure } from "./StudyFigure";
 import type { RunFeedback } from "@/lib/outclass/lessons/contract";
@@ -135,12 +136,14 @@ export function SkillCheck({ mapping = false, skillId, brandedHost, title, day, 
           <fieldset key={answers.length}>
             <legend>{current.prompt}</legend>
             {current.exhibit && <StudyFigure exhibit={current.exhibit} />}
+            <PlotChoices question={current} selected={choice} onSelect={setChoice} disabled={busy || !!feedback}>
             {current.options.map((option, index) => <label key={index}>
               <input type="radio" name="skill-question" checked={choice === index}
                 onChange={() => setChoice(index)} disabled={busy || !!feedback} />
               <span className="oc-answer-key" aria-hidden="true">{String.fromCharCode(65 + index)}</span>
               <span>{option}</span>
             </label>)}
+            </PlotChoices>
           </fieldset>
           {error && <p role="alert">{error}</p>}
           {feedback && <AnswerReaction key={answers.length} feedback={feedback} />}

@@ -1,152 +1,161 @@
 "use client";
 
-import { useRef, useState, type PointerEvent } from "react";
-import type { VisualPair } from "@/lib/outclass/lessons/checks";
+import React, { useEffect, useId, useRef, useState } from "react";
+import { ArrowRight, Check, RotateCcw } from "lucide-react";
 import type { LessonStep } from "@/lib/outclass/lessons/contract";
-import { TactileButton } from "../ui/TactileButton";
 import { BridgeCanvas } from "./BridgeCanvas";
 import { SequenceBoard } from "./SequenceBoard";
+import styles from "./VisualBridge.module.css";
 
 type Step = Extract<LessonStep, { kind: "visual_bridge" }>;
-type Drag = { id: number; x: number; y: number };
-
-function closestPoint(points: VisualPair[], value: number) {
-  return points.reduce((nearest, candidate) =>
-    Math.abs(candidate.value - value) < Math.abs(nearest.value - value) ? candidate : nearest, points[0]);
-}
-
 type Props = {
   step: Step;
   busy: boolean;
   showTitle: boolean;
+  method?: readonly string[];
   onPass: (mapping: number[], visited: number[]) => void;
 };
 
-export function VisualBridge(props: Props) {
-  const { step, busy, onPass } = props;
-  if (step.puzzleOrder) return <SequenceBoard title={step.widget.title} pairs={step.pairs} order={step.puzzleOrder}
-    busy={busy} onPass={onPass} />;
-  return <ExploreAndMatch {...props} />;
+const filler = /^apply\s+(?:[“"‘']|what you know about\b|.+?\s+to (?:the new skill|practice)\b)/i;
+
+// The seeded board used to repeat the same generic bridge sentence in the
+// prompt and answer. Use the skill's concrete method for its two checkpoints.
+export function checkpointFor(step: Step, index: number, method?: readonly string[]) {
+  const { pairs, widget } = step;
+  const current = pairs[index];
+  const simulation = "visualType" in widget && widget.visualType !== "evidence_board";
+  const seeded = !simulation && pairs.length === 2 &&
+    (pairs[0].cue === "Skill connection" || filler.test(pairs[0].observation));
+  const guided = seeded && method?.length === 3 && method.every(step => step.trim());
+  const start = method?.[0] || "Recall a simpler example and identify what you already know.";
+  const choices = pairs.map(pair => ({
+    id: pair.id,
+    text: guided ? method[pair.id === 0 ? 0 : 2]
+      : filler.test(pair.observation) ? start : pair.observation,
+  }));
+  if (guided) {
+    // The middle move is a distractor, never a valid server checkpoint.
+    choices.push({ id: -1, text: method[1] });
+    if (index === 1) choices.shift();
+  }
+
+  const question = guided ? index === 0 ? "What should you do first?" : "Which step finishes the method?"
+    : seeded ? index === 0 ? "Which idea helps you get started?" : "What should you check at the end?"
+    : simulation ? "What happens at this setting?" : "Which detail fits “" + current.cue + "”?";
+  const concept = simulation ? widget.instructions.trim() : step.concept.trim();
+  const context = !filler.test(concept) && concept !== widget.title && !choices.some(c => c.text === concept)
+    ? concept : null;
+  const cue = simulation ? current.cue : null;
+
+  // A stable order avoids layout changes on retries and hydration. Preserve
+  // the current pair's ID if two stored observations have identical wording.
+  const unique = new Map<string, typeof choices[number]>();
+  for (const option of choices) {
+    if (!unique.has(option.text) || option.id === current.id) unique.set(option.text, option);
+  }
+  const order = [...unique.values()];
+  let seed = 0;
+  for (const letter of widget.title + current.cue) seed = (Math.imul(seed, 31) + letter.charCodeAt(0)) >>> 0;
+  for (let i = order.length - 1; i > 0; i--) {
+    const swap = seed % (i + 1);
+    [order[i], order[swap]] = [order[swap], order[i]];
+    seed = Math.floor(seed / (i + 1));
+  }
+  return { simulation, question, cue, context, options: order, middle: guided ? method[1] : undefined };
 }
 
-function ExploreAndMatch({ step, busy, showTitle, onPass }: Props) {
+export function VisualBridge(props: Props) {
+  const { step, busy, onPass } = props;
+  if (step.puzzleOrder) return <>
+    {!filler.test(step.concept) && <p className="oc-lesson-source mb-4">{step.concept}</p>}
+    <SequenceBoard title={step.widget.title} pairs={step.pairs} order={step.puzzleOrder} busy={busy} onPass={onPass} />
+  </>;
+  return <Checkpoints {...props} />;
+}
+
+function Checkpoints({ step, busy, showTitle, method, onPass }: Props) {
   const { widget, pairs } = step;
+  const [answers, setAnswers] = useState<{ visited: number; choice: number }[]>([]);
+  const [choice, setChoice] = useState<number | null>(null);
   const [value, setValue] = useState(widget.slider.initial);
-  const [selected, setSelected] = useState<number | null>(null);
-  const [visited, setVisited] = useState<number[]>([closestPoint(pairs, widget.slider.initial).id]);
-  const [mapping, setMapping] = useState<Record<number, number>>({});
-  const [notice, setNotice] = useState<string | null>(null);
-  const [preview, setPreview] = useState<Drag | null>(null);
-  const drag = useRef<Drag | null>(null);
-  const suppressClick = useRef<number | null>(null);
-  const options = [...pairs.slice(1), pairs[0]];
-  const active = closestPoint(pairs, value);
+  const index = answers.length;
+  const current = pairs[index];
+  const { simulation, question, cue, context, options, middle } = checkpointFor(step, index, method);
+  const ready = !simulation || Math.abs(current.value - value) < 1e-8;
+  const correct = choice === current.id;
+  const final = index === pairs.length - 1;
+  const promptId = useId();
+  const prompt = useRef<HTMLHeadingElement>(null);
+  const advance = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (index > 0) prompt.current?.focus();
+  }, [index]);
+  useEffect(() => {
+    if (correct) advance.current?.focus();
+  }, [correct]);
 
   function visit(next: number) {
     setValue(next);
-    const point = pairs.find(pair => Math.abs(pair.value - next) < 1e-8);
-    if (point) setVisited(previous => previous.includes(point.id) ? previous : [...previous, point.id]);
+    setChoice(null);
   }
 
-  function match(source: number | null, target: number) {
-    if (source === null) {
-      setNotice("Choose a checkpoint first.");
+  function next() {
+    if (!ready || !correct || busy) return;
+    const completed = [...answers, { visited: current.id, choice }];
+    if (final) {
+      onPass(completed.map(a => a.choice), completed.map(a => a.visited));
       return;
     }
-    if (source !== target) {
-      setNotice("Try another observation for " + pairs[source].cue + ".");
-      return;
-    }
-    setMapping(previous => ({ ...previous, [source]: target }));
-    setSelected(null);
-    setNotice("Matched " + pairs[source].cue + ".");
+    setAnswers(completed);
+    setChoice(null);
   }
 
-  function pointerMove(event: PointerEvent<HTMLButtonElement>) {
-    const start = drag.current;
-    if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) >= 8) {
-      setPreview({ id: start.id, x: event.clientX, y: event.clientY });
-    }
-  }
-
-  function pointerUp(event: PointerEvent<HTMLButtonElement>) {
-    const start = drag.current;
-    drag.current = null;
-    setPreview(null);
-    if (!start || Math.hypot(event.clientX - start.x, event.clientY - start.y) < 8) return;
-    suppressClick.current = start.id;
-    const target = document.elementFromPoint(event.clientX, event.clientY)
-      ?.closest<HTMLButtonElement>("button[data-bridge-observation]")?.dataset.bridgeObservation;
-    if (target !== undefined) match(start.id, Number(target));
-    else setNotice("Drop the checkpoint on an observation.");
-  }
-
-  const complete = pairs.every(pair => mapping[pair.id] === pair.id && visited.includes(pair.id));
-  return (
-    <div className="oc-lesson-widget">
-      {showTitle && <h2>{widget.title}</h2>}
-      <p>{widget.instructions}</p>
-      <BridgeCanvas widget={widget} value={value} position={active.id} />
+  const retry = middle ? choice === -1 ? "That’s the middle step. " + (index ? "What follows it?" : "What comes before it?")
+    : "That comes later. Look for the action that sets up the problem."
+    : choice === null ? "" : "That fits “" + pairs[choice].cue + "”. Try another answer.";
+  return <div className={"oc-lesson-widget " + styles.board}>
+    {showTitle && <h2>{widget.title}</h2>}
+    {context && <p>{context}</p>}
+    <div className={styles.progress}>
+      <span>Checkpoint {index + 1} of {pairs.length}</span>
+      <div aria-hidden="true">{pairs.map((pair, i) => <span key={pair.id} data-state={i < index || i === index && correct
+        ? "done" : i === index ? "active" : "later"} />)}</div>
+    </div>
+    <h3 id={promptId} tabIndex={-1} ref={prompt}>
+      {cue && <span>{cue}</span>}{ready ? question : "Move the slider to this setting."}
+    </h3>
+    {simulation && <>
+      <BridgeCanvas widget={widget} value={value} position={current.id} />
       <label className="oc-lesson-slider">
-        <span>{widget.slider.label} <output>{value}</output></span>
-        <input type="range" min={widget.slider.min} max={widget.slider.max}
+        <span>{widget.slider.label}<output>{value}</output></span>
+        <input type="range" min={widget.slider.min} max={widget.slider.max} disabled={busy || correct}
           step={widget.slider.step} value={value} onChange={event => visit(Number(event.target.value))} />
       </label>
-      <div className="oc-lesson-checkpoints" aria-label="Checkpoints">
-        {pairs.map(point => (
-          <button key={point.id} type="button" aria-pressed={value === point.value} onClick={() => visit(point.value)}>
-            {point.cue}
-          </button>
-        ))}
-      </div>
-      <p className="oc-lesson-observation" role="status">{Math.abs(active.value - value) < 1e-8
-        ? active.observation : "Select a checkpoint to see its observation."}</p>
-      <section aria-labelledby="oc-lesson-mapper">
-        <h3 id="oc-lesson-mapper">Match the observations</h3>
-        <p>Drag a checkpoint to its observation, or select a checkpoint and then an observation.</p>
-        <div className="oc-lesson-mapper">
-          <div aria-label="Checkpoints to match">
-            {pairs.map(pair => (
-              <button type="button" key={pair.id} className="oc-lesson-source"
-                aria-pressed={selected === pair.id} disabled={mapping[pair.id] !== undefined}
-                onPointerDown={event => {
-                  if (event.button !== 0 || !event.isTrusted) return;
-                  suppressClick.current = null;
-                  drag.current = { id: pair.id, x: event.clientX, y: event.clientY };
-                  event.currentTarget.setPointerCapture(event.pointerId);
-                }}
-                onPointerMove={pointerMove}
-                onPointerUp={pointerUp}
-                onPointerCancel={() => { drag.current = null; setPreview(null); }}
-                onClick={event => {
-                  if (suppressClick.current === pair.id && event.detail > 0) {
-                    suppressClick.current = null;
-                    return;
-                  }
-                  setSelected(pair.id);
-                }}>
-                {pair.cue}{mapping[pair.id] !== undefined ? " · matched" : ""}
-              </button>
-            ))}
-          </div>
-          <div aria-label="Observations">
-            {options.map(pair => (
-              <button type="button" key={pair.id} data-bridge-observation={pair.id}
-                disabled={mapping[pair.id] !== undefined}
-                onClick={() => match(selected, pair.id)}>
-                {pair.observation}
-              </button>
-            ))}
-          </div>
-        </div>
-        {preview && <span className="oc-lesson-drag-preview" aria-hidden="true"
-          style={{ left: preview.x, top: preview.y }}>{pairs[preview.id].cue}</span>}
-        {notice && <p role="status" className="oc-lesson-muted">{notice}</p>}
-      </section>
-      <TactileButton disabled={!complete || busy}
-        onClick={() => onPass(pairs.map(pair => mapping[pair.id]), visited)}>
-        Continue
-      </TactileButton>
+    </>}
+    {!ready ? <div className={styles.move}>
+      <p role="status">You’re at {value}. Explore freely, then return to {current.value} to answer.</p>
+      <button className="oc-button oc-button--secondary" disabled={busy} type="button" onClick={() => { visit(current.value); prompt.current?.focus(); }}>
+        Show {current.cue}</button>
+    </div> : <div role="group" aria-labelledby={promptId} className={styles.options} key={index}>
+      {options.map((option, i) => <button type="button" key={option.id} disabled={busy || correct}
+        data-result={choice === option.id ? correct ? "right" : "retry" : undefined}
+        onClick={() => setChoice(option.id)}>
+        <span aria-hidden="true">{choice !== option.id ? String.fromCharCode(65 + i)
+          : correct ? <Check size={17} /> : <RotateCcw size={16} />}</span>
+        {option.text}
+      </button>)}
+    </div>}
+    <div role="status" className={styles.feedback} data-correct={correct}>
+      {choice !== null && (correct
+        ? final ? "Correct. You’ve finished every checkpoint." : "Correct. Let’s try the next one."
+        : retry)}
     </div>
-  );
+    {correct && final && middle && <ol className={styles.recap} aria-label="Complete method">
+      {method?.map((text, i) => <li key={i}>{text}</li>)}
+    </ol>}
+    {correct && <button ref={advance} className="oc-button oc-button--primary" disabled={busy} type="button" onClick={next}>
+      {busy ? "Saving…" : final ? "Continue" : "Next checkpoint"} <ArrowRight size={17} aria-hidden="true" />
+    </button>}
+  </div>;
 }

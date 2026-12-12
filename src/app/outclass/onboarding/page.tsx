@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { PhotoSignup } from "@/components/outclass/PhotoSignup";
+import { photoDestination, photoReference, photoReturn } from "@/lib/outclass/work-review/handoff";
 import { OnboardingFlow } from "@/components/outclass/OnboardingFlow";
 import { SprintImportSetup } from "@/components/outclass/SprintImportSetup";
 import { sprintIdSchema } from "@/lib/sprint/contract";
@@ -20,11 +22,12 @@ export const metadata: Metadata = { title: "Set up your skill map", robots: { in
 
 export default async function OutclassOnboarding({ searchParams }: {
   searchParams: Promise<{
-    import?: string; notice?: string; role?: string; ref?: string | string[]; goal?: string | string[]; focus?: string | string[];
+    photos?: string; next?: string; import?: string; notice?: string; role?: string; ref?: string | string[]; goal?: string | string[]; focus?: string | string[];
   }>;
 }) {
   const brandedHost = await getOutclassHost();
-  const { import: requestedImport, notice, role, ref, goal, focus } = await searchParams;
+  const { import: requestedImport, notice, role, ref, goal, focus, photos, next } = await searchParams;
+  const photo = photoReference(photos) ?? photoReturn(next);
   const sprintCandidate = sprintIdSchema.safeParse(requestedImport).data;
   const supabase = await getOutclassAuthClient(brandedHost);
   const auth = await supabase?.auth.getClaims();
@@ -33,6 +36,7 @@ export default async function OutclassOnboarding({ searchParams }: {
   if (family?.mode === "guardian") redirect(outclassPath("/guardian", brandedHost));
   if (role === "guardian" && family?.mode === "learner" && family.canLearn) redirect(outclassPath("/dashboard", brandedHost));
   if (family?.mode === "child") redirect(outclassPath("/dashboard", brandedHost));
+  if (photo && family?.canLearn) redirect(outclassPath(photoDestination(photo), brandedHost));
   const [profile, subjects, sprint] = await Promise.all([
     claims?.sub ? supabase?.from("outclass_profiles")
       .select("school_status,parent_email,guardian_verified_at").eq("user_id", claims.sub).maybeSingle() : null,
@@ -45,6 +49,10 @@ export default async function OutclassOnboarding({ searchParams }: {
   const configured = isOutclassAuthConfigured();
   const enrollment = outclassEnrollment();
   const status = typeof notice === "string" ? notice : undefined;
+  if (photo && !requestedImport && !role && family !== null && guardianState === "none") {
+    return <PhotoSignup id={photo} brandedHost={brandedHost} configured={configured} signedIn={Boolean(claims?.sub)}
+      enrollment={enrollment} subjects={assessmentSubjects(subjects)} notice={status} />;
+  }
   if (sprint && sprintCandidate && guardianState === "none" && family !== null && role !== "guardian") {
     return <SprintImportSetup id={sprintCandidate} peak={sprintImportSummary(sprint.result).peak}
       startingGrade={sprint.result.grade} missed={sprint.result.missedCount} brandedHost={brandedHost}

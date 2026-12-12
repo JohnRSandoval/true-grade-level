@@ -13,6 +13,7 @@ import { WorkpadDrawer } from "../tools/WorkpadDrawer";
 import { FlagItemButton } from "../ui/FlagItemButton";
 import { OutclassCard } from "../ui/OutclassCard";
 import { TactileButton, TactileLink } from "../ui/TactileButton";
+import { PlotChoices } from "../widgets/MatrixStudy";
 import { SubjectPicker, assessmentLink } from "./SubjectPicker";
 import { DiagnosticReveal } from "./DiagnosticReveal";
 
@@ -241,6 +242,7 @@ export function DiagnosticRunner({ subject, duration, initial, endpoint, diagnos
               </div>
               <h1 ref={heading} tabIndex={-1}>{item.prompt}</h1>
               {item.exhibit && <StudyFigure key={item.id} exhibit={item.exhibit} />}
+              <PlotChoices key={item.id} question={item} disabled={busy || remaining <= 0}>
               <div className="oc-diagnostic-answers">
                 {item.options.map((option, index) => (
                   <TactileButton key={`${item.id}:${index}`} variant="secondary" disabled={busy || remaining <= 0}
@@ -249,6 +251,7 @@ export function DiagnosticRunner({ subject, duration, initial, endpoint, diagnos
                   </TactileButton>
                 ))}
               </div>
+              </PlotChoices>
               <button type="button" className="oc-diagnostic-text-button" disabled={busy || remaining <= 0}
                 onClick={() => void send({ action: "answer", itemId: item.id, choice: null })}>Skip this question</button>
             </section>

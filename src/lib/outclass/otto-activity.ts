@@ -14,13 +14,11 @@ const graph = z.strictObject({
   xMin: z.number(), xMax: z.number(), step: z.number(), goalY: z.number().nullable(),
 });
 
-export const activitySchema = z.union([
-  graph,
-  z.strictObject({ kind: z.literal("game"), title, rounds: z.array(question).min(2).max(4) }),
-  z.strictObject({ kind: z.literal("lesson"), title, steps: z.array(z.strictObject({
-    heading: title, body: z.string().min(1).max(550), check: question.nullable(),
-  })).min(2).max(4) }),
-]);
+export const gameSchema = z.strictObject({ kind: z.literal("game"), title, rounds: z.array(question).min(2).max(4) });
+export const lessonSchema = z.strictObject({ kind: z.literal("lesson"), title, steps: z.array(z.strictObject({
+  heading: title, body: z.string().min(1).max(550), check: question.nullable(),
+})).min(2).max(4) });
+export const activitySchema = z.union([graph, gameSchema, lessonSchema]);
 export type OttoActivityData = z.infer<typeof activitySchema>;
 // Otto proposes a catalog goal and pace. Only the server builds a path
 // or decides which activities and links are available to this learner.

@@ -1,4 +1,6 @@
 import type { OttoActivityData } from "@/lib/outclass/otto-activity";
+import { topicIntent } from "@/lib/outclass/topic-intent";
+import type { TopicAction, TopicChoice, TopicDeck, TopicRequest } from "@/lib/outclass/topic-chat";
 import type { ChatPlan } from "@/lib/outclass/path/chat-plan";
 
 export type Turn = {
@@ -8,23 +10,65 @@ export type Turn = {
   activity?: OttoActivityData;
   plan?: ChatPlan;
   makePlan?: boolean;
+  topics?: TopicDeck;
+  topicRequest?: TopicRequest;
+  selectedTopic?: string;
   photos?: string[];
   pageCount?: number;
 };
 
 export type PlanSelection = { title: string; slug: string; minutes: number };
 
+export function browseTopics(turns: Turn[], subject?: TopicDeck["subject"]): TopicRequest {
+  const exclude = [...new Set(turns.flatMap(t => t.topics?.choices.map(c => c.slug) ?? []))].slice(-200);
+  return { kind: "browse", subject, exclude };
+}
+
+export function currentChoice(turn: Turn) {
+  const topics = turn.topics?.choices;
+  return topics?.find(choice => choice.slug === turn.selectedTopic) ?? topics?.[0];
+}
+
+// Keep quick switches tied to the activity just launched, even if a learner
+// changes the selection on an earlier card or starts a second set of topics.
+export function activityTopic(turns: Turn[]): TopicChoice | undefined {
+  const request = turns.at(-2)?.topicRequest;
+  if (!turns.at(-1)?.activity || !request || request.kind === "browse") return;
+  for (const turn of turns) {
+    const choice = turn.topics?.choices.find(item => item.slug === request.slug);
+    if (choice) return choice;
+  }
+}
+
+export function chatTopicRequest(turns: Turn[], question: string): TopicRequest | undefined {
+  const last = turns.at(-1);
+  const intent = topicIntent(question, !!last?.topics);
+  if (intent) {
+    const previous = intent.more && turns.findLast(t => t.topics)?.topics;
+    return browseTopics(turns, intent.subject ?? (previous ? previous.subject : undefined));
+  }
+  const choice = last && (currentChoice(last) ?? activityTopic(turns));
+  if (!choice) return;
+  const action = question.toLowerCase().trim().match(/^(?:(?:play|make|give|start|show|build)(?: me)? (?:a |the )?)?(game|graph|lesson|plan)(?: it| please)?[?!.]*$/);
+  if (action && (action[1] !== "graph" || choice.graph)) return { kind: action[1] as TopicAction, slug: choice.slug };
+}
+
 // Reconstruct just the information needed for follow-ups. Earlier photos,
 // answer keys, learner identifiers and the internal path snapshot stay local.
 export function chatMessage(turns: Turn[], edits: ReadonlyMap<Turn, PlanSelection>) {
   const last = turns.at(-1);
   return {
+    ...(last?.topicRequest && { topic_request: last.topicRequest }),
     ...(last?.makePlan && { make_plan: true }),
     ...(last?.photos?.length && { photos: { images: last.photos, consent: true } }),
     turns: turns.slice(-13).map(turn => {
       const { role, content, activity, plan } = turn;
       let note = "";
-      if (plan) {
+      if (turn.topics) {
+        const current = currentChoice(turn);
+        const titles = turn.topics.choices.map(choice => choice.title);
+        if (current) note = "[Topics offered: " + titles.join(" | ") + ". Current selection: " + current.title + "]";
+      } else if (plan) {
         const choice = edits.get(turn);
         note = "[Study plan · " + (choice?.title ?? plan.goal.title) + " · " + (choice?.slug ?? plan.goal.slug)
           + " · " + (choice?.minutes ?? plan.weeklyMinutes) + " minutes per week]";

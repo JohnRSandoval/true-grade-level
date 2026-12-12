@@ -1,0 +1,54 @@
+"use client";
+
+import React, { useId } from "react";
+import { BookOpen, ChartSpline, Check, Gamepad2, Route, Shuffle } from "lucide-react";
+import { subjectLabels } from "@/lib/outclass/subjects";
+import type { TopicAction, TopicChoice, TopicDeck } from "@/lib/outclass/topic-chat";
+import css from "./OttoTopics.module.css";
+
+const actions = [
+  { kind: "game", label: "Game", Icon: Gamepad2 },
+  { kind: "graph", label: "Graph", Icon: ChartSpline },
+  { kind: "lesson", label: "Lesson", Icon: BookOpen },
+  { kind: "plan", label: "Plan", Icon: Route },
+] as const;
+
+type Props = {
+  deck: TopicDeck;
+  selected?: string;
+  disabled: boolean;
+  onChoose: (choice: TopicChoice) => void;
+  onStart: (choice: TopicChoice, kind: TopicAction) => void;
+  onMore: (allSubjects: boolean) => void;
+};
+
+export function OttoTopics({ deck, selected, disabled, onChoose, onStart, onMore }: Props) {
+  const name = useId();
+  const current = deck.choices.find(choice => choice.slug === selected) ?? deck.choices[0];
+  return <section aria-label="Choose a topic" className={css.deck}>
+    {deck.choices.map(choice => {
+      const active = current === choice;
+      return <div className={css.card} key={choice.slug} data-active={active}>
+        <label className={css.pick}>
+          <input type="radio" name={name} checked={active} disabled={disabled} onChange={() => onChoose(choice)} />
+          <span className={"oc-subject-art " + css.art} data-subject={choice.subject} aria-hidden />
+          <span className={css.title}><small>{subjectLabels[choice.subject]}</small>{choice.title}</span>
+          <span aria-hidden className={css.mark}>{active && <Check size={14} strokeWidth={3} />}</span>
+        </label>
+        {active && <>
+          <p>{choice.reason}</p>
+          <div role="group" aria-label={"Try " + choice.title} className={css.actions}>
+            {actions.filter(a => a.kind !== "graph" || choice.graph).map(({ kind, label, Icon }) =>
+              <button type="button" key={kind} data-kind={kind} disabled={disabled}
+                onClick={() => onStart(choice, kind)}>
+                <Icon size={18} aria-hidden />{label}
+              </button>)}
+          </div>
+        </>}
+      </div>;
+    })}
+    {(deck.more || deck.subject) && <button className={css.more} type="button" disabled={disabled} onClick={() => onMore(!deck.more)}>
+      <Shuffle size={16} aria-hidden />{deck.more ? "Show more topics" : "Explore all subjects"}
+    </button>}
+  </section>;
+}

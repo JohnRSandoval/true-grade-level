@@ -58,9 +58,9 @@ export function useOttoPhotos() {
   const trigger = <>
     <input ref={input} type="file" accept={acceptedImages} hidden multiple aria-label="Choose photos for Otto"
       onChange={e => { if (e.target.files) void add(e.target.files); e.target.value = ""; }} />
-    <button type="button" onClick={() => input.current?.click()} aria-label="Attach photos"
+    <button type="button" className="oc-chat-attach" onClick={() => input.current?.click()} aria-label="Attach photos"
       disabled={preparing || images.length >= maxLessonPhotos} title="Attach up to five photos">
-      <Camera size={16} aria-hidden />Photo
+      <Camera size={16} aria-hidden /><span>Photo</span>
     </button>
   </>;
 

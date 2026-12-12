@@ -26,6 +26,9 @@
 .oc-chat-starters button { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; text-align: left; border-radius: 12px; background: var(--oc-canvas); border: 1px solid var(--oc-line); color: var(--oc-text); }
 .oc-chat-starters button:hover { border-color: #b8ceff; }
 .oc-chat-turn { margin: 14px 0; scroll-margin-block-start: 14px; border-radius: 13px; padding: 10px 14px; background: var(--oc-canvas); }
+/* Keep space for the lazy-loaded widget so the first tap scrolls to the activity. */
+.oc-topic-activity { scroll-margin-block-start: 8px; }
+.oc-topic-activity:empty { min-height: 72dvh; }
 .oc-chat-turn[data-role="user"] { margin: 14px 0 14px 32px; background: var(--oc-raised); }
 .oc-chat-turn > strong { font-size: .75rem; color: var(--oc-blue-light); }
 .oc-chat-turn > p { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
@@ -110,3 +113,8 @@
 .oc-chat-preview::backdrop { background: #0b1b42aa; }
 .oc-chat-pages .oc-chat-preview img { width: auto; max-width: 90vw; height: auto; max-height: 82dvh; border: 0; }
 .oc-chat-pages .oc-chat-preview button { margin: 6px; width: 44px; height: 44px; }
+
+.oc-chat-bottom form .oc-chat-attach { background: white; color: #2648bd; border: 1px solid #c8d7fa; }
+.oc-chat-bottom form .oc-chat-attach:hover { background: #e3ebff; }
+.oc-chat-bottom form .oc-chat-attach span { display: none; }
+.oc-chat-bottom form .oc-chat-attach svg { width: 19px; height: 19px; }

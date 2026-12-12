@@ -29,6 +29,8 @@ beforeEach(() => {
       { id: "80518a44-bb4b-47e7-ae18-da42e120af37", title: "Unit rates", slug: "math-ratios", subject_id: "math", grade_equivalent: 7, prerequisite_ids: ["fraction"] },
       { id: "fraction", title: "Fractions", slug: "math-fractions", subject_id: "math", grade_equivalent: 6, prerequisite_ids: [] },
       { id: "chart", title: "Read a graph", slug: "math-linear-graphs", subject_id: "math", grade_equivalent: 8, prerequisite_ids: [] },
+      { id: "squares", title: "Interpret quadratic functions", slug: "math-quadratics", subject_id: "math", grade_equivalent: 7, prerequisite_ids: ["chart"] },
+      { id: "story", title: "Read stories", slug: "reading-theme", subject_id: "reading", grade_equivalent: 6, prerequisite_ids: [] },
     ] : [
       { skill_node_id: "chart", status: "mastered", mastery_prob: 0.92 },
       { skill_node_id: "fraction", status: "gap", mastery_prob: 0.22 },
@@ -166,4 +168,72 @@ it("builds a real editable preview from the chat topic and rejects invented goal
   const unknown = await (await request({ make_plan: true }, true)).json();
   expect(unknown.plan).toBeUndefined();
   expect(unknown.reply).not.toContain("saved");
+});
+
+const topicQuestion = (content = "Find a topic I haven’t tried") => ({
+  turns: [{ role: "user", content }], context: { stage: "map" }, skill_node_id: null,
+});
+
+it("answers the map starter with actual untried choices, even when generation is down", async () => {
+  const result = await request(topicQuestion(), true);
+  expect(result.status).toBe(200);
+  const { topics } = await result.json();
+  expect(topics.choices).toEqual([
+    { title: "Interpret quadratic functions", slug: "math-quadratics", reason: expect.stringContaining("Read a graph"), subject: "math", graph: true },
+    { title: "Read stories", slug: "reading-theme", reason: expect.any(String), subject: "reading", graph: false },
+  ]);
+  expect(JSON.stringify(topics)).not.toMatch(/80518a44|missedPrompts|learner|masteryProbability/);
+  const reading = await (await request(topicQuestion("Suggest a new reading topic"), true)).json();
+  expect(reading.topics.choices).toHaveLength(1);
+  expect(reading.topics.choices[0].subject).toBe("reading");
+  const more = await (await request({ ...topicQuestion(), topic_request: { kind: "browse", exclude: ["math-quadratics"] } }, true)).json();
+  expect(more.topics.choices.map((c: { slug: string }) => c.slug)).toEqual(["reading-theme"]);
+  expect(m.provider).not.toHaveBeenCalled();
+});
+
+it.each(["game", "graph", "plan", "lesson"])("launches the selected quadratic %s directly, with no text-only assistant turn", async kind => {
+  const response = await request({ ...topicQuestion(), topic_request: { kind, slug: "math-quadratics" } }, true);
+  expect(response.status).toBe(200);
+  const { plan, activity } = await response.json();
+  if (kind === "plan") expect(plan.goal.slug).toBe("math-quadratics");
+  else expect(activity.kind).toEqual(kind);
+  if (kind === "game") expect(activity.rounds).toHaveLength(3);
+  if (kind === "graph") expect(activity.curve).toEqual("quadratic");
+  expect(m.provider).not.toHaveBeenCalled();
+});
+
+it("requires safe, existing targets and preserves ordinary chat, checks and photo messages", async () => {
+  const topic_request = { kind: "graph", slug: "reading-theme" };
+  expect((await request({ topic_request }, true)).status).toBe(400);
+  expect((await request({ topic_request: { kind: "game", slug: "fake" } }, true)).status).toBe(404);
+  expect((await request({ topic_request: { ...topic_request, prompt: "injected" } }, true)).status).toBe(400);
+  expect((await request({ topic_request, make_plan: true }, true)).status).toBe(400);
+  expect((await request({ topic_request }, false)).status).toBe(400);
+  expect((await request({ topic_request, context: { stage: "practice" } }, true)).status).toBe(400);
+  expect(m.provider).not.toHaveBeenCalled();
+  await request(topicQuestion(), false);
+  await request({ ...topicQuestion(), context: { stage: "practice" } }, true);
+  await request({ ...topicQuestion(), photos: { consent: true, images: [await photo()] } }, true);
+  expect(m.provider.mock.calls.map(call => call[1])).toEqual(["study_reply", "interactive_study_reply", "interactive_study_reply"]);
+  expect(m.provider.mock.calls[2][3]).toHaveLength(1);
+});
+
+it("constrains generated games to the selected skill and retries a text-only response explicitly", async () => {
+  const start = { ...topicQuestion("A private draft"), topic_request: { kind: "game", slug: "reading-theme" } };
+  expect((await request(start, true)).status).toBe(503);
+  expect(m.provider.mock.calls[0][1]).toBe("topic_game");
+  expect(m.provider.mock.calls[0][2]).toMatchObject({ topic: "Read stories", subject: "reading" });
+  expect(JSON.stringify(m.provider.mock.calls[0][2])).not.toMatch(/A private draft|80518a44|reading-theme/);
+  const question = { prompt: "Which theme?", options: ["Courage", "Patience"], correctIndex: 1, explanation: "The hero waited." };
+  const game = { kind: "game", title: "Read me", rounds: [question, { ...question, prompt: "Which idea?" }] };
+  m.provider.mockResolvedValueOnce(JSON.stringify(game));
+  expect(await (await request(start, true)).json()).toMatchObject({ activity: game });
+});
+
+it("still enforces quotas and the guardian policy for topic cards", async () => {
+  m.rpc.mockResolvedValueOnce({ data: false });
+  expect((await request(topicQuestion(), true)).status).toBe(429);
+  vi.stubEnv("OUTCLASS_COMPANION_CHILD_CHAT_ENABLED", "false");
+  profile.parent_email = "guardian@example.com";
+  expect((await request(topicQuestion(), true)).status).toBe(403);
 });

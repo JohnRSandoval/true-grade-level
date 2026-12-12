@@ -8,20 +8,22 @@ import { outclassPath } from "@/lib/outclass/routing";
 import { OttoMascot } from "./OttoMascot";
 
 import dynamic from "next/dynamic";
-import { chatMessage, type Turn, type PlanSelection } from "./chat-message";
+import { activityTopic, browseTopics, chatMessage, chatTopicRequest, type Turn, type PlanSelection } from "./chat-message";
 import { useOttoPhotos, PhotoPreview } from "./OttoPhotos";
 import { useOttoVoice } from "./OttoVoice";
+import { OttoTopics } from "./OttoTopics";
+import type { TopicAction, TopicChoice, TopicDeck, TopicRequest } from "@/lib/outclass/topic-chat";
 
 const OttoPlan = dynamic(() => import("./OttoPlan").then(m => m.OttoPlan));
 
 const OttoMarkdown = dynamic(() => import("./OttoMarkdown").then(m => m.OttoMarkdown));
 const OttoActivity = dynamic(() => import("./OttoActivity").then(m => m.OttoActivity));
 const tools = [
-  { label: "Graph", Icon: ChartSpline, prompt: "Show an interactive graph with a slider" },
-  { label: "Game", Icon: Gamepad2, prompt: "Make a short practice game" },
-  { label: "Plan", Icon: Route, prompt: "Make a personalized study plan" },
-  { label: "Lesson", Icon: BookOpen, prompt: "Teach me with an interactive mini-lesson" },
-];
+  { kind: "graph", label: "Graph", Icon: ChartSpline, prompt: "Show an interactive graph with a slider" },
+  { kind: "game", label: "Game", Icon: Gamepad2, prompt: "Make a short practice game" },
+  { kind: "plan", label: "Plan", Icon: Route, prompt: "Make a personalized study plan" },
+  { kind: "lesson", label: "Lesson", Icon: BookOpen, prompt: "Teach me with an interactive mini-lesson" },
+] as const;
 
 type StudyContext = {
   suggestions?: string[];
@@ -78,6 +80,10 @@ function Chat({ brandedHost, suggestions, canReviewWork, stage, title, skillId, 
     return () => controller.abort();
   }, [canReviewWork, endpoint]);
 
+  const last = turns.at(-1);
+  const idleComposer = !draft && !tool && !photos.images.length && !voice.active;
+  const choosingTopic = !!last?.topics?.choices.length && idleComposer;
+  const currentTopic = idleComposer ? activityTopic(turns) : undefined;
   const starters = suggestions ?? tutorStarters(stage, correctCount, totalCount);
 
   useEffect(() => {
@@ -85,9 +91,11 @@ function Chat({ brandedHost, suggestions, canReviewWork, stage, title, skillId, 
     return () => request.current?.abort();
   }, []);
   useEffect(() => {
-    if (turns.at(-1)?.role === "assistant") newest.current?.scrollIntoView({ block: "start" });
-    else end.current?.scrollIntoView({ block: "nearest" });
-  }, [turns, busy, error]);
+    if (last?.role === "assistant") {
+      const card = newest.current?.querySelector(".oc-topic-activity");
+      (card ?? newest.current)?.scrollIntoView({ block: "start" });
+    } else end.current?.scrollIntoView({ block: "nearest" });
+  }, [last?.role, turns.length, busy, error]);
   useEffect(() => {
     const field = composer.current;
     if (!field) return;
@@ -117,7 +125,7 @@ function Chat({ brandedHost, suggestions, canReviewWork, stage, title, skillId, 
         setError(body.error || "Otto couldn’t finish that reply.");
         return;
       }
-      setTurns([...next, { role: "assistant", content: body.reply, activity: body.activity, plan: body.plan, guide: body.source === "guide" }]);
+      setTurns([...next, { role: "assistant", content: body.reply, activity: body.activity, plan: body.plan, topics: body.topics, guide: body.source === "guide" }]);
     } catch {
       if (!controller.signal.aborted) { setError("Couldn’t reach Otto. Check your connection and try again."); setRetryable(true); }
     } finally {
@@ -129,6 +137,29 @@ function Chat({ brandedHost, suggestions, canReviewWork, stage, title, skillId, 
   const tooLong = draft.length > limit;
   const attached = media && photos.images.length > 0;
   const blocked = busy || voice.active || !photos.ready;
+  function append(turn: Turn) {
+    if (request.current) return;
+    const previous = last?.role === "user" ? turns.slice(0, -1) : turns;
+    // Release full-size photos after the learner moves to another question.
+    const next = [...previous.map(t => t.photos ? { ...t, photos: undefined } : t), turn];
+    setTurns(next);
+    void respond(next);
+  }
+
+  // An explicit card action never attaches a partially written draft or any
+  // photos in the composer. They remain there until the learner sends them.
+  function startTopic(choice: TopicChoice, kind: TopicAction) {
+    const label = { game: "Play a game", graph: "Show a graph", lesson: "Start a lesson", plan: "Make a study plan" };
+    const topicRequest: TopicRequest = { kind, slug: choice.slug };
+    const content = label[kind] + " · " + choice.title;
+    append({ role: "user", topicRequest, content });
+  }
+
+  function moreTopics(deck: TopicDeck, allSubjects: boolean) {
+    append({ role: "user", content: allSubjects ? "Explore all subjects" : "Show me more topics",
+      topicRequest: browseTopics(turns, allSubjects ? undefined : deck.subject) });
+  }
+
   function send(value: string) {
     if (blocked || value.length > limit || request.current) return;
     const topic = value.trim() || (attached ? "the work in these photos" : turns.length ? "what we just discussed" :
@@ -136,12 +167,10 @@ function Chat({ brandedHost, suggestions, canReviewWork, stage, title, skillId, 
     const content = tool ? tool.prompt + " about " + topic : value.trim() ||
       (attached ? "Walk me through this work and help me find my next step." : "");
     if (!content || content.length > 2000) return;
-    const previous = turns.at(-1)?.role === "user" ? turns.slice(0, -1) : turns;
-    // Drop full-size pages as soon as the next question is sent.
-    const next: Turn[] = previous.map(t => t.photos ? { ...t, photos: undefined } : t);
-    next.push({ role: "user", content, makePlan: tool?.label === "Plan",
+    const topicRequest = stage !== "practice" && !tool && !attached ? chatTopicRequest(turns, content) : undefined;
+    append({ role: "user", content, topicRequest, makePlan: tool?.kind === "plan",
       ...(attached && { photos: photos.images, pageCount: photos.images.length }) });
-    setTurns(next); setDraft(""); setTool(null); photos.replace([]); void respond(next);
+    setDraft(""); setTool(null); photos.replace([]);
   }
 
   function editLast() {
@@ -186,15 +215,25 @@ function Chat({ brandedHost, suggestions, canReviewWork, stage, title, skillId, 
             {turn.photos ? <div className="oc-chat-pages">{turn.photos.map((image, page) =>
               <PhotoPreview key={page} image={image} page={page} />)}</div> :
               turn.pageCount ? <small>{turn.pageCount} {turn.pageCount === 1 ? "photo" : "photos"} · Previous message</small> : null}
-            {turn.role === "assistant" && media && !turn.guide && voice.speakButton(i, turn.content)}
-            {turn.plan && <OttoPlan plan={turn.plan} brandedHost={brandedHost} onChange={(goal, minutes) =>
-              edits.current.set(turn, { title: goal.title, slug: goal.slug, minutes })} />}
-            {turn.activity && <OttoActivity activity={turn.activity} onTellOtto={text => {
-              setTool(null); setDraft(text.slice(0, 2000)); composer.current?.focus();
-            }} />}
+            {turn.topics && <OttoTopics deck={turn.topics} selected={turn.selectedTopic} disabled={busy || voice.active}
+              onChoose={choice => setTurns(previous => previous.map((item, index) =>
+                i === index ? { ...item, selectedTopic: choice.slug } : item))}
+              onStart={startTopic} onMore={all => moreTopics(turn.topics!, all)} />}
+            {turn.role === "assistant" && media && !turn.guide && voice.speakButton(i, turn.topics
+              ? [turn.content, ...turn.topics.choices.map(c => c.title + ". " + c.reason)].join(" ") : turn.content)}
+            {(turn.plan || turn.activity) && <div className={turns[i - 1]?.topicRequest ? "oc-topic-activity" : undefined}>
+              {turn.plan && <OttoPlan plan={turn.plan} brandedHost={brandedHost} onChange={(goal, minutes) =>
+                edits.current.set(turn, { title: goal.title, slug: goal.slug, minutes })} />}
+              {turn.activity && <OttoActivity activity={turn.activity} onTellOtto={text => {
+                setTool(null); setDraft(text.slice(0, 2000)); composer.current?.focus();
+              }} />}
+            </div>}
           </div>)}</div>
-        {busy && <p role="status">{turns.at(-1)?.pageCount ? "Otto is reading your work…" :
-          turns.at(-1)?.makePlan ? "Otto is building your plan…" : "Otto is thinking…"}</p>}
+        {busy && <p role="status">{last?.pageCount ? "Otto is reading your work…" :
+          last?.topicRequest?.kind === "browse" ? "Otto is finding new topics…" :
+          last?.topicRequest?.kind === "game" ? "Otto is setting up your game…" :
+          last?.topicRequest?.kind === "lesson" ? "Otto is preparing your lesson…" :
+          last?.makePlan || last?.topicRequest?.kind === "plan" ? "Otto is building your plan…" : "Otto is thinking…"}</p>}
         {error && <div className="oc-chat-error" role="alert">{error} {retryable &&
           <button className="oc-inline-link" disabled={blocked} onClick={() => void respond(turns)}>Try again</button>}{" "}
           {!draft && !attached && !photos.preparing && !voice.active &&
@@ -202,18 +241,27 @@ function Chat({ brandedHost, suggestions, canReviewWork, stage, title, skillId, 
         <div ref={end} />
       </div>
       <div className="oc-chat-bottom" data-recording={voice.active}>
-        <div className="oc-chat-tools" role="group" aria-label="Choose an activity">
-          {tools.map(option => <button type="button" key={option.label} aria-pressed={tool === option}
-            onClick={() => { setTool(tool === option ? null : option); composer.current?.focus(); }}>
-            <option.Icon size={16} aria-hidden />{option.label}
-          </button>)}
+        {!choosingTopic && <div className="oc-chat-tools" role="group"
+          aria-label={currentTopic ? "Try another activity for " + currentTopic.title : "Choose an activity"}>
+          {tools.map(option => {
+            if (currentTopic && (option.kind === last?.activity?.kind || (option.kind === "graph" && !currentTopic.graph))) return null;
+            return <button type="button" key={option.label} aria-pressed={currentTopic ? undefined : tool === option}
+              title={currentTopic ? option.label + " · " + currentTopic.title : undefined}
+              onClick={() => {
+                if (currentTopic) return startTopic(currentTopic, option.kind);
+                setTool(tool === option ? null : option); composer.current?.focus();
+              }}>
+              <option.Icon size={16} aria-hidden />{option.label}
+            </button>;
+          })}
           {media && photos.trigger}
-        </div>
+        </div>}
         {tooLong && <p role="alert">Shorten your message by {draft.length - limit} characters before sending.</p>}
         {tool && !tooLong && !voice.active && <p className="oc-chat-mode">{tool.prompt}. {attached ? "Otto will use your photos." : "Add a topic or send to let Otto choose."}</p>}
         {media && !voice.active && photos.tray}
         {media && voice.recordingPanel}
         <form onSubmit={event => { event.preventDefault(); send(draft); }}>
+          {media && choosingTopic && photos.trigger}
           <textarea rows={1} ref={composer} autoComplete="off" aria-label="Study question"
             placeholder={attached ? "Ask about the photos…" : tool ? "Choose a topic (optional)" : "Ask Otto anything…"}
             onPaste={e => {

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { chatMessage, type Turn } from "./chat-message";
+import { activityTopic, chatMessage, chatTopicRequest, type Turn } from "./chat-message";
 
 it("keeps the current page batch out of earlier and subsequent conversation text", () => {
   const first: Turn = { role: "user", content: "Explain", photos: ["original"], pageCount: 1 };
@@ -25,4 +25,57 @@ it("includes just the most recent plan edits in a bounded conversation", () => {
   expect(output.turns).toHaveLength(13);
   expect(output.turns.at(-2)?.content).toContain("Matrices · math-linear-algebra · 40 minutes");
   expect(JSON.stringify(output)).not.toMatch(/private|Old/);
+});
+
+it("keeps the selected topic in follow-ups and sends only the current action", () => {
+  const first: Turn = { role: "user", content: "Something new", topicRequest: { kind: "browse", exclude: ["old"] } };
+  const reply: Turn = { role: "assistant", content: "Pick a topic", selectedTopic: "writing-dialogue", topics: {
+    more: true, choices: [
+      { title: "Read stories", slug: "reading-theme", subject: "reading", graph: false, reason: "Earlier evidence" },
+      { title: "Write dialogue", slug: "writing-dialogue", subject: "writing", graph: false, reason: "Private reason" },
+    ],
+  } };
+  const action: Turn = { role: "user", content: "Play", topicRequest: { kind: "game", slug: "writing-dialogue" } };
+  const data = chatMessage([first, reply, action], new Map());
+  expect(data.topic_request).toEqual(action.topicRequest);
+  expect(data.turns[1].content).toContain("Current selection: Write dialogue");
+  expect(JSON.stringify(data)).not.toMatch(/Earlier evidence|Private reason|exclude/);
+  expect(chatMessage([first, reply, { role: "user", content: "Why?" }], new Map())).not.toHaveProperty("topic_request");
+});
+
+const offered: Turn = { role: "assistant", content: "Pick a topic", topics: { more: true, subject: "math", choices: [
+  { title: "Parabolas", slug: "math-quadratics", graph: true, subject: "math", reason: "Try this." },
+  { title: "Lines", slug: "math-linear-graphs", graph: true, subject: "math", reason: "Try that." },
+] } };
+
+it.each(["Find a topic I haven’t tried", "Can you suggest a new skill?", "Teach me something new", "What can I learn next?"])("recognizes a discovery request – %s", text => {
+  expect(chatTopicRequest([], text)).toEqual({ kind: "browse", exclude: [] });
+});
+
+it.each(["Help me choose a topic for my essay", "Suggest something to fix my code",
+  "What is a new topic sentence?", "Find a new topic for my research", "Explain this new topic",
+  "What do you think of my writing?", "Please don't pick another topic", "Give me a game about quadratic functions",
+  "Tell me more about this topic", "How do I graph it?"])("leaves tutoring requests alone – %s", text => {
+  expect(chatTopicRequest([offered], text)).toBeUndefined();
+});
+
+it("respects subject filters and skips previously offered topics on typed follow-ups", () => {
+  const exclude = ["math-quadratics", "math-linear-graphs"];
+  expect(chatTopicRequest([], "More")).toBeUndefined();
+  for (const text of ["Show me more topics", "More please", "Another one", "Find another topic", "What else can I learn?"]) {
+    expect(chatTopicRequest([offered, offered], text)).toEqual({ kind: "browse", subject: "math", exclude });
+  }
+  expect(chatTopicRequest([offered], "Suggest a new topic in science")).toEqual({ kind: "browse", subject: "science", exclude });
+  expect(chatTopicRequest([offered], "Explore all subjects")).toEqual({ kind: "browse", exclude });
+});
+
+it("keeps the exact activity topic during a quick switch, even if the learner selects another card", () => {
+  const change = { ...offered, selectedTopic: "math-linear-graphs" };
+  const request: Turn = { role: "user", content: "Game", topicRequest: chatTopicRequest([offered], "Play a game") };
+  const reply: Turn = { role: "assistant", content: "Play!", activity: { kind: "game", title: "Squares", rounds: [] } };
+  const turns = [change, request, reply];
+  expect(activityTopic(turns)?.slug).toBe("math-quadratics");
+  expect(chatTopicRequest(turns, "Graph it")).toEqual({ kind: "graph", slug: "math-quadratics" });
+  expect(chatTopicRequest([change], "Plan")).toEqual({ kind: "plan", slug: "math-linear-graphs" });
+  expect(activityTopic([...turns, { role: "user", content: "Why?" }])).toBeUndefined();
 });

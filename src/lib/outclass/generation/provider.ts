@@ -17,7 +17,7 @@ export function createGenerationProvider(systemInstructions = instructions, sign
   if (!apiKey) return null;
   const client = new OpenAI({ apiKey, timeout: 30_000, maxRetries: 0, logLevel: "off" });
   return async <Output>(schema: z.ZodType<Output>, name: string, input: object, photos?: readonly string[]): Promise<unknown> => {
-    const interactive = name === "interactive_study_reply";
+    const interactive = name === "interactive_study_reply" || name === "topic_game" || name === "topic_lesson";
     const model = name === "study_reply" || interactive ? ottoModel() : outclassOpenAIModel();
     const response = await client.responses.create({
       model,

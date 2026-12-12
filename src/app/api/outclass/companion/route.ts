@@ -1,3 +1,6 @@
+import { topicIntent } from "@/lib/outclass/topic-intent";
+import { topicRequest, topicReply } from "@/lib/outclass/topic-chat";
+import { topicActivity } from "@/lib/outclass/topic-activity";
 import { latestMeasuredMap } from "@/lib/outclass/latest-map";
 import { canReviewWork } from "@/lib/outclass/work-review/policy";
 import { cleanPhoto } from "@/lib/outclass/work-review/reviewer";
@@ -25,6 +28,7 @@ const turn = z.strictObject({
 const request = z.strictObject({
   photos: z.strictObject({ images: photoBatch, consent: z.literal(true) }).optional(),
   make_plan: z.literal(true).optional(),
+  topic_request: topicRequest.optional(),
   companion_name: z.string().trim().min(1).max(40).optional(),
   skill_node_id: z.uuid().nullable(),
   strengths: z.array(z.strictObject({ subject: z.string().trim().min(1).max(80), grade: z.number().min(0).max(18) })).max(3),
@@ -61,7 +65,9 @@ const interactiveInstructions = [
 ].join(" ");
 
 const handle = (signal: AbortSignal, interactive: boolean) => generationRoute(request, async (db, learner, input, provider, managed) => {
-  if (!interactive && (input.photos || input.make_plan)) throw new GenerationError(400, "Open interactive chat for that activity.");
+  if (!interactive && (input.photos || input.make_plan || input.topic_request)) throw new GenerationError(400, "Open interactive chat for that activity.");
+  if (input.topic_request && (input.photos || input.make_plan || input.context.stage === "practice"))
+    throw new GenerationError(400, "Choose a single topic activity outside a skill check.");
   const profile = await db.from("outclass_profiles").select("guardian_verified_at,school_status,parent_email,account_role,current_grade,focus_subjects,primary_goal,daily_bridge_goal")
     .eq("user_id", learner).single();
   if (profile.error || !profile.data) throw new GenerationError(503, "Your learning context could not be loaded.");
@@ -93,9 +99,27 @@ const handle = (signal: AbortSignal, interactive: boolean) => generationRoute(re
   const nodes = graphForLearner(skills.data, states.data);
   if (input.skill_node_id && !nodes.some(n => n.id === input.skill_node_id)) throw new GenerationError(404, "This skill could not be found.");
   const grades = diagnosticGrades(await latestMeasuredMap(db, learner, assessment.data ?? undefined));
+  const selected = input.topic_request;
+  const browse = selected?.kind === "browse" ? selected
+    : !selected && interactive && !input.make_plan && !input.photos && input.context.stage !== "practice"
+      ? topicIntent(question) : undefined;
+  const focus = profile.data.focus_subjects ?? [];
+  if (browse) {
+    return topicReply({ nodes: nodes.filter(n => isAssessedSubject(n.subject_id)), grades, focus,
+      currentGrade: profile.data.current_grade, subject: browse.subject, exclude: selected?.kind === "browse" ? selected.exclude : [] });
+  }
+  const launch = selected && selected.kind !== "browse" ? selected : undefined;
+  const topic = launch && nodes.find(n => isAssessedSubject(n.subject_id) && n.slug === launch.slug);
+  if (launch && !topic) throw new GenerationError(404, "This topic is no longer on the map. Try another topic.");
   const previousHints = Math.floor(input.turns.length / 2);
-  const context = tutorContext(nodes, input.skill_node_id, input.context.stage, grades, profile.data.focus_subjects ?? [],
+  const context = tutorContext(nodes, topic?.id ?? input.skill_node_id, input.context.stage, grades, focus,
     profile.data.current_grade ?? null, previousHints);
+  if (topic && launch) {
+    if (launch.kind !== "plan") return topicActivity(topic, launch.kind, context.mastered_skills, provider, signal);
+    const plan = await chatPlan({ db, learner, nodes, grades, profile: profile.data, goalSlug: topic.slug });
+    if (!plan) throw new GenerationError(503, "I couldn’t build that plan. Try again or choose another topic.");
+    return { reply: "Here’s your path. Adjust the weekly pace before you save.", plan };
+  }
   const planning = interactive && (input.make_plan || /\b(plan|schedule|roadmap|path|per week|weekly)\b/i.test(question)
     || input.turns.some(t => t.role === "assistant" && t.content.includes("[Study plan ·")));
   const catalog = planning ? nodes.filter(n => isAssessedSubject(n.subject_id)).map(n => [n.slug, n.title]) : undefined;

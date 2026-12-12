@@ -14,7 +14,7 @@ import {
   diagnosticBudgets, diagnosticClockRunning, diagnosticTierRising,
   elapsedDiagnosticTime, initialDiagnosticTheta, mapSubjects, nextDiagnosticSubject,
   selectAdaptiveItem, settleDiagnosticClock, shouldTakeDiagnosticBreak, subjectEstimates,
-  gradeWindow, withinWindow, type DiagnosticResponse, type Evidence,
+  gradeWindow, subjectProbeWindow, withinWindow, type DiagnosticResponse, type Evidence,
   type SubjectEstimate, type SubjectRecord,
 } from "./adaptive";
 import { createOutclassAdminClient } from "./admin";
@@ -146,7 +146,8 @@ async function chooseNextItem(
     });
     const theta = estimates[subject].theta;
     const grade = state.startingGrades?.[subject] ?? state.reportedGrade;
-    const window = gradeWindow(theta, grade, history);
+    const focused = state.onlySubject === subject ? subjectProbeWindow(theta, grade, history) : undefined;
+    const window = focused ?? gradeWindow(theta, grade, history);
     const nearby = skills.filter(skill => withinWindow(skill.grade_equivalent, skill.tier, window));
     if (!nearby.length) continue;
     const { data: rows, error } = await db.from("outclass_item_bank")
@@ -161,7 +162,7 @@ async function chooseNextItem(
     }));
     const fresh = items.filter(item => !seenPrompts.has(promptKey(item.payload.prompt)));
     varyPresentation(fresh, state.presentationSeed, prior, recentAnswers);
-    const select = (pool: BankItem[]) => selectAdaptiveItem(pool, theta, grade, history, duration);
+    const select = (pool: BankItem[]) => selectAdaptiveItem(pool, theta, grade, history, duration, focused);
     const candidate = select(fresh);
     if (candidate) {
       if (!candidate.draft) return candidate;

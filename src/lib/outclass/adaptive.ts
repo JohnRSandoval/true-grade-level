@@ -225,9 +225,42 @@ export function withinWindow(grade: number, tier: OutclassSkillTier, window: Ret
   return grade >= window.min && grade <= window.max && tierOrder.indexOf(tier) <= window.maxTier;
 }
 
+const foundationDepth = 4;
+
+function hasConfirmedSkill(totals: ReturnType<typeof summarizeProbes>) {
+  return [...totals.values()].some(s => !s.wrong && (s.right >= 2 || s.successorPassed));
+}
+
+type ProbeWindow = ReturnType<typeof gradeWindow> & {
+  focus?: { localMin: number; localMax: number; anchor: number };
+};
+
+// Longer checks in one subject can run out of nearby skills. Sample another
+// strand before repeating one, but only after establishing a reliable foothold.
+export function subjectProbeWindow(theta: number, grade: number | null, history: readonly CalibrationEvidence[]): ProbeWindow {
+  const local = gradeWindow(theta, grade, history);
+  const scored = history.filter(response => typeof response.correct === "boolean");
+  if (scored.length < 4 || !scored.at(-1)?.correct || !scored.at(-2)?.correct) return local;
+  if (!hasConfirmedSkill(summarizeProbes(scored))) return local;
+
+  // Remember the level reached in this run of successes. A correct answer
+  // on a lower foundation shouldn't send the next several questions down.
+  const streak = scored.slice(scored.findLastIndex(response => !response.correct) + 1);
+  const peak = Math.max(...streak.map(response => response.itemGrade ?? 0));
+  const last = scored.at(-1)?.itemGrade;
+  if (last === undefined) return local;
+  const anchor = Math.min(peak, Math.floor(gradeFromTheta(theta)), last + foundationDepth);
+  if (anchor <= 0) return local;
+  return {
+    ...local, aim: Math.max(local.aim, anchor), max: Math.max(local.max, anchor),
+    min: Math.min(local.min, Math.max(0, Math.max(last, anchor) - foundationDepth)),
+    focus: { localMin: local.min, localMax: local.max, anchor },
+  };
+}
+
 export function selectAdaptiveItem<T extends AdaptiveItem>(
   items: readonly T[], theta: number, grade: number | null, history: readonly CalibrationEvidence[],
-  duration: OutclassDiagnosticDuration,
+  duration: OutclassDiagnosticDuration, focusedWindow?: ProbeWindow,
 ): T | undefined {
   const seen = new Set(history.map(response => response.item_id));
   const bySkill = new Map(items.map(item => [item.skillNodeId, item]));
@@ -236,18 +269,24 @@ export function selectAdaptiveItem<T extends AdaptiveItem>(
     return { ...response, itemGrade: response.itemGrade ?? node?.grade, strandId: response.strandId ?? node?.strandId,
       prerequisiteIds: response.prerequisiteIds ?? node?.prerequisiteIds };
   });
-  const window = gradeWindow(theta, grade, calibrated);
+  const window = focusedWindow ?? gradeWindow(theta, grade, calibrated);
   const scored = calibrated.filter(response => typeof response.correct === "boolean");
   const last = scored.at(-1);
   const previous = scored.at(-2);
   const totals = summarizeProbes(scored);
   const sampledStrands = new Set(scored.map(response => response.strandId));
-  const hasAnchor = [...totals.values()].some(s => !s.wrong && (s.right >= 2 || s.successorPassed));
+  const hasAnchor = hasConfirmedSkill(totals);
   const reversal = last && previous && last.correct !== previous.correct;
   // A short check needs a usable lesson anchor. On longer checks, reserve
   // regular probes for independent strands instead of following a single chain.
   const seekAnchor = !hasAnchor && scored.length >= 2 && (duration === 10 || reversal || scored.length >= 3);
-  const explore = !seekAnchor && scored.length >= 2 && (scored.length + 1) % 3 === 0;
+  const candidates = items.filter(item => !seen.has(item.id) && (item.quality ?? 1) >= 0.5
+    && withinWindow(item.grade, item.tier, window));
+  // In one subject, check an available prerequisite after a miss before
+  // giving another strand its periodic exploration bonus.
+  const traceMiss = focusedWindow && last?.correct === false && candidates.some(item =>
+    !totals.has(item.skillNodeId) && last.prerequisiteIds?.includes(item.skillNodeId));
+  const explore = !seekAnchor && !traceMiss && scored.length >= 2 && (scored.length + 1) % 3 === 0;
   const passed = last?.correct ? last : previous?.correct ? previous : undefined;
   const missed = last?.correct === false ? last : previous?.correct === false ? previous : undefined;
 
@@ -272,10 +311,34 @@ export function selectAdaptiveItem<T extends AdaptiveItem>(
     return value;
   }
 
-  const candidates = items.filter(item => !seen.has(item.id) && (item.quality ?? 1) >= 0.5
-    && withinWindow(item.grade, item.tier, window));
-  return candidates.map(item => ({ item, value: utility(item) }))
-    .sort((a, b) => b.value - a.value || a.item.id.localeCompare(b.item.id))[0]?.item;
+  const ranked = candidates.map(item => ({ item, value: utility(item) }))
+    .sort((a, b) => b.value - a.value || a.item.id.localeCompare(b.item.id));
+  const focus = focusedWindow?.focus;
+  if (!focus) return ranked[0]?.item;
+  const blocked = (item: T) => item.prerequisiteIds?.some(id => totals.get(id)?.wrong);
+  const best = ranked.find(({ item }) => item.grade >= focus.localMin && item.grade <= focus.localMax)?.item;
+
+  // Resume after a wider probe or a gradual drift to easier questions.
+  // Don't force a third test of a skill just to get back to that level.
+  const lastGrade = last?.itemGrade;
+  if (lastGrade !== undefined && lastGrade < focus.anchor - 1
+    && ((previous?.itemGrade ?? 0) - lastGrade > 1 || lastGrade < focus.anchor - foundationDepth + 1)) {
+    const resume = ranked.find(({ item }) => {
+      const skill = totals.get(item.skillNodeId);
+      return item.grade >= focus.anchor - 1 && !blocked(item) && (!skill || skill.right + skill.wrong < 2);
+    });
+    if (resume) return resume.item;
+  }
+
+  // Preserve a direct successor or the first two checks of a strand.
+  if (best && !totals.has(best.skillNodeId)) {
+    const linked = last && best.prerequisiteIds?.includes(last.skill_node_id);
+    if (linked || !best.strandId || scored.filter(r => r.strandId === best.strandId).length < 2) return best;
+  }
+  const fresh = ranked.find(({ item }) => item.strandId && !sampledStrands.has(item.strandId)
+    && !history.some(entry => entry.skill_node_id === item.skillNodeId)
+    && !blocked(item));
+  return fresh?.item ?? best;
 }
 
 export function diagnosticTierRising(previous: OutclassSkillTier | undefined, next: OutclassSkillTier): boolean {

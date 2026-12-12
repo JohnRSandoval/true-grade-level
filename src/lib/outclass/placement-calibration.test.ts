@@ -1,12 +1,12 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import {
-  diagnosticBudgets, initialDiagnosticTheta, mapSubjects, selectAdaptiveItem, subjectEstimates, type Evidence,
+  diagnosticBudgets, initialDiagnosticTheta, mapSubjects, selectAdaptiveItem, subjectEstimates, subjectProbeWindow, type Evidence,
 } from "./adaptive";
 import { placementOrder } from "./adaptive-order";
 import { diagnosticBank, varyPresentation, type Skill, type BankItem } from "./diagnostic-bank";
 import { subjectIds } from "./generation/schemas";
-import type { OutclassSubjectId } from "./types";
+import type { OutclassDiagnosticDuration, OutclassSubjectId } from "./types";
 
 // Use actual skill dependencies, authored questions, and the production shuffle.
 const skills = [...readFileSync("supabase/seed_outclass.sql", "utf8")
@@ -46,22 +46,26 @@ function response(item: BankItem, choice: number): Evidence {
 
 // A fixed-position guesser always picks the first shuffled choice. The
 // comparison learner succeeds through a given grade and misses harder probes.
-function simulate(subject: OutclassSubjectId, start: number, seed: string, duration: 30 | 60, level?: number) {
+function simulate(
+  subject: OutclassSubjectId, start: number, seed: string, duration: OutclassDiagnosticDuration, level?: number,
+  single?: { coverage: boolean; missedSkill?: string },
+) {
   const pool = banks[subject];
   const priors = initialDiagnosticTheta(start, {});
-  const budget = diagnosticBudgets(duration, [])[subject];
+  const budget = diagnosticBudgets(duration, [], subjectIds, single ? subject : undefined)[subject];
   const history: Evidence[] = [];
   varyPresentation(pool, seed, new Set(), new Set());
   for (let i = 0; i < budget; i++) {
     const estimate = subjectEstimates(priors, history)[subject];
-    const item = selectAdaptiveItem(pool, estimate.theta, start, history, duration);
+    const window = single?.coverage ? subjectProbeWindow(estimate.theta, start, history) : undefined;
+    const item = selectAdaptiveItem(pool, estimate.theta, start, history, duration, window);
     if (!item) break;
     const { correctIndex, options } = item.payload;
     const choice = level === undefined ? placementOrder(seed, i, item.id, correctIndex, options.length)[0]
-      : item.grade <= level ? correctIndex : (correctIndex + 1) % options.length;
+      : item.grade <= level && item.skillNodeId !== single?.missedSkill ? correctIndex : (correctIndex + 1) % options.length;
     history.push(response(item, choice));
   }
-  return subjectEstimates(priors, history)[subject];
+  return { ...subjectEstimates(priors, history)[subject], history };
 }
 
 it.each([30, 60] as const)("rarely supports fixed-position guesses in %i-minute assessments", duration => {
@@ -96,4 +100,36 @@ it("gives less confidence to a reversed skill pattern with the same raw score", 
   }
   expect(confidence(true)).toBe("supported");
   expect(confidence(false)).toBe("preliminary");
+});
+
+it("samples more strands at the same question budget without losing the grade boundary", () => {
+  const pairs = subjectIds.flatMap(subject => Array.from({ length: 6 }, (_, run) => {
+    const seed = [subject, 8, run].join("-");
+    const single = (coverage: boolean) => simulate(subject, 8, seed, 10, 8, { coverage });
+    return { baseline: single(false), focused: single(true) };
+  }));
+  for (const { focused, baseline } of pairs) {
+    expect(focused.answered_count).toBe(baseline.answered_count);
+    expect(Math.abs(focused.grade_equivalent! - 8)).toBeLessThanOrEqual(1);
+  }
+  const strands = (mode: "baseline" | "focused") =>
+    pairs.reduce((sum, pair) => sum + (pair[mode].sampled_strands ?? 0), 0);
+  expect(strands("focused")).toBeGreaterThan(strands("baseline"));
+});
+
+it.each([
+  ["math", "math-median"], ["science", "science-water-cycle"],
+] as const)("checks a hidden %s weakness against a prerequisite immediately after a miss", (subject, missedSkill) => {
+  const { history } = simulate(subject, 8, "foundation-" + subject, 10, 8, { coverage: true, missedSkill });
+  const index = history.findIndex(answer => answer.skill_node_id === missedSkill && !answer.correct);
+  expect(index).toBeGreaterThanOrEqual(0);
+  expect(history[index].prerequisiteIds).toContain(history[index + 1]?.skill_node_id);
+  expect(history[index + 1].correct).toBe(true);
+});
+
+it("rarely supports first-choice guessing in a single subject", () => {
+  const guesses = subjectIds.flatMap(subject => [0, 4, 8, 12, 18].flatMap(start =>
+    Array.from({ length: 6 }, (_, run) => simulate(subject, start, [subject, start, run].join("-"), 10, undefined,
+      { coverage: true }))));
+  expect(guesses.filter(score => score.confidence === "supported").length / guesses.length).toBeLessThan(0.06);
 });

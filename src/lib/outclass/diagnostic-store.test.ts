@@ -78,7 +78,7 @@ function diagnosticFixture() {
 
   const send = (view: DiagnosticView, action: "tick" | "pause" | "resume" | "back") =>
     performDiagnosticAction(learner, { action, sessionId: view.id, revision: view.revision });
-  return { learner, bank, graphs, equations, submit, send, complete, state: () => session!.runner_state };
+  return { learner, bank, nodes, graphs, equations, submit, send, complete, state: () => session!.runner_state };
 }
 
 it("persists a reversible, server-graded prerequisite path and commits its evidence once", async () => {
@@ -186,4 +186,19 @@ it("allows immediate resume of a legacy break at the former time limit", async (
   const resumed = await send(paused!, "resume");
   expect(resumed).toMatchObject({ running: true, elapsedMs: 3_600_000, breakRemainingMs: null, question: first.question });
   expect(complete).not.toHaveBeenCalled();
+});
+
+it.each([undefined, "math"] as const)("only widens the bank for an explicit subject (%s)", async subject => {
+  const { learner, bank, nodes, equations, submit } = diagnosticFixture();
+  const median = { ...equations, id: randomUUID(), grade_equivalent: 6, slug: "math-median", title: "Find the median" };
+  nodes.push(median);
+  let view = await performDiagnosticAction(learner, { action: "start", duration: 30, subject });
+  for (let i = 0; i < 4; i++) {
+    expect(bank.find(item => item.id === view.question!.id)?.skill_node_id).not.toBe(median.id);
+    view = await submit(view, true);
+  }
+  const probe = bank.find(item => item.id === view.question!.id);
+  expect(probe).toBeDefined();
+  expect(probe?.skill_node_id === median.id).toBe(subject === "math");
+  expect((await getDiagnosticView(learner, { id: view.id }))?.question).toEqual(view.question);
 });

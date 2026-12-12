@@ -3,7 +3,7 @@ import { radarValue, resultMapOverlay, type ResultAxis, type ResultMap } from "@
 
 function label(axis: ResultAxis, legacy: boolean) {
   if (axis.gradeLabel) return axis.gradeLabel;
-  return legacy && axis.score !== null ? Math.round(axis.score) + " on original scale" : "Unmapped";
+  return legacy && axis.score !== null ? Math.round(axis.score) + " on original scale" : "No estimate yet";
 }
 
 export function MasteryRadar({ primary, secondary, primaryName }: {
@@ -27,14 +27,14 @@ export function MasteryRadar({ primary, secondary, primaryName }: {
     </g>;
   }
 
-  if (!count) return <p className="text-sm text-slate-300">The maps have no subjects in common.</p>;
+  if (!count) return <p className="text-sm text-slate-600">The maps have no subjects in common.</p>;
 
   return (
-    <figure className="sprint-radar" aria-label={secondary ? "Shared-subject mastery comparison" : "Mastery radar by subject"}>
+    <figure className="sprint-radar" aria-label={secondary ? "Comparison of shared subjects" : "Estimated levels by subject"}>
       {secondary && <figcaption className="sprint-radar-legend">
-        <span className="text-blue-300">{primaryName}</span>
-        <span className="text-emerald-300">{secondaryName}</span>
-        {mixed && <span>Shared subjects across check versions</span>}
+        <span className="text-blue-700">{primaryName}</span>
+        <span className="text-emerald-800">{secondaryName}</span>
+        {mixed && <span>Only subjects in both checks are shown.</span>}
       </figcaption>}
       {count >= 3 && <div className="sprint-radar-shape" aria-hidden="true">
         <svg viewBox="0 0 400 278">
@@ -58,10 +58,10 @@ export function MasteryRadar({ primary, secondary, primaryName }: {
         {axes.map((axis, index) => (
           <div key={axis.id}>
             <dt>{numberedAxes && count >= 3 ? `${index + 1}. ` : ""}{axis.title}</dt>
-            <dd className="text-blue-200">
+            <dd className="text-blue-700">
               {secondary && <span className="sr-only">{primaryName}, </span>}{label(axis.primary, primary.version === 1)}
             </dd>
-            {axis.secondary && secondary && <dd className="text-emerald-200">
+            {axis.secondary && secondary && <dd className="text-emerald-800">
               <span className="sr-only">{secondaryName}, </span>{label(axis.secondary, secondary.version === 1)}
             </dd>}
           </div>

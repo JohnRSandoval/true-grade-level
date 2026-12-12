@@ -75,42 +75,43 @@ export function ResultDashboard({ map, secondary, mixed, exampleEvidence, second
 
   return (
     <>
-      <section className="rounded-3xl border border-slate-800 bg-[#101929] p-5 sm:px-8 sm:py-6">
+      <section className="oc-card tgl-example">
         <div className="grid items-center gap-4 md:grid-cols-[0.88fr_1.12fr]">
           <div>
-            <p className="text-sm font-semibold text-blue-300">
-              {owned ? `${map.sampled} of ${totalSkills} skills sampled` : map.demoName ? "Example profile" : `${map.sampled} questions sampled`}
+            <p className="text-sm font-semibold text-blue-700">
+              {owned ? `${map.sampled} of ${totalSkills} skills checked` : map.demoName ? "Example skill map" : `${map.sampled} questions`}
             </p>
-            <h1 className="mt-2 font-serif-display text-4xl text-white sm:text-5xl">{title}</h1>
-            <p className="mt-3 max-w-sm text-sm leading-relaxed text-slate-300">
+            <h1 className="tgl-map-title">{title}</h1>
+            <p className="mt-3 max-w-md leading-relaxed text-slate-600">
               {owned
                 ? "See your estimated grade level in each subject and which skills contributed to it."
-                : "The shape is an early estimate from the answered questions."}
+                : comparingExamples ? "See how Maya and Dev did in each subject. Select a point on the chart to explore the skills behind it."
+                  : "Points farther from the center show a higher estimated level in that subject."}
             </p>
             {!owned && map.signal && (
-              <p className="mt-3 text-sm font-semibold text-emerald-200">
-                Strongest signal in {DOMAIN_META[map.signal].label}
+              <p className="mt-3 text-sm font-semibold text-emerald-800">
+                {map.demoName ? map.demoName + "’s strongest subject" : "Strongest subject"} · {DOMAIN_META[map.signal].label}
               </p>
             )}
             {owned && (
-              <a href="#share-map" className="mt-4 inline-flex text-sm font-semibold text-sky-300 hover:text-sky-100">
+              <a href="#share-map" className="mt-4 inline-flex text-sm font-semibold text-blue-700 hover:text-sky-800">
                 Share or save your map
               </a>
             )}
             {owned && deepDivePath && promoteDeepDive && (
-              <div className="mt-5 border-t border-slate-700 pt-4">
-                <p className="max-w-sm text-sm leading-relaxed text-slate-200">
+              <div className="mt-5 border-t border-[#dce4f3] pt-4">
+                <p className="max-w-sm text-sm leading-relaxed text-[#0e1c43]">
                   You got {owned.correctCount} of {map.sampled} right. See how far you can go across all {totalSkills} skills.
                 </p>
-                <Link href={deepDivePath} className="mt-3 inline-flex min-h-11 items-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300">
-                  Start the Deep Dive
+                <Link href={deepDivePath} className="oc-button oc-button--primary mt-3">
+                  Start the longer check
                 </Link>
-                <p className="mt-2 text-xs text-slate-400">{totalSkills - map.sampled} new questions · about 9 minutes</p>
+                <p className="mt-2 text-xs text-slate-600">{totalSkills - map.sampled} new questions · about 9 minutes</p>
               </div>
             )}
             {!owned && (
               <Link href={`/diagnostic?challenge=${encodeURIComponent(map.token)}`}
-                className="btn-primary mt-5 inline-flex rounded-xl px-4 py-2.5 text-sm font-semibold">
+                className="oc-button oc-button--primary mt-5">
                 Take the check and compare
               </Link>
             )}
@@ -136,9 +137,9 @@ export function ResultDashboard({ map, secondary, mixed, exampleEvidence, second
           {(["primary", "secondary"] as const).map((series) => (
             <button key={series} type="button" aria-pressed={selectedSeries === series}
               onClick={() => selectProfile(series)}
-              className={`rounded-lg border border-slate-700 px-3 py-2 font-semibold text-slate-300 hover:border-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 ${series === "primary"
-                ? "aria-pressed:border-blue-400/60 aria-pressed:text-blue-200"
-                : "aria-pressed:border-emerald-400/60 aria-pressed:text-emerald-200"}`}>
+              className={`rounded-lg border border-[#dce4f3] px-3 py-2 font-semibold text-slate-600 hover:border-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${series === "primary"
+                ? "aria-pressed:bg-blue-50 aria-pressed:border-blue-400/60 aria-pressed:text-blue-700"
+                : "aria-pressed:bg-emerald-50 aria-pressed:border-emerald-400/60 aria-pressed:text-emerald-800"}`}>
               {series === "primary" ? name : secondaryName}’s skills
             </button>
           ))}
@@ -155,20 +156,20 @@ export function ResultDashboard({ map, secondary, mixed, exampleEvidence, second
 
       {owned && (
         <>
-          <section className="mt-8 rounded-2xl border border-emerald-500/30 bg-emerald-950/30 p-5 sm:p-7" aria-labelledby="array-lesson">
-            <p className="text-sm font-medium text-emerald-300">Systems → Math · about 4 minutes</p>
-            <h2 id="array-lesson" className="mt-2 font-serif-display text-3xl text-white">Turn array offsets into linear equations</h2>
-            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-300">
+          <section className="mt-8 rounded-2xl border border-emerald-500/30 bg-emerald-50 p-5 sm:p-7" aria-labelledby="array-lesson">
+            <p className="text-sm font-medium text-emerald-800">Systems → Math · about 4 minutes</p>
+            <h2 id="array-lesson" className="mt-2 text-3xl text-[#0e1c43]">Turn array offsets into linear equations</h2>
+            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600">
               {owned.lesson?.followUp
                 ? owned.lesson.followUp.correct
-                  ? "Your follow-up answer was correct. Your map now includes evidence that you applied the same idea in a new context."
-                  : "You tried the follow-up in a new context. Review the answer to see where another practice problem could help."
+                  ? "You solved the follow-up problem. Your map now includes that result."
+                  : "Review the follow-up problem to see how to apply the same idea in a new setting."
                 : owned.lesson?.practice
                   ? "Practice complete. Return here for a fresh problem 24 hours after your practice answer."
-                  : "Start with a quick check, work through a memory layout, and try the same idea with a fresh problem tomorrow."}
+                  : "Use the way computers store data to find the starting value in an equation. Try another problem tomorrow."}
             </p>
             <Link href={`/r/${owned.id}/lesson`}
-              className="mt-4 inline-flex rounded-xl bg-emerald-300 px-4 py-2.5 text-sm font-bold text-slate-950 hover:bg-emerald-200">
+              className="oc-button oc-button--primary mt-4">
               {owned.lesson?.followUp ? "Review lesson and check" : owned.lesson?.starting ? "Continue the lesson" : "Start the lesson"}
             </Link>
           </section>
@@ -177,11 +178,11 @@ export function ResultDashboard({ map, secondary, mixed, exampleEvidence, second
           </section>
           <div className="mt-8 flex flex-wrap gap-5 text-sm font-semibold">
             {deepDivePath && !promoteDeepDive && (
-              <Link href={deepDivePath} className="text-blue-300 hover:text-blue-200">
-                Continue with 36 new questions
+              <Link href={deepDivePath} className="text-blue-700 hover:text-blue-900">
+                Continue with {totalSkills - map.sampled} new questions
               </Link>
             )}
-            <Link href="/diagnostic" className="text-slate-300 hover:text-white">Retake the 3-minute check</Link>
+            <Link href="/diagnostic" className="text-slate-600 hover:text-blue-800">Retake the 3-minute check</Link>
           </div>
         </>
       )}

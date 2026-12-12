@@ -1,14 +1,13 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, Clock3 } from "lucide-react";
+import { ArrowRight, ChevronDown, Timer } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { formatGradeEquivalent, MAX_OUTCLASS_GRADE } from "@/lib/outclass/grades";
+import { CheckQuestion } from "./CheckQuestion";
 import { postPilot } from "@/lib/pilot-client";
 import type { SprintCommand, SprintProgress } from "@/lib/sprint/contract";
 import { WorkpadDrawer } from "./outclass/tools/WorkpadDrawer";
-import "./sprint-runner.css";
 
 const savedCheckKey = "tgl:sprint-v2";
 const grades = Array.from({ length: MAX_OUTCLASS_GRADE + 1 }, (_, grade) => grade);
@@ -28,10 +27,6 @@ function rememberCheck(id: string | null) {
   }
 }
 
-function formatTime(seconds: number) {
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-}
-
 export function SprintRunner({ challengeToken, attemptId }: { challengeToken: string | null; attemptId?: string }) {
   const router = useRouter();
   const [grade, setGrade] = useState("");
@@ -43,7 +38,6 @@ export function SprintRunner({ challengeToken, attemptId }: { challengeToken: st
   const [restoring, setRestoring] = useState(true);
   const pending = useRef(false);
   const receivedAt = useRef(Date.now());
-  const heading = useRef<HTMLHeadingElement>(null);
 
   const send = useCallback(async (command: SprintCommand) => {
     if (pending.current) return;
@@ -109,9 +103,6 @@ export function SprintRunner({ challengeToken, attemptId }: { challengeToken: st
   }, [progress, send]);
 
   const question = progress?.question;
-  useEffect(() => {
-    if (question) heading.current?.focus({ preventScroll: true });
-  }, [question]);
 
   function start(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -126,66 +117,48 @@ export function SprintRunner({ challengeToken, attemptId }: { challengeToken: st
 
   return (
     <section className="sprint-check">
-      <Link className="sprint-brand" href="/outclass">Free tool by <strong>Outclass.</strong></Link>
       {!progress && (
-        <div className="sprint-start">
-          <h1>Free 3-minute check</h1>
-          <p>See the grades you’re working at across Outclass subjects. Your starting grade helps pick the first questions.</p>
-          {challengeToken && <p className="sprint-context">Finish the check to compare your map with your friend’s.</p>}
-          <form className="sprint-start-form" onSubmit={start}>
-            <label htmlFor="sprint-grade">Where should we start?</label>
-            <select id="sprint-grade" required value={grade} onChange={event => setGrade(event.target.value)}>
-              <option value="">Choose a grade or college year</option>
-              <option value="unknown">I’m not sure · Start at Grade 9</option>
-              {gradeGroups.map(group => (
-                <optgroup key={group.title} label={group.title}>
-                  {grades.slice(group.start, group.end + 1).map(value => (
-                    <option key={value} value={value}>{formatGradeEquivalent(value)}</option>
+        <div className="sprint-start oc-card">
+          <div className="sprint-start-copy">
+            <span className="tgl-eyebrow"><Timer size={18} aria-hidden="true" />3-minute skill check</span>
+            <h1>Where should we start?</h1>
+            <p>Choose your grade so we can pick the first questions. The difficulty adjusts as you go.</p>
+            {challengeToken && <p>Finish the check to compare your map with your friend’s.</p>}
+            <form className="sprint-start-form" onSubmit={start}>
+              <label htmlFor="sprint-grade">Starting grade</label>
+              <div className="sprint-select">
+                <select id="sprint-grade" required value={grade} onChange={event => setGrade(event.target.value)}>
+                  <option value="">Choose a grade or college year</option>
+                  <option value="unknown">I’m not sure · Start at Grade 9</option>
+                  {gradeGroups.map(group => (
+                    <optgroup key={group.title} label={group.title}>
+                      {grades.slice(group.start, group.end + 1).map(value => (
+                        <option key={value} value={value}>{formatGradeEquivalent(value)}</option>
+                      ))}
+                    </optgroup>
                   ))}
-                </optgroup>
-              ))}
-            </select>
-            <button className="sprint-start-button" disabled={!grade || busy || restoring} type="submit">
-              {restoring ? "Checking saved progress…" : busy ? "Starting…" : "Start the check"}
-              {!restoring && !busy && <ArrowRight aria-hidden="true" size={17} />}
-            </button>
-          </form>
-          <p className="sprint-start-note">No account needed. You can skip any question.</p>
+                </select>
+                <ChevronDown size={18} aria-hidden="true" />
+              </div>
+              <button className="oc-button oc-button--primary" disabled={!grade || busy || restoring} type="submit">
+                {restoring ? "Checking saved progress…" : busy ? "Starting…" : "Start check"}
+                {!restoring && !busy && <ArrowRight aria-hidden="true" size={18} />}
+              </button>
+            </form>
+            <p className="sprint-start-note">No account needed. You can skip any question.</p>
+          </div>
         </div>
       )}
       {progress && question && (
-        <div className="sprint-questions" aria-busy={busy}>
-          <div className="sprint-check-top">
-            <div>
-              <h1>3-minute check</h1>
-              <div className="sprint-check-meta">
-                <span>Question {progress.sampled + 1}</span>
-                <span className="sprint-clock" aria-label="Elapsed time"><Clock3 size={14} aria-hidden="true" />{formatTime(clock)}</span>
-              </div>
-            </div>
-            <WorkpadDrawer questionKey={question.id} available={!question.mentalMathOnly} />
-          </div>
-          <div className="sprint-question-panel">
-            <div className="sprint-subject">{question.subjectTitle}</div>
-            <h2 ref={heading} tabIndex={-1}>{question.prompt}</h2>
-            <div className="sprint-options" role="group" aria-label="Answer choices">
-              {question.options.map((option, index) => (
-                <button key={option} type="button" disabled={busy} onClick={() => answer(index)}>
-                  <span aria-hidden="true">{String.fromCharCode(65 + index)}</span>{option}
-                </button>
-              ))}
-            </div>
-            <div className="sprint-actions">
-              <button type="button" disabled={busy || !progress.sampled}
-                onClick={() => void send({ action: "back", attemptId: progress.id, revision: progress.revision })}>
-                <ArrowLeft size={16} aria-hidden="true" /> Back
-              </button>
-              <button type="button" disabled={busy} onClick={() => answer(null)}>Not sure / Skip</button>
-            </div>
-          </div>
-        </div>
+        <CheckQuestion id={question.id} subject={question.subjectTitle} prompt={question.prompt}
+          options={question.options} sampled={progress.sampled} total={progress.total}
+          seconds={clock} busy={busy} onAnswer={answer} onSkip={() => answer(null)}
+          onBack={() => void send({ action: "back", attemptId: progress.id, revision: progress.revision })}
+          tools={question.mentalMathOnly
+            ? <span className="sprint-mental">Mental math</span>
+            : <WorkpadDrawer questionKey={question.id} available />} />
       )}
-      {progress?.completed && <p role="status">Loading your skill map…</p>}
+      {progress?.completed && <p className="sprint-message" role="status">Loading your skill map…</p>}
       {error && <p className="sprint-message" role="alert">{error}</p>}
       {notice && <p className="sprint-message" role="status">{notice}</p>}
     </section>

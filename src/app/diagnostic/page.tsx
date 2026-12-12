@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { DiagnosticRunner } from "@/components/DiagnosticRunner";
-import { Navbar } from "@/components/Navbar";
+import { CheckShell } from "@/components/CheckShell";
 import { SprintRunner } from "@/components/SprintRunner";
 import { RememberPilotHandoff } from "@/components/outclass/marketing/PilotHandoff";
 import { getOutclassAdminCredentials } from "@/lib/outclass/admin";
@@ -10,6 +10,12 @@ import { getPilotOwner } from "@/lib/pilot-owner";
 import { readOwnedAttempt } from "@/lib/pilot-storage";
 import { SPRINT_SHARE_TOKEN } from "@/lib/sprint/contract";
 import { readOwnedSprint, readPublicSprint } from "@/lib/sprint/store";
+
+export const metadata = {
+  title: "Adaptive skill check",
+  description: "Answer questions at your own pace and see a starting estimate for each subject.",
+  robots: { index: false, follow: false },
+};
 
 interface Props {
   searchParams: Promise<{ mode?: string; challenge?: string; resume?: string; attempt?: string; from?: string; ref?: string }>;
@@ -38,18 +44,15 @@ export default async function DiagnosticPage({ searchParams }: Props) {
     ? await readPublicSprint(challengeToken) : await getPublicSkillMap(challengeToken)) : null;
   const useSubjectCheck = Boolean(sprint || (!reopened && mode === "sprint_12" && getOutclassAdminCredentials()));
   return (
-    <div className="min-h-screen">
-      <Navbar active="diagnostic" />
-      <main className="mx-auto max-w-5xl px-4 pb-24 pt-8 sm:px-6 sm:pt-12">
-        {params.from === "outclass" && <RememberPilotHandoff referrer={safeAcquisitionLabel(params.ref) ?? "true-grade-check"} />}
-        {useSubjectCheck ? <SprintRunner challengeToken={challenge?.token ?? null} attemptId={sprint?.id} /> : <DiagnosticRunner
-          key={`${mode}:${resume || ""}:${challenge?.token || ""}:${reopened?.id || ""}`}
-          mode={mode}
-          resume={resume}
-          challenge={challenge?.token || null}
-          attemptId={reopened?.id}
-        />}
-      </main>
-    </div>
+    <CheckShell page="diagnostic" fromOutclass={params.from === "outclass"}>
+      {params.from === "outclass" && <RememberPilotHandoff referrer={safeAcquisitionLabel(params.ref) ?? "true-grade-check"} />}
+      {useSubjectCheck ? <SprintRunner challengeToken={challenge?.token ?? null} attemptId={sprint?.id} /> : <DiagnosticRunner
+        key={`${mode}:${resume || ""}:${challenge?.token || ""}:${reopened?.id || ""}`}
+        mode={mode}
+        resume={resume}
+        challenge={challenge?.token || null}
+        attemptId={reopened?.id}
+      />}
+    </CheckShell>
   );
 }

@@ -41,18 +41,18 @@ export const metadata: Metadata = {
     template: "%s | True Grade Level",
   },
   description:
-    "See your estimated grade by subject, from Kindergarten through College Yr 6, with a free 3-minute check by Outclass.",
+    "Get a first estimate of your grade level in each subject. See your strengths and what to practice next with this free skill check by Outclass.",
   openGraph: {
     title: "True Grade Level | Three-Minute Skill Check",
     description:
-      "Take the three-minute check and explore your early skill map.",
+      "See where you’re strongest and what to practice next. Get a free skill map in about three minutes.",
     type: "website",
     images: [
       {
         url: "/api/og",
         width: 1200,
         height: 630,
-        alt: "True Grade Level Skill DNA Radar",
+        alt: "True Grade Level by Outclass, a free three-minute skill check",
       },
     ],
   },
@@ -60,7 +60,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "True Grade Level | Three-Minute Skill Check",
     description:
-      "Try the 3-minute adaptive check by Outclass and compare skill maps with friends.",
+      "Take the free three-minute skill check by Outclass and see your strengths by subject.",
     images: ["/api/og"],
   },
 };

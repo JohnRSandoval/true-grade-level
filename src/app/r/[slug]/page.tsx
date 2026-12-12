@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { Navbar } from "@/components/Navbar";
+import { CheckShell } from "@/components/CheckShell";
 import { ResultDashboard } from "@/components/ResultDashboard";
 import { SprintResultDashboard } from "@/components/SprintResultDashboard";
 import { createOutclassAdminClient } from "@/lib/outclass/admin";
@@ -37,7 +37,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   if (other) og.set("vs", other.map.token);
   const image = `/api/og?${og}`;
   const title = other ? "Compare skill maps" : "Shared skill map";
-  const description = "Explore the shape from a three-minute adaptive check and take the challenge to compare your own.";
+  const description = "Explore subject strengths and estimated levels. Take the free three-minute check to compare your own skill map.";
   return {
     title, description, robots,
     openGraph: { title, description, images: [{ url: image, width: 1200, height: 630, alt: title }] },
@@ -79,15 +79,12 @@ export default async function ResultPage({ params, searchParams }: Props) {
   const sprintResult = sprint?.completed_at ? sprint.result_json : null;
   const expanded = sprintResult ? sprintResultMap(sprintResult) : shared?.map.version === 2 ? shared.map : null;
   if (expanded) {
-    return <div className="min-h-screen">
-      <Navbar active="result" />
-      <main className="mx-auto max-w-5xl px-4 pb-16 pt-6 sm:px-6 sm:pt-10">
-        <SprintResultDashboard map={expanded} secondary={secondary?.map ?? null}
-          owned={sprint && sprintResult ? {
-            id: sprint.id, result: sprintResult, shareToken: sprint.share_token, bridge: await ownedBridge(sprintResult),
-          } : undefined} />
-      </main>
-    </div>;
+    return <CheckShell page="result" challengeToken={shared?.map.token}>
+      <SprintResultDashboard map={expanded} secondary={secondary?.map ?? null}
+        owned={sprint && sprintResult ? {
+          id: sprint.id, result: sprintResult, shareToken: sprint.share_token, bridge: await ownedBridge(sprintResult),
+        } : undefined} />
+    </CheckShell>;
   }
 
   const result = attempt ? scoreAttempt(attempt) : null;
@@ -98,13 +95,11 @@ export default async function ResultPage({ params, searchParams }: Props) {
   const secondaryExample = example && legacySecondary ? getExampleResult(legacySecondary.token) : null;
 
   return (
-    <div className="min-h-screen">
-      <Navbar active={map.demoName ? "result" : undefined} />
-      <main className="mx-auto max-w-5xl px-4 pb-24 pt-8 sm:px-6 sm:pt-12">
-        <ResultDashboard map={map} secondary={legacySecondary} mixed={secondary?.map.version === 2 ? secondary.map : null}
-          exampleEvidence={example ? resultEvidence(example) : undefined}
-          secondaryExampleEvidence={secondaryExample ? resultEvidence(secondaryExample) : undefined}
-          owned={attempt && result ? {
+    <CheckShell page="result" challengeToken={shared?.map.token}>
+      <ResultDashboard map={map} secondary={legacySecondary} mixed={secondary?.map.version === 2 ? secondary.map : null}
+        exampleEvidence={example ? resultEvidence(example) : undefined}
+        secondaryExampleEvidence={secondaryExample ? resultEvidence(secondaryExample) : undefined}
+        owned={attempt && result ? {
           id: attempt.id,
           shareToken: attempt.share_token,
           recognized: attempt.state.recognized,
@@ -114,7 +109,6 @@ export default async function ResultPage({ params, searchParams }: Props) {
           lesson: attempt.state.lesson,
           canDeepDive: attempt.state.mode === "sprint_12",
         } : undefined} />
-      </main>
-    </div>
+    </CheckShell>
   );
 }

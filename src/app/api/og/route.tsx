@@ -46,34 +46,34 @@ function CardRadar({ primary, secondary }: { primary: ResultMap; secondary: Resu
   }
 
   return <div style={{ display: "flex", position: "relative", width: 530, height: 490,
-    borderRadius: 18, border: "1px solid #2c425f", background: "#101d31" }}>
+    borderRadius: 18, border: "1px solid #c8d7f1", background: "#ffffff" }}>
     {showRadar && <svg width="500" height="348" viewBox="0 0 400 278"
       style={{ position: "absolute", top: chartTop, left: 15 }}>
       {[0.33, 0.66, 1].map(level => <polygon key={level} points={masteryPolygon(axes.map(() => level))}
-        fill="none" stroke="#405677" strokeWidth="1.4" />)}
+        fill="none" stroke="#cbd9ef" strokeWidth="1.4" />)}
       {axes.map(({ id }, index) => {
         const end = masteryPoint(index, 1, count);
-        return <line key={id} x1={masteryChartCenter.x} y1={masteryChartCenter.y} x2={end.x} y2={end.y} stroke="#405677" />;
+        return <line key={id} x1={masteryChartCenter.x} y1={masteryChartCenter.y} x2={end.x} y2={end.y} stroke="#cbd9ef" />;
       })}
-      {shape(second, "#329f7f", "#79deb9")}
-      {shape(first, "#387fd9", "#82bffa")}
+      {shape(second, "#55cfae", "#037459")}
+      {shape(first, "#87aaff", "#3256de")}
     </svg>}
     {showRadar && axes.map(({ id, title }, index) => {
       const center = masteryPoint(index, 1.4, count);
       return <div key={id} style={{ position: "absolute", display: "flex", alignItems: "center", justifyContent: "center",
         left: 15 + center.x * 1.25 - 57, top: chartTop + center.y * 1.25 - 10, width: 114, height: 20,
-        color: "#e5eefc", fontSize: 16, fontWeight: 700 }}>
+        color: "#102349", fontSize: 16, fontWeight: 700 }}>
         {numbered ? String(index + 1) : title}
       </div>;
     })}
     {(!showRadar || numbered) && <div style={{ display: "flex", flexWrap: "wrap", width: 492,
       position: "absolute", left: 19, top: showRadar ? 379 : 90 }}>
       {displayedAxes.map(({ id, title, primary: value }, index) => <div key={id} style={{
-        display: "flex", width: 164, height: 18, alignItems: "center", color: "#d5e4fb", fontSize: 13 }}>
+        display: "flex", width: 164, height: 18, alignItems: "center", color: "#3f5177", fontSize: 13 }}>
         {showRadar ? `${index + 1}. ${title.length > 22 ? title.slice(0, 21) + "…" : title}`
           : [title, value.gradeLabel].filter(Boolean).join(" ")}
       </div>)}
-      {count > displayedAxes.length && <div style={{ display: "flex", color: "#a9bfdc", fontSize: 13 }}>
+      {count > displayedAxes.length && <div style={{ display: "flex", color: "#435576", fontSize: 13 }}>
         {`+${count - displayedAxes.length} more subjects`}
       </div>}
     </div>}
@@ -92,31 +92,31 @@ export async function GET(request: Request) {
   if (!primary) return pilotJson({ error: "Skill map not found." }, 404);
 
   const overlay = resultMapOverlay(primary, secondary);
-  const title = secondary ? "Compare skill maps" : token || ownerId ? "3-minute skill map" : "Your skills take different shapes";
+  const title = secondary ? "Compare skill maps" : token || ownerId ? "Skill map" : "Find your level in each subject.";
   const caption = secondary
     ? overlay.axes.length ? `Two maps across ${overlay.axes.length} shared subjects.` : "The maps have no subjects in common."
-    : `${primary.sampled} questions sampled across ${primary.axes.length} subjects.`;
+    : !token && !ownerId ? "See your strengths and what to practice next in about three minutes." : `${primary.sampled} questions across ${primary.axes.length} subjects.`;
   const strongest = primary.axes.find(axis => axis.id === primary.signal);
 
   return new ImageResponse((
     <div style={{ display: "flex", flexDirection: "column", width: "100%", height: "100%",
-      background: "#080e1a", color: "#f2f6ff", padding: "42px 52px 34px" }}>
+      background: "#edf5ff", color: "#0e1c43", padding: "42px 52px 34px" }}>
       <div style={{ display: "flex", flex: 1, alignItems: "center", justifyContent: "space-between" }}>
         <div style={{ display: "flex", flexDirection: "column", width: 495, justifyContent: "center" }}>
-          <div style={{ display: "flex", fontSize: 27, fontWeight: 700, color: "#9ac6ff" }}>Outclass.</div>
-          <div style={{ display: "flex", fontSize: 57, fontWeight: 700, lineHeight: 1.02, marginTop: 17 }}>{title}</div>
-          <div style={{ display: "flex", fontSize: 23, color: "#bfcee5", marginTop: 20 }}>{caption}</div>
+          <div style={{ display: "flex", fontSize: 27, fontWeight: 700, color: "#3459f5" }}>True Grade Level</div>
+          <div style={{ display: "flex", fontSize: 57, letterSpacing: "-2px", fontWeight: 700, lineHeight: 1.02, marginTop: 17 }}>{title}</div>
+          <div style={{ display: "flex", fontSize: 23, color: "#425676", marginTop: 20 }}>{caption}</div>
           {secondary && overlay.axes.length > 0 ? <div style={{ display: "flex", gap: 22, fontSize: 17, fontWeight: 650, marginTop: 24 }}>
-            <span style={{ color: "#82bffa" }}>Blue · First map</span>
-            <span style={{ color: "#79deb9" }}>Mint · Friend’s map</span>
-          </div> : strongest && <div style={{ display: "flex", fontSize: 19, color: "#79deb9", marginTop: 24 }}>
-            {strongest.title + " showed the strongest signal."}
+            <span style={{ color: "#3256de" }}>Blue · First map</span>
+            <span style={{ color: "#037459" }}>Green · Friend’s map</span>
+          </div> : (token || ownerId) && strongest && <div style={{ display: "flex", fontSize: 19, color: "#037459", marginTop: 24 }}>
+            {"Strongest subject · " + strongest.title}
           </div>}
         </div>
         <CardRadar primary={primary} secondary={secondary} />
       </div>
-      <div style={{ display: "flex", height: 36, alignItems: "center", color: "#a9d4ff", fontSize: 21, fontWeight: 600 }}>
-        Free 3-min check by Outclass · Beat my shape →
+      <div style={{ display: "flex", height: 36, alignItems: "center", color: "#2c50df", fontSize: 21, fontWeight: 600 }}>
+        Free skill check by Outclass · Get your own map →
       </div>
     </div>
   ), {

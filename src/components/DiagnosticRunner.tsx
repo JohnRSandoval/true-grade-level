@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { DOMAIN_META, type DiagnosticMode } from "@/lib/domains";
+import { CheckQuestion } from "./CheckQuestion";
 import { postPilot } from "@/lib/pilot-client";
 import type { DiagnosticProgress } from "@/lib/pilot-types";
 
@@ -25,11 +26,6 @@ function rememberAttempt(key: string, id: string | null) {
   }
 }
 
-function formatTime(seconds: number) {
-  const whole = Math.max(0, seconds);
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
-}
-
 export function DiagnosticRunner({
   mode, resume, challenge, attemptId,
 }: { mode: DiagnosticMode; resume: string | null; challenge: string | null; attemptId?: string }) {
@@ -43,7 +39,6 @@ export function DiagnosticRunner({
   const startRequest = useRef<Promise<ProgressReply> | null>(null);
   const submitting = useRef(false);
   const clockStart = useRef<number | null>(null);
-  const questionHeading = useRef<HTMLHeadingElement>(null);
 
   const applyProgress = useCallback((data: ProgressReply) => {
     if (data.completed) {
@@ -91,11 +86,6 @@ export function DiagnosticRunner({
     return () => window.clearInterval(interval);
   }, []);
 
-  const questionId = progress?.question?.id;
-  useEffect(() => {
-    if (questionId) questionHeading.current?.focus({ preventScroll: true });
-  }, [questionId]);
-
   const update = useCallback(async (action: { action: "answer"; choice: number } | { action: "back" }) => {
     if (!progress?.question || submitting.current) return;
     submitting.current = true;
@@ -124,77 +114,31 @@ export function DiagnosticRunner({
     }
   }, [applyProgress, progress]);
 
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.repeat || event.altKey || event.ctrlKey || event.metaKey || !/^[1-4]$/.test(event.key)) return;
-      void update({ action: "answer", choice: Number(event.key) - 1 });
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [update]);
-
   if (!progress?.question) {
     return (
-      <div className="glass-panel mx-auto max-w-2xl rounded-3xl p-8">
-        <h1 className="font-serif-display text-3xl text-white" role="status">
+      <div className="oc-card mx-auto max-w-2xl rounded-3xl p-8">
+        <h1 className="text-3xl" role="status">
           {error ? "The check couldn’t start" : progress?.completed ? "Opening your skill map…" : "Preparing the first question…"}
         </h1>
-        {error && <p className="mt-3 text-sm text-rose-300" role="alert">{error}</p>}
-        {error && <button className="btn-primary mt-5 rounded-xl px-4 py-2 text-sm font-bold"
+        {error && <p className="mt-3 text-sm text-rose-800" role="alert">{error}</p>}
+        {error && <button className="oc-button oc-button--primary mt-5"
           onClick={() => { setError(""); setRetry(retry + 1); }}>Try again</button>}
       </div>
     );
   }
 
   const { question, sampled, carried, total } = progress;
-  const remaining = 180 - elapsed;
   return (
-    <div className="mx-auto max-w-2xl">
-      {carried > 0 && (
-        <p className="mb-5 rounded-xl border border-blue-500/25 bg-blue-500/10 px-4 py-3 text-sm text-blue-200">
-          {carried} sprint answers carried over. {total - carried} new questions in this deep dive.
-        </p>
-      )}
-      {challenge && (
-        <p className="mb-4 text-sm text-emerald-300">Friend challenge. You can compare maps when you finish.</p>
-      )}
-      <div className="mb-4 flex justify-between text-sm text-slate-300">
-        <span>Question {sampled - carried + 1} of {total - carried}</span>
-        <span className="tabular-nums" aria-label={mode === "sprint_12" ? "Three-minute pace" : "Elapsed time"}>
-          {mode === "sprint_12"
-            ? remaining >= 0 ? formatTime(remaining) : `+${formatTime(-remaining)}`
-            : formatTime(elapsed)}
-        </span>
-      </div>
-      <progress className="mb-5 h-2 w-full accent-blue-400" value={sampled - carried}
-        max={total - carried} aria-label="Check progress" />
-      <article className="glass-panel rounded-3xl p-5 sm:p-8" aria-busy={busy}>
-        <p className="text-sm font-medium text-blue-300">{DOMAIN_META[question.domain].label} · {question.skill}</p>
-        <h1 ref={questionHeading} tabIndex={-1} className="mt-3 font-serif-display text-2xl leading-snug text-white outline-none sm:text-3xl">
-          {question.prompt}
-        </h1>
-        <div className="mt-6 space-y-3">
-          {question.options.map((option, index) => (
-            <button key={`${question.id}-${index}`} type="button" disabled={busy}
-              onClick={(event) => {
-                event.currentTarget.blur();
-                void update({ action: "answer", choice: index });
-              }}
-              className="flex w-full items-start gap-3 rounded-xl border border-slate-700 bg-slate-900/60 px-4 py-3 text-left text-sm leading-relaxed text-slate-100 transition-colors hover:bg-slate-800/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400 disabled:opacity-70">
-              <span className="font-mono text-blue-300">{index + 1}</span>
-              <span>{option}</span>
-            </button>
-          ))}
-        </div>
-        <p className="mt-5 text-xs text-slate-400">Select an answer or press 1–4.</p>
-        {error && <p className="mt-3 text-sm text-rose-300" role="alert">{error}</p>}
-      </article>
-      {sampled > carried && (
-        <button type="button" disabled={busy} onClick={() => void update({ action: "back" })}
-          className="mt-3 inline-flex min-h-10 items-center rounded-lg px-2 text-sm font-semibold text-slate-300 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 disabled:opacity-50">
-          ← Back
-        </button>
-      )}
-    </div>
+    <>
+      <CheckQuestion id={question.id} subject={DOMAIN_META[question.domain].label}
+        skill={question.skill} prompt={question.prompt} options={question.options}
+        sampled={sampled - carried} total={total - carried} fixedLength seconds={elapsed} busy={busy}
+        onAnswer={choice => void update({ action: "answer", choice })}
+        onBack={() => void update({ action: "back" })}>
+        {carried > 0 && <p className="sprint-message">We’ve kept your first {carried} answers. This longer check adds {total - carried} questions.</p>}
+        {challenge && <p className="sprint-message">You’ll see both maps when you finish.</p>}
+      </CheckQuestion>
+      {error && <p className="sprint-message" role="alert">{error}</p>}
+    </>
   );
 }

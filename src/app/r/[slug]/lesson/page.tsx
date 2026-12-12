@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { Navbar } from "@/components/Navbar";
+import { CheckShell } from "@/components/CheckShell";
 import { PilotLesson } from "@/components/PilotLesson";
 import { awaitingReveal, resultDestination } from "@/lib/pilot-diagnostic";
 import { lessonView } from "@/lib/pilot-lesson";
@@ -22,14 +22,11 @@ export default async function LessonPage({ params }: { params: Promise<{ slug: s
   if (awaitingReveal(attempt)) redirect(resultDestination(attempt));
 
   return (
-    <div className="min-h-screen">
-      <Navbar />
-      <main className="mx-auto max-w-2xl px-4 pb-20 pt-8 sm:px-6 sm:pt-12">
-        <Link href={`/r/${attempt.id}`} className="text-sm font-medium text-blue-300 hover:text-blue-200">
-          ← Your skill map
-        </Link>
-        <PilotLesson id={attempt.id} initial={lessonView(attempt.state.lesson || {}, new Date())} />
-      </main>
-    </div>
+    <CheckShell page="lesson">
+      <Link href={`/r/${attempt.id}`} className="tgl-return">
+        ← Back to your skill map
+      </Link>
+      <PilotLesson id={attempt.id} initial={lessonView(attempt.state.lesson || {}, new Date())} />
+    </CheckShell>
   );
 }

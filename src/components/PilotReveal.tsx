@@ -57,82 +57,82 @@ export function PilotReveal({ id, revision }: { id: string; revision: number }) 
   }
 
   return (
-    <section className="grid items-start gap-7 lg:grid-cols-[0.85fr_1.15fr] lg:gap-14">
+    <section className="tgl-reveal grid items-start gap-7 lg:grid-cols-[0.85fr_1.15fr] lg:gap-14">
       <div>
-        <p className="inline-flex items-center gap-2 text-sm font-semibold text-emerald-300">
+        <p className="inline-flex items-center gap-2 text-sm font-semibold text-emerald-800">
           <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Check complete
         </p>
-        <h1 className="mt-3 max-w-md font-serif-display text-5xl leading-none tracking-tight text-white sm:text-6xl">
+        <h1 className="mt-3 max-w-md text-4xl leading-tight sm:text-5xl">
           Your skill map is ready.
         </h1>
-        <p className="mt-4 max-w-sm text-sm leading-relaxed text-slate-300 sm:text-base">
-          Your estimated grade levels are ready to view. You can also unlock a review of your missed questions.
+        <p className="mt-4 max-w-sm text-sm leading-relaxed text-slate-600 sm:text-base">
+          See your estimated level in each subject and choose a skill to practice. You can open the map without an email address.
         </p>
         <button type="button" disabled={Boolean(busy)} onClick={() => void reveal("back")}
-          className="mt-3 inline-flex min-h-11 items-center rounded text-sm font-semibold text-blue-300 hover:text-blue-100 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-300 disabled:opacity-65">
+          className="mt-3 inline-flex min-h-11 items-center rounded text-sm font-semibold text-blue-700 hover:text-blue-800 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-600 disabled:opacity-65">
           {busy === "back" ? "Reopening the question…" : "← Back to last question"}
         </button>
       </div>
 
-      <div className="rounded-2xl border border-slate-700 bg-[#111c2e] p-5 sm:p-7">
+      <div className="oc-card p-5 sm:p-7">
         <form onSubmit={(event) => {
           event.preventDefault();
           void reveal("skip");
         }} aria-busy={busy === "skip"}>
-          <h2 className="font-display text-xl font-semibold text-white">View your skill map</h2>
-          <label htmlFor="reveal-report-email" className="mt-4 block text-sm font-medium text-slate-200">
-            Email for your answer breakdown (optional)
+          <h2 className="text-xl font-semibold text-[#0e1c43]">Review your answers</h2>
+          <label htmlFor="reveal-report-email" className="mt-4 block text-sm font-medium text-[#0e1c43]">
+            Email address (optional)
           </label>
           <input id="reveal-report-email" name="reportEmail" type="email" autoComplete="email" maxLength={254}
             value={reportEmail} onChange={(event) => setReportEmail(event.target.value)}
-            className="mt-1.5 min-h-11 w-full rounded-lg border border-slate-600 bg-[#0a1423] px-3 text-base text-white focus:border-sky-300 focus:outline-none" />
-          <p className="mt-2 text-xs leading-relaxed text-slate-400">Enter your email to see your missed answers and fix plan on the next page.</p>
+            className="mt-1.5 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-base focus:border-blue-600 focus-visible:outline-blue-600" />
+          <p className="mt-2 text-xs leading-relaxed text-slate-600">Add an email to include explanations for missed questions. We’ll save it with your report.</p>
           <button type="submit" disabled={Boolean(busy)}
-            className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-300 disabled:opacity-65">
+            className="oc-button oc-button--primary w-full mt-4">
             {busy === "skip" ? "Opening your map…" : "View my map"}
             {!busy && <ArrowRight className="h-4 w-4" aria-hidden="true" />}
           </button>
         </form>
         {reportEmail && (
           <button type="button" disabled={Boolean(busy)} onClick={() => void reveal("skip", undefined, false)}
-            className="mt-2 inline-flex min-h-10 w-full items-center justify-center rounded text-sm font-semibold text-slate-300 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300">
+            className="mt-2 inline-flex min-h-10 w-full items-center justify-center rounded text-sm font-semibold text-slate-600 hover:text-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
             View my map without email
           </button>
         )}
-        <details className="mt-5 border-t border-slate-700 pt-4">
-          <summary className="cursor-pointer rounded text-sm font-semibold text-slate-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300">
+        <details className="mt-5 border-t border-[#dce4f3] pt-4">
+          <summary className="cursor-pointer rounded text-sm font-semibold text-[#0e1c43] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
             Get product updates (optional)
           </summary>
           <form onSubmit={subscribe} aria-busy={busy === "subscribe"}>
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
-              <label className="grid min-w-0 gap-1.5 text-sm font-medium text-slate-200">
+              <label className="grid min-w-0 gap-1.5 text-sm font-medium text-[#0e1c43]">
                 Name
                 <input name="name" autoComplete="name" required maxLength={80}
-                  className="min-h-11 min-w-0 rounded-lg border border-slate-600 bg-[#0a1423] px-3 text-base text-white focus:border-sky-300 focus:outline-none" />
+                  className="min-h-11 min-w-0 rounded-lg border border-slate-300 bg-white px-3 text-base focus:border-blue-600 focus-visible:outline-blue-600" />
               </label>
-              <label className="grid min-w-0 gap-1.5 text-sm font-medium text-slate-200">
+              <label className="grid min-w-0 gap-1.5 text-sm font-medium text-[#0e1c43]">
                 Email
                 <input name="email" type="email" autoComplete="email" required maxLength={254}
-                  className="min-h-11 min-w-0 rounded-lg border border-slate-600 bg-[#0a1423] px-3 text-base text-white focus:border-sky-300 focus:outline-none" />
+                  className="min-h-11 min-w-0 rounded-lg border border-slate-300 bg-white px-3 text-base focus:border-blue-600 focus-visible:outline-blue-600" />
               </label>
             </div>
-            <div className="mt-5 space-y-3 text-sm leading-relaxed text-slate-300">
+            <div className="mt-5 space-y-3 text-sm leading-relaxed text-slate-600">
               <label className="flex items-start gap-2.5">
                 <input type="checkbox" name="consent" required className="mt-1 h-4 w-4 shrink-0 accent-blue-400" />
                 <span>I agree to receive marketing emails from True Grade Level, including product updates and offers.</span>
               </label>
               <label className="flex items-start gap-2.5">
                 <input type="checkbox" name="earlyAccessInterest" className="mt-1 h-4 w-4 shrink-0 accent-blue-400" />
-                <span>I’m interested in early access to a pathway to mastering every subject.</span>
+                <span>I’d like early access to new learning paths.</span>
               </label>
             </div>
             <button type="submit" disabled={Boolean(busy)}
-              className="mt-6 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-slate-600 px-4 py-2.5 text-sm font-semibold text-slate-200 transition-colors hover:border-blue-400 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-300 disabled:opacity-65">
-              {busy === "subscribe" ? "Saving…" : "Sign up and view my map"}
+              className="mt-6 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-[#0e1c43] transition-colors hover:border-blue-400 hover:text-blue-800 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-600 disabled:opacity-65">
+              {busy === "subscribe" ? "Saving…" : "Subscribe and view my map"}
             </button>
           </form>
         </details>
-        {error && <p className="mt-3 text-sm text-rose-300" role="alert">{error}</p>}
+        {error && <p className="mt-3 text-sm text-rose-800" role="alert">{error}</p>}
       </div>
     </section>
   );

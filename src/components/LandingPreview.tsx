@@ -59,21 +59,20 @@ export function LandingPreview({ profiles }: { profiles: [PreviewProfile, Previe
   ];
 
   return (
-    <figure id="example-map" className="landing-enter landing-enter-preview relative min-w-0 scroll-mt-24 overflow-hidden rounded-[1.25rem] border border-[#2a3a50] bg-[#121f31] text-slate-100 shadow-[0_18px_44px_-30px_rgba(18,31,49,0.85)] [color-scheme:dark]">
-      <figcaption className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3 border-b border-[#2a394e] px-4 py-4 sm:px-6 sm:py-5">
-        <h2 className="font-display text-lg font-semibold text-white">Example skill map</h2>
-        <div role="group" aria-label="Example profiles" className="inline-flex max-w-full rounded-[0.55rem] bg-[#0d1726] p-0.5">
+    <figure id="example-map" className="tgl-preview">
+      <figcaption>
+        <h3>Example skill map</h3>
+        <div role="group" aria-label="Example profiles" className="tgl-switch">
           {options.map((option) => (
             <button type="button" key={option.mode} aria-pressed={mode === option.mode} aria-controls={chartId}
-              onClick={() => setMode(option.mode)}
-              className="min-h-9 rounded-md px-2.5 text-xs font-semibold text-slate-300 transition-colors hover:text-white focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 aria-pressed:bg-[#304765] aria-pressed:text-white sm:px-3.5 sm:text-sm">
+              onClick={() => setMode(option.mode)}>
               {option.label}
             </button>
           ))}
         </div>
       </figcaption>
 
-      <div id={chartId} className="px-2 pt-2 sm:px-5 sm:pt-2.5">
+      <div id={chartId} className="tgl-preview-plot">
         <SpikyRadarChart
           primaryName={primary.name}
           primaryScores={scores}
@@ -91,15 +90,15 @@ export function LandingPreview({ profiles }: { profiles: [PreviewProfile, Previe
         </p>
       </div>
 
-      <div className="flex min-h-[4rem] flex-wrap items-center justify-between gap-x-5 gap-y-2 border-t border-[#2a394e] px-4 py-3 text-xs text-slate-300 sm:px-6 sm:text-sm">
+      <div className="tgl-preview-footer">
         {comparison ? (
           <div className="flex items-center gap-4" aria-hidden="true">
             <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-blue-400" />{first.name}</span>
-            <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-emerald-400" />{second.name}</span>
+            <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-emerald-600" />{second.name}</span>
           </div>
-        ) : <span>Illustrative grade estimates</span>}
-        <Link href="/r/demo-maya?vs=demo-dev" className="group inline-flex items-center gap-1.5 rounded font-semibold text-blue-200 transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-300">
-          Open full comparison
+        ) : <span>Sample estimates</span>}
+        <Link href="/r/demo-maya?vs=demo-dev" className="group inline-flex items-center gap-1.5 rounded font-semibold text-blue-700 transition-colors hover:text-blue-900 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-300">
+          Compare maps
           <ArrowRight className="h-3.5 w-3.5 motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5" aria-hidden="true" />
         </Link>
       </div>

@@ -49,17 +49,17 @@ export function SprintShareControls({ attemptId, token: initialToken, versus }: 
   return (
     <div className="sprint-share-controls">
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="sprint-result-button sprint-result-button-secondary" onClick={() => void challenge()} disabled={busy}>
+        <button type="button" className="oc-button oc-button--secondary" onClick={() => void challenge()} disabled={busy}>
           <Users size={17} aria-hidden="true" /> {busy ? "Creating link…" : "Challenge a friend"}
         </button>
-        <a className="sprint-result-button sprint-result-button-secondary" href={image} download="outclass-3-minute-check.png">
-          <Download size={17} aria-hidden="true" /> Save card image
+        <a className="oc-button oc-button--secondary" href={image} download="outclass-3-minute-check.png">
+          <Download size={17} aria-hidden="true" /> Download map
         </a>
       </div>
-      {attemptId && <p className="text-sm text-slate-400">Challenge links share your anonymous map and question count.</p>}
-      <p className={status ? "text-sm text-blue-200" : "sr-only"} role="status">{status}</p>
+      {attemptId && <p className="text-sm text-slate-600">Challenge links share your anonymous map and question count.</p>}
+      <p className={status ? "text-sm text-blue-800" : "sr-only"} role="status">{status}</p>
       {manual && <input type="url" readOnly value={manual} aria-label="Challenge link" onFocus={event => event.currentTarget.select()} />}
-      {attemptId && token && <a className="text-sm font-semibold text-blue-300" href={"/r/" + encodeURIComponent(token)}>
+      {attemptId && token && <a className="text-sm font-semibold text-blue-700" href={"/r/" + encodeURIComponent(token)}>
         Open shared map
       </a>}
     </div>

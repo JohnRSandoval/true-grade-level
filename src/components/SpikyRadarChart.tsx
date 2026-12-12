@@ -32,10 +32,10 @@ const ANGLES: Record<DomainId, number> = {
 };
 
 const SHORT_AXIS_NAMES: Record<DomainId, string> = {
-  quantitative_math: "MATH",
-  systems_and_cs: "SYSTEMS",
-  verbal_and_rhetoric: "VERBAL",
-  scientific_reasoning: "SCIENCE",
+  quantitative_math: "Math",
+  systems_and_cs: "Systems",
+  verbal_and_rhetoric: "Verbal",
+  scientific_reasoning: "Science",
 };
 
 function polarToCartesian(
@@ -110,36 +110,36 @@ export function SpikyRadarChart({
       {showLegend ? (
         <div className="mb-2 flex w-full items-center justify-between text-xs">
           <div className="flex flex-wrap items-center gap-3">
-            <span className="inline-flex items-center gap-1.5 font-semibold text-blue-300">
-              <span className="h-2.5 w-2.5 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.8)]" />
+            <span className="inline-flex items-center gap-1.5 font-semibold text-blue-700">
+              <span className="h-2.5 w-2.5 rounded-full bg-blue-500" />
               {primaryName}
             </span>
             {secondaryName && secondaryScores ? (
-              <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-300">
-                <span className="h-2.5 w-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.8)]" />
+              <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700">
+                <span className="h-2.5 w-2.5 rounded-full bg-emerald-600" />
                 {secondaryName}
               </span>
             ) : null}
           </div>
           {onSelectDomain ? (
-            <span className="text-right text-slate-400">Select a subject</span>
+            <span className="text-right text-slate-600">Select a subject</span>
           ) : null}
         </div>
       ) : null}
 
       <svg
         viewBox="0 0 440 360"
-        className="mx-auto block w-full max-w-[430px] select-none"
+        className="mx-auto block w-full max-w-[474px] select-none"
         role={onSelectDomain ? "group" : "img"}
         aria-label={`True Grade Level radar chart for ${primaryName}${secondaryName ? ` compared with ${secondaryName}` : ""}`}
       >
         <defs>
           <radialGradient id="cobaltRadarFill" cx="50%" cy="50%" r="60%">
-            <stop offset="0%" stopColor="#3B82F6" stopOpacity="0.48" />
+            <stop offset="0%" stopColor="#436cff" stopOpacity="0.48" />
             <stop offset="100%" stopColor="#2563EB" stopOpacity="0.16" />
           </radialGradient>
           <radialGradient id="emeraldRadarFill" cx="50%" cy="50%" r="60%">
-            <stop offset="0%" stopColor="#10B981" stopOpacity="0.34" />
+            <stop offset="0%" stopColor="#039977" stopOpacity="0.34" />
             <stop offset="100%" stopColor="#059669" stopOpacity="0.1" />
           </radialGradient>
           <filter id="glowBlueRadar" x="-25%" y="-25%" width="150%" height="150%">
@@ -162,7 +162,7 @@ export function SpikyRadarChart({
               <polygon
                 points={pts}
                 fill="none"
-                stroke="rgba(148,163,184,0.18)"
+                stroke="#cddaf6"
                 strokeWidth={1}
                 strokeDasharray={ring.frac === 0.7 ? "4 3" : undefined}
                 className={animateReveal ? "ring-reveal" : undefined}
@@ -182,7 +182,7 @@ export function SpikyRadarChart({
               y1={cy}
               x2={end.x}
               y2={end.y}
-              stroke="rgba(148,163,184,0.16)"
+              stroke="#cddaf6"
               strokeWidth={1}
             />
           );
@@ -193,7 +193,7 @@ export function SpikyRadarChart({
           <polygon
             points={secondaryPolygon}
             fill="url(#emeraldRadarFill)"
-            stroke="#10B981"
+            stroke="#039977"
             strokeWidth={2.2}
             strokeDasharray="5 3"
             className={secondaryMotion}
@@ -208,8 +208,8 @@ export function SpikyRadarChart({
             cx={p.x}
             cy={p.y}
             r={4.5}
-            fill="#10B981"
-            stroke="#080E1A"
+            fill="#039977"
+            stroke="#FFFFFF"
             strokeWidth={1.8}
             className={secondaryMotion}
             style={animateReveal ? { animationDelay: "1020ms" } : undefined}
@@ -220,9 +220,9 @@ export function SpikyRadarChart({
         <polygon
           points={primaryPolygon}
           fill="url(#cobaltRadarFill)"
-          stroke="#60A5FA"
+          stroke="#3459F5"
           strokeWidth={2.6}
-          filter="url(#glowBlueRadar)"
+
           className={primaryMotion}
           style={animateReveal ? { animationDelay: "380ms" } : undefined}
         />
@@ -244,12 +244,12 @@ export function SpikyRadarChart({
             idx === 1 ? "start" : idx === 3 ? "end" : "middle";
           const lx = idx === 1 ? labelPt.x - 4 : idx === 3 ? labelPt.x + 4 : labelPt.x;
           const ly =
-            idx === 0 ? labelPt.y - 6 : idx === 2 ? labelPt.y + (secondaryCaption ? 6 : 10) : labelPt.y - 2;
+            idx === 0 ? labelPt.y - 8 : idx === 2 ? labelPt.y + (secondaryCaption ? 2 : 10) : labelPt.y - 2;
 
           return (
             <g
               key={`pri-${p.domain}`}
-              className={onSelectDomain ? "cursor-pointer focus-visible:outline-2 focus-visible:outline-sky-300" : undefined}
+              className={onSelectDomain ? "cursor-pointer focus-visible:outline-2 focus-visible:outline-blue-600" : undefined}
               role={onSelectDomain ? "button" : undefined}
               tabIndex={onSelectDomain ? 0 : undefined}
               aria-label={onSelectDomain ? `View ${DOMAIN_META[p.domain].label} skills${grades ? `. ${grades}` : ""}` : undefined}
@@ -286,7 +286,7 @@ export function SpikyRadarChart({
                   cy={highlight.y}
                   r={13}
                   fill="none"
-                  stroke={highlightSecondary ? "#6EE7B7" : "#60A5FA"}
+                  stroke={highlightSecondary ? "#078973" : "#3459F5"}
                   strokeWidth={1.6}
                   opacity={0.75}
                 />
@@ -314,8 +314,8 @@ export function SpikyRadarChart({
                 cx={p.x}
                 cy={p.y}
                 r={isSelected ? 7.5 : 5.5}
-                fill="#3B82F6"
-                stroke="#080E1A"
+                fill="#436cff"
+                stroke="#FFFFFF"
                 strokeWidth={2}
                 className={primaryMotion}
                 style={animateReveal ? { animationDelay: "460ms" } : undefined}
@@ -325,20 +325,20 @@ export function SpikyRadarChart({
                 x={lx}
                 y={ly}
                 textAnchor={anchor}
-                fill={isSelected ? "#93C5FD" : "#E2E8F0"}
-                fontSize="12"
+                fill={isSelected ? "#2249ce" : "#112049"}
+                fontSize="14"
                 fontWeight="700"
-                className="font-display"
+                className="tgl-axis-title"
               >
                 {SHORT_AXIS_NAMES[p.domain]}
               </text>
               {p.data.caption && (
-                <text x={lx} y={ly + 14} textAnchor={anchor} fill="#93C5FD" fontSize="12" fontWeight="600">
+                <text x={lx} y={ly + 16} textAnchor={anchor} fill="#2249ce" fontSize="14" fontWeight="600">
                   {p.data.caption}
                 </text>
               )}
               {secondaryCaption && (
-                <text x={lx} y={ly + (p.data.caption ? 28 : 14)} textAnchor={anchor} fill="#86EFAC" fontSize="12" fontWeight="600">
+                <text x={lx} y={ly + (p.data.caption ? 32 : 16)} textAnchor={anchor} fill="#047356" fontSize="14" fontWeight="600">
                   {secondaryCaption}
                 </text>
               )}

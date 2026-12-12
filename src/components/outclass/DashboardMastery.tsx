@@ -3,6 +3,9 @@
 import { Check, Circle, Dot, Play, TriangleAlert } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { coverageCheckPath } from "@/lib/outclass/skill-check-contract";
+import { outclassPath } from "@/lib/outclass/routing";
+import { assessmentLink } from "./diagnostic/SubjectPicker";
+import styles from "./StudyLinks.module.css";
 import { strandProgress, subjectCoverage } from "@/lib/outclass/learning-plan";
 import { strandFor } from "@/lib/outclass/strands";
 import "./learning-plan.css";
@@ -12,7 +15,7 @@ import { SkillDetailDrawer } from "./SkillDetailDrawer";
 import type { DashboardBridge, DashboardNode, SubjectGrades } from "@/lib/outclass/dashboard";
 import { prerequisiteMastery } from "@/lib/outclass/mastery-graph";
 import { playOutclassSound } from "@/lib/outclass/sound";
-import { outclassSubjectTitle, type SubjectOption } from "@/lib/outclass/subjects";
+import { isAssessedSubject, outclassSubjectTitle, type SubjectOption } from "@/lib/outclass/subjects";
 import type { OutclassSkillTier } from "@/lib/outclass/types";
 
 const tiers = [
@@ -39,7 +42,7 @@ function startingTier(nodes: DashboardNode[], subject: string, bridges: Dashboar
   return tiers.find(tier => nodes.some(node => node.subject_id === subject && node.tier === tier.id))?.id ?? "elementary";
 }
 
-export function DashboardMastery({ brandedHost, grades, subjects, nodes, bridges, initialSubject, grade, share }: {
+export function DashboardMastery({ brandedHost, grades, subjects, nodes, bridges, initialSubject, grade, share, canReviewWork }: {
   brandedHost: boolean;
   grades: SubjectGrades;
   subjects: readonly SubjectOption[];
@@ -48,6 +51,7 @@ export function DashboardMastery({ brandedHost, grades, subjects, nodes, bridges
   initialSubject?: string;
   grade: number | null;
   share?: ReactNode;
+  canReviewWork?: boolean;
 }) {
   const requested = initialSubject ?? bridges[0]?.target.subject_id;
   const first = subjects.find(({ id }) => id === requested)?.id ?? subjects[0]?.id;
@@ -96,11 +100,14 @@ export function DashboardMastery({ brandedHost, grades, subjects, nodes, bridges
             <h2 id="oc-skill-path-heading">{outclassSubjectTitle(subjects, selected)} skill path</h2>
             <p aria-live="polite">{mastered} of {subject.length} skills mastered
               {inferred > 0 && <> · {inferred} likely mastered</>}</p>
-            {coverage.total > 0 && <p>
-              {coverage.checked} of {coverage.total} checked directly
-              {coverage.next && <> · <a className="oc-inline-link" href={coverageCheckPath(coverage.next.id, brandedHost)}
-                title={coverage.next.title}>Check next skill</a></>}
-            </p>}
+            {coverage.total > 0 && <p>{coverage.checked} of {coverage.total} checked directly</p>}
+            {(coverage.next || isAssessedSubject(selected)) && <nav className={styles.subject} aria-label="Subject checks">
+              {coverage.next && <a href={coverageCheckPath(coverage.next.id, brandedHost)}
+                title={coverage.next.title}>Check next skill</a>}
+              {isAssessedSubject(selected) && <a href={assessmentLink(outclassPath("/diagnostic", brandedHost), undefined, selected)}>
+                {outclassSubjectTitle(subjects, selected)} assessment
+              </a>}
+            </nav>}
           </header>
           <label className="oc-topic-picker">
             Browse skills
@@ -146,7 +153,7 @@ export function DashboardMastery({ brandedHost, grades, subjects, nodes, bridges
               </ol>
             </div>
           ) : <p className="oc-review-unavailable"><Circle size={14} aria-hidden="true" /> {topic === "gaps" ? "No gaps confirmed yet." : topic === "untested" ? "You’ve checked every skill in this subject." : "No skills are available in this tier."}</p>}
-          {active && <SkillDetailDrawer grades={grades} foundation={foundationPath(nodes, active.id)} node={active} bridge={activeBridge} brandedHost={brandedHost}
+          {active && <SkillDetailDrawer grades={grades} foundation={foundationPath(nodes, active.id)} node={active} bridge={activeBridge} brandedHost={brandedHost} canReviewWork={canReviewWork}
             evidence={evidence.get(active.id) ?? { status: active.status }} onClose={() => setSelectedId(null)} />}
         </section>}
       </div>

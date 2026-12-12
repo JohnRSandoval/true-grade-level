@@ -71,7 +71,7 @@ export function outclassAuthFlowUrl(path: string, origin: string, brandedHost: b
 }
 
 export function isProtectedOutclassPath(pathname: string): boolean {
-  return ["/dashboard", "/diagnostic", "/guardian", "/learn", "/review"].some(
+  return ["/dashboard", "/diagnostic", "/guardian", "/learn", "/review", "/work-review", "/labs", "/path"].some(
     (root) => pathname === root || pathname.startsWith(root + "/"),
   );
 }

@@ -60,7 +60,11 @@ export function mapSubjects<T>(map: (subject: OutclassSubjectId) => T): SubjectR
 
 export function diagnosticBudgets(
   duration: OutclassDiagnosticDuration, focus: readonly OutclassSubjectId[], assessed: readonly OutclassSubjectId[] = subjectIds,
+  onlySubject?: OutclassSubjectId,
 ): SubjectRecord<number> {
+  // Preserve the budget of existing mixed sessions even with a one-subject catalog.
+  if (onlySubject) return mapSubjects(id => id === onlySubject && assessed.includes(id)
+    ? ({ 10: 15, 15: 22, 30: 42, 60: 78 } as const)[duration] : 0);
   const priorities = new Set(focus);
   const active = new Set(assessed);
   return mapSubjects(subject => active.has(subject)

@@ -1,0 +1,20 @@
+.subject, .skill {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 18px;
+}
+.subject { margin-bottom: -9px; }
+.skill { border-block: 1px solid var(--oc-line); margin-top: 7px; padding: 3px 0; }
+.subject a, .skill a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 42px;
+  font-size: .87rem;
+  font-weight: 660;
+  color: var(--oc-blue-light);
+  text-underline-offset: 4px;
+}
+.skill a svg { flex: none; }
+.subject a:hover, .skill a:hover { text-decoration: underline; }

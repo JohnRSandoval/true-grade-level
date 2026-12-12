@@ -1,3 +1,4 @@
+import { latestMeasuredMap } from "@/lib/outclass/latest-map";
 import { learningPlan } from "./learning-plan";
 import { learnerSkillStates } from "@/lib/outclass/skill-evidence";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -22,7 +23,7 @@ async function readMobileMap(db: SupabaseClient<Database>, learner: string, subj
   return {
     graph,
     mapped: Boolean(diagnostic.data || sprint?.data),
-    grades: dashboardGrades(graph, diagnostic.data ?? undefined, subjects, sprint?.data ?? undefined),
+    grades: dashboardGrades(graph, await latestMeasuredMap(db, learner, diagnostic.data ?? undefined), subjects, sprint?.data ?? undefined),
   };
 }
 

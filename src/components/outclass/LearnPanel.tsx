@@ -1,9 +1,10 @@
 "use client";
 
+import type { pathSummary } from "@/lib/outclass/path/plan";
 import type { learningPlan } from "@/lib/outclass/learning-plan";
 import { SkillMissions, missionPath } from "./SkillMissions";
 import "./learning-plan.css";
-import { ArrowRight, CircleCheck, Clock3, RefreshCw, RotateCcw, Zap } from "lucide-react";
+import { ArrowRight, Camera, ChartSpline, CircleCheck, ClipboardCheck, Clock3, Route, RefreshCw, RotateCcw, Zap } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { dashboardLessonPath, type DashboardBridge, type SubjectGrades } from "@/lib/outclass/dashboard";
@@ -20,7 +21,9 @@ import { OttoCompanionDrawer } from "./otto/OttoCompanionDrawer";
 
 const lessonMinutes = { visual_bridge: 10, code_sandbox: 12, studio_critique: 14 };
 
-export function LearnPanel({ plan, name, path, bridges, points, dailyGoal, review, brandedHost, subjects, hasBaseline, grades }: {
+export function LearnPanel({ goal, canReviewWork, plan, name, path, bridges, points, dailyGoal, review, brandedHost, subjects, hasBaseline, grades }: {
+  goal?: ReturnType<typeof pathSummary>;
+  canReviewWork?: boolean;
   plan: ReturnType<typeof learningPlan>;
   name?: string | null;
   grades: SubjectGrades;
@@ -46,14 +49,15 @@ export function LearnPanel({ plan, name, path, bridges, points, dailyGoal, revie
   }
   const all = [...options.values()].filter(candidate => candidate.target.id !== bridge?.target.id);
   const filtered = filter === "all" ? all : [...options.values()].filter(candidate => candidate.target.subject_id === filter);
-  const assessmentPath = (duration: number) => outclassPath("/diagnostic?duration=" + duration, brandedHost);
+  const [subject, setSubject] = useState("");
+  const assessmentPath = (duration: number) => outclassPath("/diagnostic?duration=" + duration + (subject ? "&subject=" + subject : ""), brandedHost);
   const map = outclassPath("/dashboard?tab=map", brandedHost);
 
   return (
     <section className="oc-app-panel oc-learn-panel" aria-labelledby="oc-learn-heading">
       <header className="oc-learn-greeting">
         <h1 id="oc-learn-heading">{first && !first.includes("@") && first.length <= 18 ? greeting + ", " + first + "!" : "Today’s plan"}</h1>
-        <OttoCompanionDrawer brandedHost={brandedHost} stage="map" title="Your skill map" grades={grades} />
+        <OttoCompanionDrawer canReviewWork={canReviewWork} brandedHost={brandedHost} stage="map" title="Your skill map" grades={grades} />
       </header>
       <div className="oc-learn-feature">
         <section className="oc-learn-hero" data-long={title.length > 38 || (bridge?.source.title.length ?? 0) > 45} aria-labelledby="oc-learn-hero-title">
@@ -67,12 +71,27 @@ export function LearnPanel({ plan, name, path, bridges, points, dailyGoal, revie
             <span><Clock3 size={16} aria-hidden="true" /> {bridge ? "About " + lessonMinutes[bridge.widget] : mission ? "About 4" : 15} min</span>
             {!mission && <span><Zap size={16} aria-hidden="true" /> {bridge ? "10+ XP" : "25+ XP"}</span>}
           </div>
-          <TactileLink href={bridge ? dashboardLessonPath(bridge, brandedHost) : mission ? missionPath(mission, brandedHost) : assessmentPath(15)}>
+          <TactileLink href={bridge ? dashboardLessonPath(bridge, brandedHost) : mission ? missionPath(mission, brandedHost) : outclassPath("/diagnostic", brandedHost)}>
             {bridge ? "Open lesson" : mission ? "Start quest" : "Start assessment"} <ArrowRight size={18} aria-hidden="true" />
           </TactileLink>
         </section>
         {dailyGoal && <DailyGoalRing progress={dailyGoal} endpoint={outclassPath("/dashboard/daily-goal", brandedHost)} />}
       </div>
+      <nav className="oc-study-tools" aria-label="Study tools">
+        <Link href={outclassPath("/path", brandedHost)}>
+          <Route aria-hidden /><span><strong>{goal?.title ?? "Learning path"}</strong>
+          {goal ? (goal.complete ? "Goal reached · Choose another" : goal.mastered + " of " + goal.total + " skills · " + goal.weeklyMinutes + " min/week") : "Set a goal and pace"}</span>
+        </Link>
+        <Link href={outclassPath("/labs", brandedHost)}>
+          <ChartSpline aria-hidden /><span><strong>Math labs</strong>18 hands-on challenges</span>
+        </Link>
+        {canReviewWork && <Link href={outclassPath("/work-review?mode=lesson", brandedHost)}>
+          <Camera aria-hidden /><span><strong>Study from a photo</strong>Build a lesson or check your steps</span>
+        </Link>}
+        <Link href={outclassPath("/diagnostic", brandedHost)}>
+          <ClipboardCheck aria-hidden /><span><strong>Assessment</strong>One subject or all</span>
+        </Link>
+      </nav>
       {review && <section className="oc-learn-review" aria-labelledby="oc-review-heading">
         <RefreshCw size={22} aria-hidden="true" />
         <div><h2 id="oc-review-heading">2-minute review</h2><p>{review.title}</p></div>
@@ -117,6 +136,10 @@ export function LearnPanel({ plan, name, path, bridges, points, dailyGoal, revie
         <section className="oc-plan-assessment">
           <h2>{hasBaseline ? "Update your skill map" : "Choose an assessment"}</h2>
           <p>{hasBaseline ? "See how your skills have changed. Choose a length to start or resume an assessment." : "Pick a shorter session or spend more time on each subject for a more detailed map."}</p>
+          <select className="oc-study-scope" aria-label="Choose assessment subject" value={subject} onChange={e => setSubject(e.target.value)}>
+            <option value="">All subjects</option>
+            {subjects.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}
+          </select>
           <div className="oc-mastery-durations">{durationOptions.map(option => <TactileLink key={option.value} variant="secondary"
             href={assessmentPath(option.value)}>{option.value} min</TactileLink>)}</div>
           <Link className="oc-inline-link" href={map}>View skill map <ArrowRight size={16} aria-hidden="true" /></Link>

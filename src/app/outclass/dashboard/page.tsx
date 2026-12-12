@@ -1,3 +1,7 @@
+import { savedPath } from "@/lib/outclass/path/store";
+import { pathSummary } from "@/lib/outclass/path/plan";
+import { canReviewWork } from "@/lib/outclass/work-review/policy";
+import { latestMeasuredMap } from "@/lib/outclass/latest-map";
 import { learningPlan } from "@/lib/outclass/learning-plan";
 import { learnerSkillStates } from "@/lib/outclass/skill-evidence";
 import type { Metadata } from "next";
@@ -41,8 +45,8 @@ export default async function OutclassDashboard({
   const { notice, progress, subject } = await searchParams;
   const now = Date.now();
   const weekAgo = now - 7 * 86_400_000;
-  const [profile, events, due, definitions, owned, receipt, catalog, skills, transfers, diagnostics, daily, publicMap, pins, subjects, sprint] = await Promise.all([
-    database.from("outclass_profiles").select("xp,streak_days,last_active_date,current_grade,school_status,primary_goal,focus_subjects,daily_bridge_goal,parent_email,display_name")
+  const [profile, events, due, definitions, owned, receipt, catalog, skills, transfers, diagnostics, daily, publicMap, pins, subjects, sprint, goal] = await Promise.all([
+    database.from("outclass_profiles").select("xp,streak_days,last_active_date,current_grade,school_status,primary_goal,focus_subjects,daily_bridge_goal,parent_email,display_name,account_role,guardian_verified_at")
       .eq("user_id", learnerId).maybeSingle(),
     database.from("outclass_progress_events").select("occurred_at,xp_awarded,upgraded_skills,observed_mastery_seconds")
       .eq("user_id", learnerId).gte("occurred_at", utcProgressionStart(now, 30)).order("occurred_at", { ascending: false }),
@@ -63,13 +67,15 @@ export default async function OutclassDashboard({
     getOutclassSubjects(),
     isChild ? null : database.from("outclass_diagnostic_sessions").select("responses_json,completed_at,subject_scores_json")
       .eq("user_id", learnerId).eq("duration_minutes", 3).eq("status", "completed").maybeSingle(),
+    savedPath(database, learnerId),
   ]);
+  const photos = canReviewWork(profile.data, isChild) && !!process.env.OPENAI_API_KEY;
   const stats = rollingMastery((events.data ?? []).filter(event => Date.parse(event.occurred_at) >= weekAgo));
   const review = due === undefined ? undefined
     : due?.outclass_skill_nodes ? { id: due.skill_node_id, title: due.outclass_skill_nodes.title } : null;
   const history = diagnostics.data ?? [];
   const nodes = graphForLearner(catalog.data ?? [], skills.data ?? []);
-  const grades = dashboardGrades(nodes, history[0], subjects, sprint?.data ?? undefined);
+  const grades = dashboardGrades(nodes, await latestMeasuredMap(database, learnerId, history[0]), subjects, sprint?.data ?? undefined);
   const focus = profile.data?.focus_subjects ?? [];
   const core = assessmentSubjects(subjects);
   const assessed = new Set(core.map(subject => subject.id));
@@ -110,11 +116,11 @@ export default async function OutclassDashboard({
       event={receipt?.data ? progressCelebration(receipt.data) : null}
       childMode={isChild ? { name: profile.data?.display_name ?? null, guardian: outclassPath("/guardian", brandedHost) } : undefined}
       panels={{
-        learn: <LearnPanel plan={learningPlan(active, grades, focus, grade)} name={profile.data?.display_name} grades={grades} path={path} bridges={bridges} points={points} subjects={core} hasBaseline={Boolean(baseline || history.length)}
+        learn: <LearnPanel goal={pathSummary(active, goal)} canReviewWork={photos} plan={learningPlan(active, grades, focus, grade)} name={profile.data?.display_name} grades={grades} path={path} bridges={bridges} points={points} subjects={core} hasBaseline={Boolean(baseline || history.length)}
           dailyGoal={dailyGoal} review={review} brandedHost={brandedHost} />,
         map: <>
           {baseline && <ImportedSprintBaseline responses={baseline} bridge={originalBridge ?? bridges[0] ?? null} brandedHost={brandedHost} />}
-          <DashboardMastery brandedHost={brandedHost} grades={grades} subjects={subjects} nodes={nodes} bridges={bridges}
+          <DashboardMastery canReviewWork={photos} brandedHost={brandedHost} grades={grades} subjects={subjects} nodes={nodes} bridges={bridges}
             initialSubject={subjects.find(s => s.id === subject)?.id ?? focus[0]} grade={grade} share={share} />
         </>,
         badges: <BadgeShelf badges={badges} earned={earned}

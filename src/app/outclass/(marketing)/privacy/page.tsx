@@ -17,11 +17,13 @@ export default function PrivacyPage() {
         <h2>Your account and progress</h2>
         <p>Outclass uses your email to sign you in. Your profile can include a display name, school stage, and learning preferences. We save diagnostic answers, results, and lesson activity such as completed stages and grades. If you report an item, we save the report and any notes you include. We use this information to save progress, suggest what to practice next, and review reported items.</p>
         <p>Vercel hosts Outclass. Supabase handles authentication and stores account and learning records.</p>
+        <p>When you save a learning path, we keep your chosen skill, weekly time budget and start date with your account.</p>
       </section>
       <section>
         <h2>AI prompts and feedback</h2>
         <p>When AI features are enabled, Outclass can send skill context to OpenAI to generate questions or bridge lessons. It can also send independent learners’ written submissions with the prompt and rubric for feedback. Outclass scores Studio submissions from guardian-managed learners locally. Keep names, contact details, and other private information out of lesson responses. Outclass does not sell student data.</p>
         <p>When you choose to send a question to Ask Otto on the web or in the iOS app, Outclass shares your recent chat, current activity and learning strengths with OpenAI to generate a reply. The conversation is kept in the open sheet and clears when you close it.</p>
+        <p>Independent learners in high school and above can choose to share a cropped photo of homework, a returned test or their own written work. Remove names, faces and other identifiers. After you confirm, we send the image, your optional question and the selected skill title to OpenAI for feedback or a custom practice lesson. Outclass does not save the photo, lesson or review to your account. OpenAI may retain content for safety monitoring under its <a href="https://developers.openai.com/api/docs/guides/your-data">API data controls</a>. Photo review is unavailable on managed profiles.</p>
       </section>
       <section>
         <h2>Cookies and email preferences</h2>

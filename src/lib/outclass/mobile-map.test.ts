@@ -20,7 +20,7 @@ function database(completed: boolean, missingEdges = false) {
     select(columns: string) {
       const data = table === "outclass_diagnostic_sessions"
         ? columns.includes("runner_revision") ? { id: "paused", runner_revision: 4, duration_minutes: 60 }
-          : completed ? { completed_at: "2026-12-01", subject_scores_json: {} } : null
+          : completed ? { completed_at: "2026-12-01", subject_scores_json: { math: { grade_equivalent: 8 } } } : null
         : results[table];
       const result = Promise.resolve({ data, error: missingEdges && table === "outclass_transfer_edges" ? { message: "unavailable" } : null });
       const query = Object.assign(result, {
@@ -29,6 +29,9 @@ function database(completed: boolean, missingEdges = false) {
           if (column === "user_id") expect(value).toBe("active-child");
           return query;
         },
+        range: async () => ({ data: [
+          { completed_at: "2026-11-24", subject_scores_json: { math: { grade_equivalent: 6 }, science: { grade_equivalent: 7 } } },
+        ], error: null }),
         maybeSingle: () => result,
       });
       return query;
@@ -52,6 +55,7 @@ describe("mobile Learn home", () => {
     const home = await mobileLearnHome(db.client, "active-child", starterSubjects, true, ["math"]);
     expect(db.rpc).toHaveBeenCalledWith("outclass_daily_bridge_progress_for", { learner_id: "active-child" });
     expect(home).toHaveProperty("ongoingAssessment.id", "paused");
+    expect(home.grades).toMatchObject({ math: 8, science: 7 });
     expect(home).toMatchObject({ dailyPlan: { completed: 1, review: null } });
     if (!("dailyPlan" in home) || !home.dailyPlan.bridges) throw Error("Expected bridges");
     const bridges = home.dailyPlan.bridges;

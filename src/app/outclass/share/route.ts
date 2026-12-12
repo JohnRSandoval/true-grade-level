@@ -1,3 +1,4 @@
+import { latestMeasuredMap } from "@/lib/outclass/latest-map";
 import { learnerSkillStates } from "@/lib/outclass/skill-evidence";
 import type { NextRequest } from "next/server";
 import { getOutclassAuthOrigin, getOutclassHost, getOutclassSession } from "@/lib/outclass/auth";
@@ -51,7 +52,7 @@ export async function POST(request: NextRequest) {
   if ([profile, recent, catalog, skills, baseline, sprint].some(result => result.error)) return reply({ error: unavailable }, 503);
 
   const grades = dashboardGrades(graphForLearner(catalog.data ?? [], skills.data ?? []),
-    baseline.data ?? undefined, subjects, sprint.data ?? undefined);
+    await latestMeasuredMap(supabase, userId, baseline.data ?? undefined), subjects, sprint.data ?? undefined);
   if (Object.values(grades).every(grade => grade === null)) {
     return reply({ error: "Map at least one subject before sharing." }, 400);
   }

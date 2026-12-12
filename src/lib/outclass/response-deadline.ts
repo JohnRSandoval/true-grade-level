@@ -1,5 +1,5 @@
 // Leave time for the response to cross the network before the native client's 15-second deadline.
-export async function withinMobileDeadline(work: (signal: AbortSignal) => Promise<Response>, failure: string) {
+export async function withinMobileDeadline(work: (signal: AbortSignal) => Promise<Response>, failure: string, deadlineMs = 13_500) {
   const controller = new AbortController();
   const unavailable = (status: number) => Response.json({ error: failure }, {
     status, headers: { "Cache-Control": "private, no-store" },
@@ -9,7 +9,7 @@ export async function withinMobileDeadline(work: (signal: AbortSignal) => Promis
   try {
     response = await Promise.race([
       new Promise<Response>(resolve => {
-        timer = setTimeout(() => { controller.abort(); resolve(unavailable(504)); }, 13_500);
+        timer = setTimeout(() => { controller.abort(); resolve(unavailable(504)); }, deadlineMs);
       }),
       work(controller.signal),
     ]);

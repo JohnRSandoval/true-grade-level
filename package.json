@@ -17,11 +17,17 @@
     "@vercel/analytics": "^2.0.1",
     "canvas-confetti": "^1.9.4",
     "framer-motion": "^14.14.0",
+    "katex": "^0.19.1",
     "lucide-react": "^0.475.0",
     "next": "^15.2.4",
     "openai": "^7.67.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "react-markdown": "^10.1.0",
+    "rehype-katex": "^7.0.1",
+    "remark-gfm": "^4.0.1",
+    "remark-math": "^6.0.0",
+    "sharp": "0.35.6",
     "zod": "^4.6.7"
   },
   "devDependencies": {

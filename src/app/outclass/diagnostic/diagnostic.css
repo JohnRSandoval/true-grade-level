@@ -199,3 +199,39 @@
   .oc-assessment-question, .oc-diagnostic-radar, .oc-diagnostic-scores { animation: oc-assessment-enter .22s ease-out; }
   @keyframes oc-assessment-enter { from { opacity: .55; transform: translateY(5px); } }
 }
+
+.oc-assessment-scope { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0; }
+.oc-assessment-scope a {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 8px 13px;
+  border: 1px solid #cedaf2; border-radius: 14px; min-height: 44px; font-size: .91rem; font-weight: 620;
+}
+.oc-assessment-scope a:hover { background: var(--oc-canvas); border-color: var(--oc-blue-light); }
+.oc-assessment-scope a[aria-current] { color: var(--oc-blue-light); border-color: currentColor; background: var(--oc-raised); box-shadow: inset 0 0 0 1px; }
+.oc-assessment-length { font-size: 1.2rem; margin-top: 28px; }
+.oc-subject-result { max-width: 660px; margin-inline: auto; }
+.oc-subject-result header { display: flex; align-items: center; gap: 17px; }
+.oc-subject-result header > div { min-width: 0; }
+.oc-diagnostic .oc-subject-result h1 { font-size: clamp(1.45rem, 4vw, 2.15rem); }
+.oc-subject-result small { font-size: .84rem; font-weight: 650; color: var(--oc-blue-light); }
+.oc-subject-estimate {
+  display: grid; gap: 5px; background: linear-gradient(115deg,#e6edff,#edfaf4); border-radius: 19px;
+  padding: clamp(18px, 4vw, 26px); margin: 24px 0; color: #425477; font-size: .92rem; font-weight: 560;
+}
+.oc-subject-estimate strong { font: 800 clamp(1.8rem,6vw,2.75rem)/1.2 var(--site-display); letter-spacing: -.04em; color: var(--oc-text); }
+.oc-subject-measures { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); margin-bottom: 24px; }
+.oc-subject-measures > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 4px; padding-inline: 6px; text-align: center; }
+.oc-subject-measures > div + div { border-left: 1px solid var(--oc-line); }
+.oc-subject-measures dt { color: var(--oc-muted); font-size: .85rem; }
+.oc-subject-measures dd { font: 750 1.45rem/1.2 var(--site-display); }
+.oc-subject-coverage { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.oc-subject-coverage span { color: var(--oc-muted); font-size: .87rem; }
+.oc-subject-coverage h2 { font-size: 1.05rem; }
+.oc-diagnostic-segments:has(> div:only-child) { grid-template-columns: minmax(0,1fr); }
+@media (max-width: 540px) {
+  .oc-assessment-scope { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .oc-assessment-scope a { padding-inline: 6px; font-size: .84rem; }
+  .oc-assessment-scope a:first-child { grid-column: 1 / -1; }
+  .oc-assessment-scope svg { flex-shrink: 0; }
+  .oc-subject-result header { gap: 10px; }
+  .oc-subject-result .oc-diagnostic-result-foot .oc-button { width: 100%; }
+}

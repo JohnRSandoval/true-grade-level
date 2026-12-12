@@ -1,3 +1,5 @@
+import { latestMeasuredMap } from "@/lib/outclass/latest-map";
+import { richAnswer, usableActivity } from "@/lib/outclass/otto-activity";
 import { diagnosticGrades, graphForLearner } from "@/lib/outclass/dashboard";
 import { learnerSkillStates } from "@/lib/outclass/skill-evidence";
 import { studyGuide, tutorContext } from "@/lib/outclass/tutor";
@@ -40,7 +42,14 @@ const instructions = [
   "Do not request identifying details, secrets, contact information or off-platform contact. Never imply you are a person.",
 ].join(" ");
 
-const handle = (signal: AbortSignal) => generationRoute(request, async (db, learner, input, provider) => {
+const interactiveInstructions = [
+  "This learner can interact directly with a graph, game, or mini-lesson in chat. Use Markdown, short paragraphs, lists and bold for emphasis. Use $...$ or $$...$$ for math. No raw HTML, external links or images.",
+  "For normal chat set activity to null. Honor requests for a game, quiz, lesson, graph or slider by sending the corresponding activity object in this response. Do not claim to show a widget without one. When an activity follows, give a one-sentence introduction. Do not announce counts, rewards or future levels. Use plain text for titles and button labels.",
+  "Graph data must use exactly linear y=a*x+b, quadratic y=a*x^2+b*x+c, exponential y=a*b^x+c, or logarithmic y=a*log_b(x)+c. Set unused coefficients to zero. Pick clear bounds, a positive step, at most 200 intervals, and a reachable goalY or null. Logs require positive x. Use simple values.",
+  "Games have 2 to 4 rounds of practice, each a little harder than the last. Use similarly long plausible options. Lessons teach progressively in 2 or 3 small steps with an example and an interactive check. Vary correct positions. Use zero-based correctIndex, unambiguous options and explanations. Never convert a graded prompt into an activity or reveal its solution. Use fresh examples.",
+].join(" ");
+
+const handle = (signal: AbortSignal, interactive: boolean) => generationRoute(request, async (db, learner, input, provider) => {
   const profile = await db.from("outclass_profiles").select("guardian_verified_at,school_status,parent_email,current_grade,focus_subjects")
     .eq("user_id", learner).single();
   if (profile.error || !profile.data) throw new GenerationError(503, "Your learning context could not be loaded.");
@@ -58,25 +67,30 @@ const handle = (signal: AbortSignal) => generationRoute(request, async (db, lear
   if (skills.error || states.error || assessment.error) throw new GenerationError(503, "Your learning context could not be loaded.");
   const nodes = graphForLearner(skills.data, states.data);
   if (input.skill_node_id && !nodes.some(n => n.id === input.skill_node_id)) throw new GenerationError(404, "This skill could not be found.");
-  const grades = diagnosticGrades(assessment.data ?? undefined);
+  const grades = diagnosticGrades(await latestMeasuredMap(db, learner, assessment.data ?? undefined));
   const previousHints = Math.floor(input.turns.length / 2);
   const context = tutorContext(nodes, input.skill_node_id, input.context.stage, grades, profile.data.focus_subjects ?? [],
     profile.data.current_grade ?? null, previousHints);
   const fallback = () => ({ source: "guide", reply: studyGuide(context, input.context.stage, previousHints) });
   if (!provider) return fallback();
   try {
-    const output = await provider(answer, "study_reply", {
+    const data = {
       companion_display_name: input.companion_name, ...context,
       subject_placements: rankedPlacements(grades).slice(0, 3), activity: input.context, conversation: input.turns,
-    });
-    const parsed = answer.safeParse(typeof output === "string" ? JSON.parse(output) : output);
-    return parsed.success ? parsed.data : fallback();
+    };
+    const output = interactive ? await provider(richAnswer, "interactive_study_reply", data)
+      : await provider(answer, "study_reply", data);
+    const raw = typeof output === "string" ? JSON.parse(output) : output;
+    const parsed = answer.safeParse(interactive ? { reply: raw?.reply } : raw);
+    if (!parsed.success) return fallback();
+    return interactive ? { ...parsed.data, activity: usableActivity(raw.activity) } : parsed.data;
   } catch (error) {
     if (signal.aborted) throw error;
     return fallback();
   }
-}, instructions, signal);
+}, interactive ? instructions.replace("Use plain text", "Use Markdown") + " " + interactiveInstructions : instructions, signal);
 
 export function POST(request: NextRequest) {
-  return withinMobileDeadline(signal => handle(signal)(request), "The reply took too long. Try your question again.");
+  const interactive = request.headers.get("X-Outclass-Chat") === "interactive";
+  return withinMobileDeadline(signal => handle(signal, interactive)(request), "The reply took too long. Try your question again.", interactive ? 32_000 : 13_500);
 }

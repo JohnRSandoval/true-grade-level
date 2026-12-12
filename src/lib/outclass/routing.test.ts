@@ -63,6 +63,11 @@ describe("Outclass sign-in destinations", () => {
     expect(safeOutclassDestination("/outclass/guardian")).toBe("/guardian");
     expect(isProtectedOutclassPath("/diagnostic/session")).toBe(true);
     expect(isProtectedOutclassPath("/guardian/history")).toBe(true);
+    for (const path of ["/labs", "/path", "/work-review"]) {
+      expect(isProtectedOutclassPath(path)).toBe(true);
+      expect(safeOutclassDestination(path + "?goal=math")).toBe(path + "?goal=math");
+      expect(isProtectedOutclassPath(path + "way")).toBe(false);
+    }
     expect(isProtectedOutclassPath("/diagnostics")).toBe(false);
   });
 

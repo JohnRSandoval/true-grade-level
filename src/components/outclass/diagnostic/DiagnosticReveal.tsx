@@ -29,6 +29,53 @@ export function DiagnosticReveal({ view, dashboard, subjects, brandedHost }: {
   const estimatedSubjects = subjects.filter(({ id }) => grades[id] !== null).length;
   const dashboardHref = `${dashboard}?progress=${encodeURIComponent(`diagnostic:${view.id}`)}`;
 
+  if (subjects.length === 1) {
+    const { id, title } = subjects[0];
+    const score = result.scores[id];
+    const grade = score.grade_equivalent;
+    const band = score.grade_range && [...new Set(score.grade_range.map(formatGradeEquivalent))].join(" to ");
+    const topics = score.sampled_strands;
+    const total = score.available_strands;
+    const skills = score.sampled_skills;
+    const skipped = score.observed_count - score.answered_count;
+    const confidence = score.confidence === "supported" ? "Supported estimate"
+      : score.confidence === "developing" ? "Developing estimate" : "Early estimate";
+    const map = dashboard + "?" + new URLSearchParams({ tab: "map", subject: id, progress: "diagnostic:" + view.id });
+    return <OutclassCard className="oc-account-card oc-subject-result">
+      <header>
+        <OttoMascot mood={grade === null ? "encouraging" : "celebrating"} size={78} />
+        <div><small>Assessment complete</small><h1>Your {title} results</h1></div>
+      </header>
+      <section className="oc-subject-estimate" aria-label="Grade estimate">
+        <small>{grade === null ? "No estimate yet" : confidence}</small>
+        <strong>{grade === null ? "More answers needed" : formatGradeEquivalent(grade)}</strong>
+        {grade !== null && band && <div>Estimated range · {band}</div>}
+      </section>
+      <dl className="oc-subject-measures">
+        <div><dt>Answered</dt><dd>{score.answered_count}</dd></div>
+        <div><dt>Correct</dt><dd>{score.correct_count}</dd></div>
+        <div><dt>{skills === undefined ? "Skipped" : "Skills checked"}</dt><dd>{skills ?? skipped}</dd></div>
+      </dl>
+      {topics !== undefined && !!total && <section className="oc-subject-coverage">
+        <h2>Topic coverage</h2>
+        <span>{topics} of {total} checked</span>
+        <progress className="oc-progress" max={total} value={topics} aria-label={title + " topics checked"} />
+      </section>}
+      <p>{grade === null ? "Answer a few questions on your skill map to find a starting point."
+        : topics !== undefined && total && topics < total ? "Open the map to explore the remaining topics. Untested skills stay open until you try them."
+          : "Your starting estimate can change as you practice. Open the map to find your next skill."}
+        {skipped > 0 && <> {skipped} {skipped === 1 ? "skipped question was" : "skipped questions were"} left out of your score.</>}
+      </p>
+      <div className="oc-diagnostic-result-foot">
+        <OttoCompanionDrawer brandedHost={brandedHost} title={title + " assessment"} stage="result" grades={grades}
+          material={title + ". " + score.correct_count + " correct from " + score.answered_count + " answered."
+            + (band ? " Estimated range " + band + "." : "")
+            + (topics !== undefined && total ? " Checked " + topics + " of " + total + " topics." : "")} />
+        <TactileLink href={map}>Explore {title} skills</TactileLink>
+      </div>
+    </OutclassCard>;
+  }
+
   return (
     <OutclassCard className="oc-account-card oc-diagnostic-results">
       <OttoMascot mood="celebrating" size={86} />

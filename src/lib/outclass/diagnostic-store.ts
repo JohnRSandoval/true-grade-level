@@ -42,6 +42,7 @@ const stateSchema = z.object({
   priors: z.record(z.enum(subjectIds), z.number().min(-3).max(3)),
   focus: z.array(z.enum(subjectIds)),
   assessedSubjects: z.array(z.enum(subjectIds)).min(1).optional(),
+  onlySubject: z.enum(subjectIds).optional(),
   questionId: z.uuid().nullable(),
   clock: z.object({
     elapsedMs: z.number().min(0),
@@ -72,12 +73,16 @@ function getAnswers(row: OutclassDiagnosticSession) {
 }
 
 async function findSession(
-  db: Admin, learner: string, lookup: { id: string } | { duration: OutclassDiagnosticDuration },
+  db: Admin, learner: string, lookup: { id: string } | { duration: OutclassDiagnosticDuration; subject?: OutclassSubjectId },
 ) {
   let query = db.from("outclass_diagnostic_sessions").select("*")
     .eq("user_id", learner).contains("runner_state", { version: 1 });
   if ("id" in lookup) query = query.eq("id", lookup.id);
-  else query = query.eq("status", "in_progress").eq("duration_minutes", lookup.duration);
+  else {
+    query = query.eq("status", "in_progress").eq("duration_minutes", lookup.duration);
+    query = lookup.subject ? query.contains("runner_state", { version: 1, onlySubject: lookup.subject })
+      : query.is("runner_state->>onlySubject", null);
+  }
   const { data, error } = await query.order("started_at", { ascending: false }).limit(1).maybeSingle();
   if (error) throw error;
   return data && data.duration_minutes !== 3 ? { ...data, duration_minutes: data.duration_minutes } : null;
@@ -125,7 +130,7 @@ async function historyEvidence(db: Admin, responses: readonly DiagnosticResponse
 async function chooseNextItem(
   db: Admin, learner: string, duration: OutclassDiagnosticDuration, state: RunnerState, evidence: Evidence[],
 ): Promise<BankItem | null> {
-  const budget = diagnosticBudgets(duration, state.focus, state.assessedSubjects);
+  const budget = diagnosticBudgets(duration, state.focus, state.assessedSubjects, state.onlySubject);
   const estimates = subjectEstimates(state.priors, evidence);
   const prior = new Set(state.priorItems);
   for (let subject = nextDiagnosticSubject(budget, evidence); subject; subject = nextDiagnosticSubject(budget, evidence)) {
@@ -220,7 +225,7 @@ async function renderView(db: Admin, row: OutclassDiagnosticSession, state = sta
     id: row.id,
     revision: row.runner_revision,
     duration: row.duration_minutes,
-    budget: diagnosticBudgets(row.duration_minutes, state.focus, state.assessedSubjects),
+    budget: diagnosticBudgets(row.duration_minutes, state.focus, state.assessedSubjects, state.onlySubject),
     counts: mapSubjects(subject => responses.filter(response => response.subject === subject).length),
     reportedGrade: state.reportedGrade,
     remainingMs: limitMs - elapsedMs,
@@ -241,15 +246,15 @@ async function renderView(db: Admin, row: OutclassDiagnosticSession, state = sta
 }
 
 export async function getDiagnosticView(
-  learner: string, lookup: { id: string } | { duration: OutclassDiagnosticDuration },
+  learner: string, lookup: { id: string } | { duration: OutclassDiagnosticDuration; subject?: OutclassSubjectId },
 ) {
   const db = requireDb();
   const row = await findSession(db, learner, lookup);
   return row ? renderView(db, row) : null;
 }
 
-async function startDiagnostic(db: Admin, learner: string, duration: OutclassDiagnosticDuration) {
-  const existing = await findSession(db, learner, { duration });
+async function startDiagnostic(db: Admin, learner: string, duration: OutclassDiagnosticDuration, subject?: OutclassSubjectId) {
+  const existing = await findSession(db, learner, { duration, subject });
   if (existing) return renderView(db, existing);
   const [{ data: profile, error: profileError }, subjects, previous] = await Promise.all([
     db.from("outclass_profiles").select("current_grade,focus_subjects,imported_subject_priors")
@@ -259,7 +264,9 @@ async function startDiagnostic(db: Admin, learner: string, duration: OutclassDia
       .eq("status", "completed").order("completed_at", { ascending: false }).order("id").limit(1).maybeSingle(),
   ]);
   if (profileError) throw profileError;
-  const assessedSubjects = assessmentSubjects(subjects).map(subject => subject.id);
+  const available = assessmentSubjects(subjects).map(s => s.id);
+  if (subject && !available.includes(subject)) throw new DiagnosticError(400, "Choose an available subject.");
+  const assessedSubjects = subject ? [subject] : available;
   if (!assessedSubjects.length) throw new DiagnosticError(503, "The diagnostic has no available subjects.");
   const reportedGrade = profile?.current_grade ?? null;
   const imported = importedScores.safeParse(profile?.imported_subject_priors);
@@ -293,7 +300,7 @@ async function startDiagnostic(db: Admin, learner: string, duration: OutclassDia
     startingGrades, priors, presentationSeed: randomUUID(), independentOrder: true,
     priorItems: priorItems?.slice(-96).map(r => r.item_id),
     focus: profile?.focus_subjects ?? [],
-    assessedSubjects,
+    assessedSubjects, ...(subject && { onlySubject: subject }),
     questionId: null, clock: { elapsedMs: 0, activeSinceMs: null },
     breakUntilMs: null, lastBreakAt: 0,
   };
@@ -304,7 +311,7 @@ async function startDiagnostic(db: Admin, learner: string, duration: OutclassDia
   const { data, error } = await db.from("outclass_diagnostic_sessions")
     .insert({ user_id: learner, duration_minutes: duration, runner_state: state }).select("*").single();
   if (error?.code === "23505") {
-    const winner = await findSession(db, learner, { duration });
+    const winner = await findSession(db, learner, { duration, subject });
     if (winner) return renderView(db, winner);
   }
   if (error) throw error;
@@ -371,7 +378,7 @@ async function completeDiagnostic(
 
 export async function performDiagnosticAction(learner: string, action: DiagnosticAction) {
   const db = requireDb();
-  if (action.action === "start") return startDiagnostic(db, learner, action.duration);
+  if (action.action === "start") return startDiagnostic(db, learner, action.duration, action.subject);
   const row = await findSession(db, learner, { id: action.sessionId });
   if (!row) throw new DiagnosticError(404, "Diagnostic not found.");
   const state = stateSchema.parse(row.runner_state);

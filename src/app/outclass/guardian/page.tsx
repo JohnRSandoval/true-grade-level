@@ -1,3 +1,4 @@
+import { latestMeasuredMap } from "@/lib/outclass/latest-map";
 import { learnerSkillStates } from "@/lib/outclass/skill-evidence";
 import { ArrowRight, LogOut, ShieldCheck } from "lucide-react";
 import { randomUUID } from "node:crypto";
@@ -67,7 +68,7 @@ async function ChildInsights({ child, brandedHost, subjects }: {
   }
 
   const nodes = graphForLearner(catalog.data, skills.data);
-  const grades = dashboardGrades(nodes, diagnostic.data ?? undefined, subjects);
+  const grades = dashboardGrades(nodes, await latestMeasuredMap(db, child.id, diagnostic.data ?? undefined), subjects);
   const evidence = prerequisiteMastery(nodes);
   const verified = nodes.filter(node => node.status === "mastered");
   const gaps = nodes.filter(node => node.status === "gap");

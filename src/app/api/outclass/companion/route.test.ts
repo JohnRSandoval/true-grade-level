@@ -8,8 +8,8 @@ vi.mock("@/lib/outclass/auth", () => ({
 }));
 vi.mock("@/lib/outclass/admin", () => ({ createOutclassAdminClient: () => ({ from: m.from, rpc: m.rpc }) }));
 vi.mock("@/lib/outclass/generation/provider", () => ({ createGenerationProvider: () => m.provider }));
-const request = (changes: object = {}) => POST(new NextRequest("https://outclass.test/api/outclass/companion", {
-  method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+const request = (changes: object = {}, interactive = false) => POST(new NextRequest("https://outclass.test/api/outclass/companion", {
+  method: "POST", headers: { "Content-Type": "application/json", ...(interactive && { "X-Outclass-Chat": "interactive" }) }, body: JSON.stringify({
     skill_node_id: "80518a44-bb4b-47e7-ae18-da42e120af37", context: { stage: "example" },
     strengths: [{ subject: "engineering", grade: 10 }], turns: [{ role: "user", content: "How do these connect?" }], ...changes,
   }),
@@ -32,7 +32,7 @@ beforeEach(() => {
     ];
     const q = {
       data, select: () => q, eq: (key: string, value: string) => { m.filter(table, key, value); return q; }, order: () => q,
-      limit: () => q, maybeSingle: () => ({ data: { completed_at: null, subject_scores_json: { math: { grade_equivalent: 6 } } } }),
+      neq: () => q, range: () => ({ data: [] }), limit: () => q, maybeSingle: () => ({ data: { completed_at: null, subject_scores_json: { math: { grade_equivalent: 6 } } } }),
       single: () => ({ data: profile }),
     };
     return q;
@@ -91,4 +91,17 @@ it("provides a labeled study guide with no model answer when generation fails", 
   m.provider.mockResolvedValueOnce({ reply: "" });
   const hint = await request({ context: { stage: "practice", material: "What is 12 / 4?" } });
   expect(await hint.json()).toMatchObject({ source: "guide", reply: expect.not.stringContaining("12 / 4") });
+});
+
+it("returns a validated chat interaction and keeps the text if the graph is unusable", async () => {
+  const activity = { kind: "graph", title: "Cost", instruction: "Find the unit rate", curve: "linear",
+    a: 2, b: 0, c: 0, xMin: 0, xMax: 6, step: 1, goalY: 4 };
+  const reply = "Try **two** bags.";
+  m.provider.mockResolvedValueOnce(JSON.stringify({ reply, activity, arbitrary: true }));
+  expect(await (await request({}, true)).json()).toEqual({ reply, activity });
+  expect(m.provider.mock.calls[0][1]).toBe("interactive_study_reply");
+  m.provider.mockResolvedValueOnce({ reply, activity: { ...activity, step: 0 } });
+  expect(await (await request({}, true)).json()).toEqual({ reply });
+  m.provider.mockResolvedValueOnce({ reply, activity: null });
+  expect(await (await request({}, true)).json()).toEqual({ reply });
 });

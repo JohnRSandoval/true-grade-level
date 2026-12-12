@@ -13,6 +13,7 @@ import { WorkpadDrawer } from "../tools/WorkpadDrawer";
 import { FlagItemButton } from "../ui/FlagItemButton";
 import { OutclassCard } from "../ui/OutclassCard";
 import { TactileButton, TactileLink } from "../ui/TactileButton";
+import { SubjectPicker, assessmentLink } from "./SubjectPicker";
 import { DiagnosticReveal } from "./DiagnosticReveal";
 
 import { OttoMascot } from "../otto/OttoMascot";
@@ -21,6 +22,7 @@ type Intent = { action: "start" } | { action: "resume" } | { action: "pause" } |
   | { action: "answer"; itemId: string; choice: number | null };
 
 interface Props {
+  subject?: OutclassSubjectId;
   duration: OutclassDiagnosticDuration;
   initial: DiagnosticView | null;
   endpoint: string;
@@ -35,7 +37,7 @@ function formatTimer(milliseconds: number) {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
-export function DiagnosticRunner({ duration, initial, endpoint, diagnosticPath, brandedHost, dashboard, subjects }: Props) {
+export function DiagnosticRunner({ subject, duration, initial, endpoint, diagnosticPath, brandedHost, dashboard, subjects }: Props) {
   const [view, setView] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -56,7 +58,7 @@ export function DiagnosticRunner({ duration, initial, endpoint, diagnosticPath, 
     const current = latest.current;
     if (intent.action !== "start" && !current) return;
     const request: DiagnosticAction = intent.action === "start"
-      ? { action: "start", duration }
+      ? { action: "start", duration, ...(subject && { subject }) }
       : { ...intent, sessionId: current!.id, revision: current!.revision };
 
     inFlight.current = true;
@@ -76,6 +78,7 @@ export function DiagnosticRunner({ duration, initial, endpoint, diagnosticPath, 
       if (response.status === 401 || (response.redirected && new URL(response.url).pathname === loginPath)) {
         const params = new URLSearchParams({ duration: String(duration) });
         if (current) params.set("session", current.id);
+        else if (subject) params.set("subject", subject);
         window.location.assign(outclassLoginPath(brandedHost, `/diagnostic?${params}`));
         return;
       }
@@ -104,7 +107,7 @@ export function DiagnosticRunner({ duration, initial, endpoint, diagnosticPath, 
         void send(queued);
       }
     }
-  }, [brandedHost, diagnosticPath, duration, endpoint]);
+  }, [brandedHost, diagnosticPath, duration, endpoint, subject]);
 
   useEffect(() => {
     if (!view || view.completed || (!view.running && view.breakRemainingMs === null)) return;
@@ -184,8 +187,13 @@ export function DiagnosticRunner({ duration, initial, endpoint, diagnosticPath, 
     return (
       <OutclassCard className="oc-account-card oc-diagnostic-start">
         <div className="oc-assessment-art" aria-hidden="true" />
-        <h1>{profile?.title} assessment</h1>
-        <p>Plan for about {duration} minutes. You can skip questions, take a break, or pause and finish later.</p>
+        <h1>{subject ? outclassSubjectTitle(subjects, subject) : profile?.title} assessment</h1>
+        <p>Plan for up to {duration} minutes. Skip a question if you’re unsure, or pause and finish later.{" "}
+          <a className="oc-inline-link" href={assessmentLink(diagnosticPath, undefined, subject)}>Change time</a>
+        </p>
+        <SubjectPicker base={diagnosticPath} duration={duration} subjects={subjects} selected={subject} />
+        <p>{subject ? "We’ll stay in " + outclassSubjectTitle(subjects, subject) + " and adapt the difficulty after each answer."
+          : "We’ll move between subjects and adapt the difficulty as you go."}</p>
         {error && <p className="oc-auth-message" role="status">{error}</p>}
         <div className="oc-diagnostic-controls">
           <TactileButton disabled={busy} onClick={() => void send({ action: "start" })}>
@@ -269,6 +277,7 @@ export function DiagnosticRunner({ duration, initial, endpoint, diagnosticPath, 
                 {breakRemaining === null ? "Resume assessment" : "Continue assessment"}
               </TactileButton>
               <TactileLink variant="secondary" href={dashboard}>Dashboard</TactileLink>
+              {breakRemaining === null && <a className="oc-inline-link" href={diagnosticPath}>Choose a different assessment</a>}
             </div>
           </>
         )}

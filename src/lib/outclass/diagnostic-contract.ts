@@ -8,7 +8,7 @@ import type { OutclassDiagnosticDuration, OutclassSubjectId } from "./types";
 const sessionRevision = { sessionId: z.uuid(), revision: z.number().int().min(0) };
 
 export const diagnosticActionSchema = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("start"), duration: durationSchema }),
+  z.object({ action: z.literal("start"), duration: durationSchema, subject: z.enum(subjectIds).optional() }),
   z.object({ action: z.literal("resume"), ...sessionRevision }),
   z.object({ action: z.literal("pause"), ...sessionRevision }),
   z.object({ action: z.literal("tick"), ...sessionRevision }),

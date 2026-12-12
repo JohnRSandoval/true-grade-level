@@ -1,7 +1,7 @@
 import OpenAI from "openai";
 import { zodTextFormat } from "openai/helpers/zod";
 import type { z } from "zod";
-import { outclassOpenAIModel } from "../openai-model";
+import { ottoModel, outclassOpenAIModel } from "../openai-model";
 
 const instructions = "Write age-appropriate learning content. Use the supplied skill descriptions as reference data. "
   + "Return concise, original content with one defensible answer per multiple-choice item and plausible distractors. "
@@ -15,19 +15,20 @@ const instructions = "Write age-appropriate learning content. Use the supplied s
 export function createGenerationProvider(systemInstructions = instructions, signal?: AbortSignal) {
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) return null;
-  const client = new OpenAI({ apiKey, timeout: 15_000, maxRetries: 0 });
+  const client = new OpenAI({ apiKey, timeout: 30_000, maxRetries: 0 });
   return async <Output>(schema: z.ZodType<Output>, name: string, input: object): Promise<unknown> => {
-    const model = outclassOpenAIModel();
+    const interactive = name === "interactive_study_reply";
+    const model = name === "study_reply" || interactive ? ottoModel() : outclassOpenAIModel();
     const response = await client.responses.create({
       model,
       instructions: systemInstructions,
       input: JSON.stringify(input),
-      max_output_tokens: name === "study_reply" ? 550 : 4200,
-      ...(model === "gpt-6-luna" && { reasoning: { effort: "low" as const } }),
+      max_output_tokens: interactive ? 2500 : name === "study_reply" ? 900 : 4200,
+      ...(model.startsWith("gpt-6") && { reasoning: { effort: "low" as const } }),
       ...(model.startsWith("gpt-5-mini") && { reasoning: { effort: "minimal" as const } }),
       store: false,
       text: { format: zodTextFormat(schema, name) },
-    }, { signal });
+    }, { signal, timeout: interactive ? 30_000 : 15_000 });
     if (response.status !== "completed" || !response.output_text) return null;
     return response.output_text;
   };

@@ -79,3 +79,13 @@ it("keeps the exact activity topic during a quick switch, even if the learner se
   expect(chatTopicRequest([change], "Plan")).toEqual({ kind: "plan", slug: "math-linear-graphs" });
   expect(activityTopic([...turns, { role: "user", content: "Why?" }])).toBeUndefined();
 });
+
+it("keeps the retry bank, options and answer keys out of subsequent chat requests", () => {
+  const question = { prompt: "First question", options: ["One", "Two"], correctIndex: 0, explanation: "First solution" };
+  const turn: Turn = { role: "assistant", content: "Play!", activity: {
+    kind: "game", title: "Quiz", rounds: [question, { ...question, prompt: "Second question" }],
+  }, retryRounds: [{ ...question, prompt: "Extra prompt" }, { ...question, prompt: "Extra example" }] };
+  const message = chatMessage([turn, { role: "user", content: "What next?" }], new Map());
+  expect(message.turns[0].content).toContain("First question");
+  expect(JSON.stringify(message)).not.toMatch(/Extra|One|Two|First solution|correctIndex|retryRounds/);
+});

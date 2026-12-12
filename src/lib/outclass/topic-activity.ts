@@ -4,7 +4,7 @@ import type { GenerationProvider } from "./generation/provider";
 import { GenerationError } from "./generation/service";
 import { gameSchema, lessonSchema, usableActivity, type OttoActivityData } from "./otto-activity";
 import { topicGraph } from "./topic-graphs";
-import { topicGame } from "./topic-games";
+import { topicGame, topicRetryRounds } from "./topic-games";
 import { skillPracticeSteps } from "./skill-practice-steps";
 import type { TopicAction } from "./topic-chat";
 
@@ -69,5 +69,6 @@ export async function topicActivity(node: DashboardNode, kind: ActivityKind,
   if (!activity || activity.kind !== kind)
     throw new GenerationError(503, "I couldn’t build that " + kind + ". Try again or choose another activity.");
   return { reply: kind === "game" ? "Let’s play! Pick an answer to start."
-    : kind === "graph" ? "Move the point to reach the target." : "Try this one step at a time.", activity };
+    : kind === "graph" ? "Move the point to reach the target." : "Try this one step at a time.", activity,
+    ...(preset && activity.kind === "game" && { retryRounds: topicRetryRounds(node.slug, activity) }) };
 }

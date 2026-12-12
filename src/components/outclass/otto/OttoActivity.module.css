@@ -40,6 +40,9 @@
 .meter { display: flex; gap: 4px; margin: 6px 0 12px; }
 .meter span { flex: 1; height: 5px; border-radius: 6px; background: #dbe5fa; }
 .meter span[data-on="true"] { background: var(--oc-cobalt); }
+.meter span[data-missed="true"] { background: #df8737; }
+.progress h4 { scroll-margin-block-start: 14px; }
+.finish small { display: block; color: var(--oc-muted); font-size: .82rem; font-weight: 570; margin-top: 3px; }
 .step { margin: 6px 0 13px; }
 .step b { font-size: 1rem; }
 .prompt { font-weight: 640; }
@@ -65,7 +68,7 @@
 .choices button:enabled:hover, .range button:enabled:hover { background: var(--oc-raised); border-color: var(--oc-cobalt); }
 .reason { background: #fff4e4; color: #893a00; font-size: .91rem; padding: 10px 12px; border-radius: 12px; }
 .finish { margin-top: 12px; text-align: center; color: #075f52; font-weight: 750; }
-.next, .ask, .pin { min-height: 42px; }
+.next, .ask, .pin { min-height: 44px; }
 .next { background: #3154df; border-radius: 100px; padding: 7px 13px; color: white; }
 .next:hover { background: #163bbb; }
 .ask:hover, .pin:hover { text-decoration: underline; }

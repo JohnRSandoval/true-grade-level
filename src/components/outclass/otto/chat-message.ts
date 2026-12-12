@@ -1,4 +1,4 @@
-import type { OttoActivityData } from "@/lib/outclass/otto-activity";
+import type { GameRounds, OttoActivityData } from "@/lib/outclass/otto-activity";
 import { topicIntent } from "@/lib/outclass/topic-intent";
 import type { TopicAction, TopicChoice, TopicDeck, TopicRequest } from "@/lib/outclass/topic-chat";
 import type { ChatPlan } from "@/lib/outclass/path/chat-plan";
@@ -8,6 +8,7 @@ export type Turn = {
   content: string;
   guide?: boolean;
   activity?: OttoActivityData;
+  retryRounds?: GameRounds;
   plan?: ChatPlan;
   makePlan?: boolean;
   topics?: TopicDeck;

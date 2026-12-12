@@ -1,10 +1,12 @@
-import type { OttoActivityData } from "./otto-activity";
+import { usableActivity, type OttoActivityData } from "./otto-activity";
+import { algebraRetries } from "./topic-retry-algebra";
+import { numberRetries } from "./topic-retry-numbers";
 
 type Game = Extract<OttoActivityData, { kind: "game" }>;
-type Round = [prompt: string, answer: string, distractor1: string, distractor2: string, distractor3: string, explanation: string];
+export type AuthoredRound = [prompt: string, answer: string, distractor1: string, distractor2: string, distractor3: string, explanation: string];
 
 // Original practice scenarios. The first choice is the key only in this authoring format.
-const presets: Record<string, { title: string; rounds: Round[] }> = {
+const presets: Record<string, { title: string; rounds: AuthoredRound[] }> = {
   "math-quadratics": {
     title: "Design a skate bowl",
     rounds: [
@@ -247,18 +249,28 @@ const presets: Record<string, { title: string; rounds: Round[] }> = {
   },
 };
 
+function shuffledRound([prompt, answer, a, b, c, explanation]: AuthoredRound) {
+  const options = [answer, a, b, c];
+  for (let i = options.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [options[i], options[j]] = [options[j], options[i]];
+  }
+  return { prompt, explanation, options, correctIndex: options.indexOf(answer) };
+}
+
 export function topicGame(slug: string): Game | undefined {
   if (!Object.hasOwn(presets, slug)) return;
   const { title, rounds } = presets[slug];
-  return {
-    kind: "game", title,
-    rounds: rounds.map(([prompt, answer, a, b, c, explanation]) => {
-      const options = [answer, a, b, c];
-      for (let i = options.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [options[i], options[j]] = [options[j], options[i]];
-      }
-      return { prompt, explanation, options, correctIndex: options.indexOf(answer) };
-    }),
-  };
+  return { kind: "game", title, rounds: rounds.map(shuffledRound) };
+}
+
+const retries: Record<string, AuthoredRound[]> = { ...algebraRetries, ...numberRetries };
+
+// Only ship the requested game's parallel questions. Each index tests the
+// same idea with different values. If the pair is incomplete, use the
+// original game's normal retry behavior instead.
+export function topicRetryRounds(slug: string, game: Game) {
+  if (!Object.hasOwn(retries, slug) || retries[slug].length !== game.rounds.length) return;
+  const parallel = usableActivity({ ...game, rounds: retries[slug].map(shuffledRound) });
+  if (parallel?.kind === "game") return parallel.rounds;
 }

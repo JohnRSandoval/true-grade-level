@@ -194,10 +194,15 @@ it("answers the map starter with actual untried choices, even when generation is
 it.each(["game", "graph", "plan", "lesson"])("launches the selected quadratic %s directly, with no text-only assistant turn", async kind => {
   const response = await request({ ...topicQuestion(), topic_request: { kind, slug: "math-quadratics" } }, true);
   expect(response.status).toBe(200);
-  const { plan, activity } = await response.json();
+  const { plan, activity, retryRounds } = await response.json();
   if (kind === "plan") expect(plan.goal.slug).toBe("math-quadratics");
   else expect(activity.kind).toEqual(kind);
-  if (kind === "game") expect(activity.rounds).toHaveLength(3);
+  if (kind === "game") {
+    expect(activity.rounds).toHaveLength(3);
+    expect(retryRounds).toHaveLength(activity.rounds.length);
+    expect(retryRounds[0].prompt).toContain("stage arch");
+    expect(response.headers.get("cache-control")).toContain("no-store");
+  } else expect(retryRounds).toBeUndefined();
   if (kind === "graph") expect(activity.curve).toEqual("quadratic");
   expect(m.provider).not.toHaveBeenCalled();
 });
@@ -227,7 +232,9 @@ it("constrains generated games to the selected skill and retries a text-only res
   const question = { prompt: "Which theme?", options: ["Courage", "Patience"], correctIndex: 1, explanation: "The hero waited." };
   const game = { kind: "game", title: "Read me", rounds: [question, { ...question, prompt: "Which idea?" }] };
   m.provider.mockResolvedValueOnce(JSON.stringify(game));
-  expect(await (await request(start, true)).json()).toMatchObject({ activity: game });
+  const reply = await (await request(start, true)).json();
+  expect(reply).toMatchObject({ activity: game });
+  expect(reply).not.toHaveProperty("retryRounds");
 });
 
 it("still enforces quotas and the guardian policy for topic cards", async () => {

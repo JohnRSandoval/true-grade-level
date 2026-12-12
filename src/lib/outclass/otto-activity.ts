@@ -20,6 +20,7 @@ export const lessonSchema = z.strictObject({ kind: z.literal("lesson"), title, s
 })).min(2).max(4) });
 export const activitySchema = z.union([graph, gameSchema, lessonSchema]);
 export type OttoActivityData = z.infer<typeof activitySchema>;
+export type GameRounds = z.infer<typeof gameSchema>["rounds"];
 // Otto proposes a catalog goal and pace. Only the server builds a path
 // or decides which activities and links are available to this learner.
 export const planSuggestion = z.strictObject({

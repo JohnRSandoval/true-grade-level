@@ -125,7 +125,8 @@ function Chat({ brandedHost, suggestions, canReviewWork, stage, title, skillId, 
         setError(body.error || "Otto couldn’t finish that reply.");
         return;
       }
-      setTurns([...next, { role: "assistant", content: body.reply, activity: body.activity, plan: body.plan, topics: body.topics, guide: body.source === "guide" }]);
+      setTurns([...next, { role: "assistant", content: body.reply, activity: body.activity, retryRounds: body.retryRounds,
+        plan: body.plan, topics: body.topics, guide: body.source === "guide" }]);
     } catch {
       if (!controller.signal.aborted) { setError("Couldn’t reach Otto. Check your connection and try again."); setRetryable(true); }
     } finally {
@@ -224,7 +225,7 @@ function Chat({ brandedHost, suggestions, canReviewWork, stage, title, skillId, 
             {(turn.plan || turn.activity) && <div className={turns[i - 1]?.topicRequest ? "oc-topic-activity" : undefined}>
               {turn.plan && <OttoPlan plan={turn.plan} brandedHost={brandedHost} onChange={(goal, minutes) =>
                 edits.current.set(turn, { title: goal.title, slug: goal.slug, minutes })} />}
-              {turn.activity && <OttoActivity activity={turn.activity} onTellOtto={text => {
+              {turn.activity && <OttoActivity activity={turn.activity} retryRounds={turn.retryRounds} onTellOtto={text => {
                 setTool(null); setDraft(text.slice(0, 2000)); composer.current?.focus();
               }} />}
             </div>}

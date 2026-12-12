@@ -1,23 +1,25 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import React, { useEffect, useMemo, useReducer, useRef, useState, type PointerEvent } from "react";
 import { ArrowRight, BookOpen, ChartSpline, Check, Gamepad2, MessageCircleMore, Minus, Plus, RotateCcw } from "lucide-react";
-import { graphValue, type OttoActivityData } from "@/lib/outclass/otto-activity";
+import { graphValue, type GameRounds, type OttoActivityData } from "@/lib/outclass/otto-activity";
+import { initialPractice, practiceReducer } from "./practice-rounds";
 import { OttoMarkdown } from "./OttoMarkdown";
 import css from "./OttoActivity.module.css";
 
 type Graph = Extract<OttoActivityData, { kind: "graph" }>;
 type Sequence = Exclude<OttoActivityData, Graph>;
 type Tell = { onTellOtto: (message: string) => void };
+type Practice = { retryRounds?: GameRounds };
 
-export function OttoActivity({ activity, onTellOtto }: { activity: OttoActivityData } & Tell) {
+export function OttoActivity({ activity, retryRounds, onTellOtto }: { activity: OttoActivityData } & Tell & Practice) {
   const [Icon, label] = activity.kind === "graph" ? [ChartSpline, "Interactive graph"] as const
     : activity.kind === "lesson" ? [BookOpen, "Mini lesson"] as const : [Gamepad2, "Quick game"] as const;
   return <section className={css.card} aria-label={activity.title} key={JSON.stringify(activity)}>
     <span className={css.label}><Icon size={17} aria-hidden />{label}</span>
     <h3>{activity.title}</h3>
     {activity.kind === "graph" ? <GraphActivity graph={activity} onTellOtto={onTellOtto} />
-      : <SequenceActivity activity={activity} onTellOtto={onTellOtto} />}
+      : <SequenceActivity activity={activity} retryRounds={retryRounds} onTellOtto={onTellOtto} />}
   </section>;
 }
 
@@ -141,35 +143,33 @@ function Ask({ onClick }: { onClick: () => void }) {
   return <button type="button" className={css.ask} onClick={onClick}><MessageCircleMore size={16} /> Ask about this</button>;
 }
 
-function SequenceActivity({ activity, onTellOtto }: { activity: Sequence } & Tell) {
-  const [index, setIndex] = useState(0);
-  const [selected, setSelected] = useState<number | null>(null);
-  const [points, setPoints] = useState(0);
-  const [replay, setReplay] = useState(0);
+function SequenceActivity({ activity, retryRounds, onTellOtto }: { activity: Sequence } & Tell & Practice) {
+  const game = activity.kind === "game";
+  const size = game ? activity.rounds.length : activity.steps.length;
+  const [state, dispatch] = useReducer(practiceReducer, size, initialPractice);
+  const { position, selected, queue, missed, review, rotation, firstMisses } = state;
+  const original = queue[position];
+  const total = queue.length;
+  const step = !game ? activity.steps[original] : null;
+  const parallel = game && retryRounds?.length === size ? retryRounds : undefined;
+  // A second miss returns to the original after the related example.
+  const alternate = parallel && review % 2 === 1;
+  const q = game ? (alternate ? parallel[original] : activity.rounds[original]) : step?.check;
+  const correct = q?.correctIndex === selected;
+  const ready = !q || selected !== null;
+  const end = ready && position === total - 1;
+  const points = position + Number(ready) - missed.length;
+  const options = q?.options.map((_, i) => (i + rotation + original) % q.options.length) ?? [];
   const heading = useRef<HTMLHeadingElement>(null);
   const feedback = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (selected !== null) feedback.current?.scrollIntoView({ block: "nearest" });
   }, [selected]);
-  const game = activity.kind === "game";
-  const total = game ? activity.rounds.length : activity.steps.length;
-  const step = !game ? activity.steps[index] : null;
-  const q = game ? activity.rounds[index] : step?.check;
-  const correct = q?.correctIndex === selected;
-  const ready = !q || selected !== null;
-  const last = index === total - 1;
-  const end = ready && last;
-  const options = q?.options.map((_, i) => (i + replay + index) % q.options.length) ?? [];
-
-  function advance() {
-    setSelected(null);
-    if (last) {
-      setPoints(0);
-      setReplay(replay + 1);
-    }
-    setIndex(last ? 0 : index + 1);
-    heading.current?.focus();
-  }
+  useEffect(() => {
+    if (!position && !rotation) return;
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.scrollIntoView({ block: "start" });
+  }, [position, rotation]);
 
   const summary = q ? `For “${q.prompt}”${selected === null ? ", can I have a hint?" :
     ` I chose “${q.options[selected]}”. Can you explain ${correct ? "why this works" : "where my reasoning might have gone wrong"}?`}`
@@ -177,38 +177,52 @@ function SequenceActivity({ activity, onTellOtto }: { activity: Sequence } & Tel
 
   return <>
     <div className={css.progress}>
-      <h4 tabIndex={-1} ref={heading}>{game ? "Round" : "Step"} {index + 1} of {total}</h4>
-      {game && <span>{points} / {total} correct</span>}
+      <h4 tabIndex={-1} ref={heading}>{review ? "Review" : game ? "Round" : "Step"} {position + 1} of {total}</h4>
+      {review > 0 ? <span>{game ? "Round" : "Step"} {original + 1}{alternate && review === 1 && " · New question"}</span>
+        : game && <span>{points} / {total} correct</span>}
     </div>
-    <div className={css.meter} aria-hidden>{Array.from({ length: total }, (_, i) =>
-      <span key={i} data-on={i < index || i === index && ready} />)}</div>
+    <div className={css.meter} aria-hidden>{queue.map((source, i) =>
+      <span key={source} data-on={i < position || i === position && ready} data-missed={missed.includes(source)} />)}</div>
     {step && <div className={css.step}><b>{step.heading}</b><OttoMarkdown text={step.body} /></div>}
     {q && <>
       <div className={css.prompt}><OttoMarkdown text={q.prompt} /></div>
       <div className={css.choices}>
         {options.map((o, i) => <button key={o} type="button" disabled={ready}
           data-mark={ready && o === q.correctIndex ? "right" : selected === o ? "wrong" : undefined}
-          onClick={() => {
-            setSelected(o);
-            if (o === q.correctIndex) setPoints(points + 1);
-          }}>
+          onClick={() => dispatch({ type: "answer", option: o, correctIndex: q.correctIndex })}>
           <span>{ready && o === q.correctIndex ? <Check size={16} aria-label={"Correct answer " + "ABCD"[i]} /> : "ABCD"[i]}</span>
           <OttoMarkdown text={q.options[o]} />
         </button>)}
       </div>
     </>}
-    <div role="status" ref={feedback} style={{ scrollMarginBottom: 60 }}>
-      {q && ready && <div className={css.reason} data-correct={correct}>
-        <b>{correct ? "You got it" : `Answer ${"ABCD"[options.indexOf(q.correctIndex)]}`}</b>
-        <OttoMarkdown text={q.explanation} />
-      </div>}
-      {end && <div className={css.finish}>{game ? `You got ${points} of ${total} right` : "Lesson complete"}</div>}
-    </div>
-    <div className={css.actions}>
-      {ready && <button className={css.next} type="button" onClick={advance}>
-        {end ? <><RotateCcw size={16} />Replay</> : <>Next <ArrowRight size={16} /></>}
-      </button>}
-      <Ask onClick={() => onTellOtto(summary)} />
+    <div ref={feedback}>
+      <div role="status">
+        {q && ready && <div className={css.reason} data-correct={correct}>
+          <b>{correct ? "You got it" : "Answer " + "ABCD"[options.indexOf(q.correctIndex)]}</b>
+          <OttoMarkdown text={q.explanation} />
+        </div>}
+        {end && <div className={css.finish}>
+          {review > 0 ? <>
+            {missed.length ? <>{points} of {total} right on this review</> : "All caught up!"}
+            {game && <small>First try · {size - firstMisses} of {size} correct</small>}
+          </> : game ? <>You got {points} of {total} right</> : "Lesson complete"}
+          {missed.length > 0 && <small>{parallel && !review
+            ? "Try the same skills with new questions." : "Practice just the parts you missed."}</small>}
+        </div>}
+      </div>
+      <div className={css.actions}>
+        {end && missed.length > 0 && <button className={css.next} type="button" onClick={() => dispatch({ type: "retry" })}>
+          <RotateCcw size={16} aria-hidden />Retry missed ({missed.length})
+        </button>}
+        {ready && (end
+          ? <button className={missed.length ? css.ask : css.next} type="button" onClick={() => dispatch({ type: "replay" })}>
+            <RotateCcw size={16} aria-hidden />{review || missed.length ? "Replay all" : "Replay"}
+          </button>
+          : <button className={css.next} type="button" onClick={() => dispatch({ type: "next" })}>
+            Next <ArrowRight size={16} aria-hidden />
+          </button>)}
+        <Ask onClick={() => onTellOtto(summary)} />
+      </div>
     </div>
   </>;
 }

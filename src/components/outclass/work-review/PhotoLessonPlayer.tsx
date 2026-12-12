@@ -1,15 +1,17 @@
 import React, { useEffect, useId, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, BookOpen, Check, ChevronDown, CircleCheck, FlaskConical, Lightbulb, Route, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, Brain, ChevronDown, CircleCheck, FlaskConical, Lightbulb, Route } from "lucide-react";
 import { labForSkill, labs } from "@/lib/outclass/labs/catalog";
 import { outclassPath } from "@/lib/outclass/routing";
 import { skillCheckPath } from "@/lib/outclass/skill-check-contract";
 import type { PhotoLesson } from "@/lib/outclass/work-review/lesson-contract";
-import { lessonCoaching, replayParts, type PracticeAnswer as Answer } from "@/lib/outclass/work-review/coaching";
+import { lessonCoaching, recallTargets, replayParts, type PracticeAnswer as Answer, type RecallResults } from "@/lib/outclass/work-review/coaching";
 import { OttoCompanionDrawer } from "../otto/OttoCompanionDrawer";
 import { OttoMarkdown } from "../otto/OttoMarkdown";
 import { OttoMascot } from "../otto/OttoMascot";
 import { OttoCelebration } from "../otto/OttoCelebration";
 import { PageStrip } from "./PhotoEditor";
+import { PhotoChoices } from "./PhotoChoices";
+import { PhotoRecall, type RecallCard } from "./PhotoRecall";
 import "./photo-lesson.css";
 
 export type LessonResponse = {
@@ -50,18 +52,7 @@ function Practice({ part, answer, onAnswer, next, last }: {
   return <section className="wr-question-card">
     <h3>Your turn</h3>
     <div id={promptId}><OttoMarkdown text={part.prompt} /></div>
-    <fieldset className="wr-options" aria-labelledby={promptId}>
-      {part.options.map((text, index) => {
-        const right = finished && index === part.correctIndex;
-        const missed = answer && !right && (index === answer.first || index === answer.final);
-        return <label key={index} data-outcome={right ? "right" : missed ? "miss" : undefined}>
-          <input type="radio" name={promptId} checked={selected === index} disabled={finished || !!missed}
-            onChange={() => setChoice(index)} />
-          <span>{right ? <Check size={17} /> : missed ? <X size={16} /> : "ABCD"[index]}</span>
-          <OttoMarkdown text={text} />
-        </label>;
-      })}
-    </fieldset>
+    <PhotoChoices part={part} promptId={promptId} choice={choice} answer={answer} select={setChoice} />
     {answer && <div className="wr-response" role="status" ref={feedback} tabIndex={-1} data-right={finished && correct}>
       <OttoMascot mood={again ? "curious" : !correct ? "encouraging" : answer.first === selected ? "celebrating" : "cheering"} size={54} />
       <div>
@@ -115,18 +106,30 @@ export default function PhotoLessonPlayer({ lesson, matchedSkill, images, pages,
   const celebrated = useRef(false);
   const [celebration, setCelebration] = useState<"recovery" | "milestone" | null>(null);
   const [parts, setParts] = useState(lesson.parts);
+  const [recall, setRecall] = useState<RecallResults>({});
+  const [round, setRound] = useState<{ cards: RecallCard[]; position: number } | null>(null);
+  const targets = recallTargets(parts, answers, recall);
   const part = parts[step];
-  const coach = step >= 0 && <div className="wr-coaching">
+  const coach = !round && step >= 0 && <div className="wr-coaching">
     <OttoCompanionDrawer key={step} brandedHost={brandedHost} skillId={matchedSkill?.id}
-      {...lessonCoaching({ ...lesson, parts }, step, answers)} />
+      {...lessonCoaching({ ...lesson, parts }, step, answers, recall)} />
     <span>{part ? "Get a hint or try another example." : "Try a personalized game or teach it back."} Your photo stays out of chat.</span>
   </div>;
   useEffect(() => {
     panel.current?.focus({ preventScroll: true });
     panel.current?.scrollIntoView({ block: "start" });
-  }, [step]);
+  }, [step, round?.position]);
+
+  function startRecall(indices: number[]) {
+    // Freeze this round so each answer updates the next review without
+    // reordering the current cards. Always grade the displayed shuffle.
+    const shuffled = replayParts(indices.map(index => parts[index]));
+    setRound({ cards: shuffled.map((item, i) => ({ part: item, source: indices[i] })), position: 0 });
+    setCelebration(null);
+  }
 
   function practiceAgain() {
+    setRecall({});
     setParts(replayParts(parts));
     setCelebration(null);
     setAnswers([]);
@@ -196,19 +199,43 @@ export default function PhotoLessonPlayer({ lesson, matchedSkill, images, pages,
             setStep(step + 1);
           }} />
       </div>
-    </> : <div className="wr-workspace wr-recap">
+    </> : round ? <PhotoRecall key={round.position} card={round.cards[round.position]}
+      position={round.position} count={round.cards.length} exit={() => setRound(null)}
+      record={outcome => setRecall(previous => ({ ...previous, [round.cards[round.position].source]: outcome }))}
+      next={() => setRound(round.position + 1 === round.cards.length ? null : { ...round, position: round.position + 1 })} />
+    : <div className="wr-workspace wr-recap">
       <section>
         <div className="wr-intro">
           <OttoMascot mood="celebrating" size={72} />
           <div><small>Lesson complete</small><h2>{lesson.title}</h2></div>
         </div>
-        <p>You practiced {parts.length} ideas. Open any part to revisit the explanation.</p>
+        <div className="wr-recall-start">
+          <h3><Brain size={20} aria-hidden /> Try from memory</h3>
+          <p>{targets.length ? "Review the questions that took another try or a little help. Answer before revealing the choices."
+            : Object.keys(recall).length ? "You’re caught up. Try the whole set from memory whenever you like."
+            : "You got every part on your first try. See if you can answer before you reveal the choices."}</p>
+          <div className="wr-actions">
+            {targets.length > 0 && <button type="button" className="oc-button oc-button--primary" onClick={() => startRecall(targets)}>
+              {targets.length === 1 ? "Review 1 part" : "Review " + targets.length + " parts"} <ArrowRight size={17} />
+            </button>}
+            {targets.length < parts.length && <button type="button" className={targets.length ? "oc-inline-link" : "oc-button oc-button--primary"}
+              onClick={() => startRecall(parts.map((_, i) => i))}>Recall all {parts.length} parts</button>}
+          </div>
+        </div>
+        <p>Open any part to revisit the explanation.</p>
         {parts.map((item, index) => {
           const first = answers[index].first === item.correctIndex;
           const second = answers[index].final === item.correctIndex;
+          const latest = recall[index];
+          const solved = latest ? latest !== "missed" : second;
           return <details key={index}>
-            <summary>{second ? <CircleCheck size={19} /> : <Lightbulb size={19} />}
-              <span><small>{first ? "First try" : second ? "Got it on the next try" : "Worth revisiting"}</small>{item.title}</span>
+            <summary>{solved ? <CircleCheck size={19} /> : <Lightbulb size={19} />}
+              <span>
+                <small>{first ? "First try" : second ? "Got it on the next try" : latest ? "Missed in lesson" : "Worth revisiting"}</small>
+                {item.title}
+                {latest && <small data-recall={latest}>Recall · {latest === "independent" ? "Correct without the example"
+                  : latest === "guided" ? "Correct with the example" : "Try again"}</small>}
+              </span>
               <ChevronDown size={17} />
             </summary>
             <OttoMarkdown text={item.prompt} />
@@ -217,7 +244,7 @@ export default function PhotoLessonPlayer({ lesson, matchedSkill, images, pages,
           </details>;
         })}
         <div className="wr-actions">
-          <button type="button" className="oc-button oc-button--secondary" onClick={practiceAgain}>Practice again</button>
+          <button type="button" className="oc-button oc-button--secondary" onClick={practiceAgain}>Replay full lesson</button>
           <button type="button" className="oc-inline-link" onClick={chooseAnother ?? restart}>
             {chooseAnother ? "Choose another lesson" : "Study another page"}
           </button>

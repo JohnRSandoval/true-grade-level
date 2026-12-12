@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 import type { PhotoLesson } from "@/lib/outclass/work-review/lesson-contract";
 import { WorkReview } from "./WorkReview";
 import PhotoLessonPlayer from "./PhotoLessonPlayer";
+import { PhotoRecall } from "./PhotoRecall";
+import { PhotoChoices } from "./PhotoChoices";
 import PhotoLessons from "./PhotoLessons";
 import { compressPages } from "./photo";
 
@@ -48,6 +50,38 @@ describe("Photo study", () => {
     expect(await compressPages(images)).toEqual(images);
     await expect(compressPages([...images, ...images])).rejects.toThrow();
     await expect(compressPages(["https://example.test/page.jpg"])).rejects.toThrow();
+  });
+
+  const recallPart = {
+    title: "Find a unit price", explanation: "PRIVATE_EXPLANATION", example: "HIDDEN_EXAMPLE",
+    prompt: "What does one pack cost?", options: ["RIGHT_OPTION", "A", "B", "C"], correctIndex: 0, feedback: "HIDDEN_FEEDBACK",
+  };
+
+  it("opens a recall card with the original part number and no answer cues or chat", () => {
+    const html = renderToStaticMarkup(<PhotoRecall card={{ source: 3, part: recallPart }} position={1} count={2}
+      next={vi.fn()} exit={vi.fn()} record={vi.fn()} />);
+    expect(html).toContain("Recall 2 of 2");
+    expect(html).toContain("Part 4");
+    expect(html).toContain(recallPart.prompt);
+    expect(html).toContain("Show choices");
+    expect(html).toContain("Show worked example");
+    expect(html).toContain("Back to recap");
+    expect(html).toContain("Only your choice is checked");
+    expect(html).not.toMatch(/HIDDEN_|PRIVATE_|RIGHT_OPTION|type="radio"|Ask Otto|<form/);
+  });
+
+  it("keeps the first miss locked without marking the right choice until a final answer", () => {
+    const render = (final: number | null) => renderToStaticMarkup(<PhotoChoices
+      part={recallPart} choice={null} select={vi.fn()} promptId="prompt" answer={{ first: 2, final }} />);
+    const retry = render(null);
+    expect(retry.match(/ disabled=""/g)).toHaveLength(1);
+    expect(retry).toContain('data-outcome="miss"');
+    expect(retry).not.toContain('data-outcome="right"');
+    const corrected = render(0);
+    expect(corrected.match(/ disabled=""/g)).toHaveLength(4);
+    expect(corrected.match(/ checked=""/g)).toHaveLength(1);
+    expect(corrected.match(/data-outcome="right"/g)).toHaveLength(1);
+    expect(render(3).match(/data-outcome="miss"/g)).toHaveLength(2);
   });
 
   it("shows the reading and a correction option before the practice questions", () => {

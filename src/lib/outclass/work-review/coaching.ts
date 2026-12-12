@@ -1,10 +1,28 @@
 import type { PhotoLesson } from "./lesson-contract";
 
 export type PracticeAnswer = { first: number; final: number | null };
+export type RecallOutcome = "independent" | "guided" | "missed";
+export type RecallResults = Readonly<Partial<Record<number, RecallOutcome>>>;
+
+// Keep original indices even when two generated parts share a title.
+export function recallTargets(parts: PhotoLesson["parts"], answers: readonly PracticeAnswer[], recall: RecallResults = {}): number[] {
+  const missed: number[] = [], pending: number[] = [], recovered: number[] = [], guided: number[] = [];
+  parts.forEach(({ correctIndex }, index) => {
+    const attempt = answers[index];
+    if (attempt?.final == null) return;
+    const latest = recall[index];
+    if (latest === "independent") return;
+    if (latest === "missed") missed.push(index);
+    else if (latest === "guided") guided.push(index);
+    else if (attempt.final !== correctIndex) pending.push(index);
+    else if (attempt.first !== correctIndex) recovered.push(index);
+  });
+  return [...missed, ...pending, ...recovered, ...guided];
+}
 
 // Only send generated material and a compact description of learning outcomes.
 // Keep the original page, Otto's reading, notes, answer keys and option text out of chat.
-export function lessonCoaching(lesson: PhotoLesson, step: number, answers: PracticeAnswer[]) {
+export function lessonCoaching(lesson: PhotoLesson, step: number, answers: readonly PracticeAnswer[], recall?: RecallResults) {
   const part = lesson.parts[step];
   if (part) {
     const answered = answers[step]?.final != null;
@@ -24,26 +42,41 @@ export function lessonCoaching(lesson: PhotoLesson, step: number, answers: Pract
     };
   }
   const firstPass: string[] = [], recovered: string[] = [], revisit: string[] = [];
+  const independent: string[] = [], guided: string[] = [], missed: string[] = [];
   lesson.parts.forEach(({ title, correctIndex }, index) => {
     const attempt = answers[index];
     if (attempt?.first === correctIndex) firstPass.push(title);
     else if (attempt?.final === correctIndex) recovered.push(title);
     else if (attempt?.final != null) revisit.push(title);
+
+    // Recall changes what to practice next, never the original score.
+    if (attempt?.final == null) return;
+    const latest = recall?.[index];
+    if (latest === "independent") independent.push(title);
+    else if (latest === "guided") guided.push(title);
+    else if (latest === "missed") missed.push(title);
   });
-  const focus = revisit.length ? revisit : recovered;
+  const hasRecall = independent.length + guided.length + missed.length > 0;
+  const [next] = recallTargets(lesson.parts, answers, recall);
+  const focus = lesson.parts[next]?.title;
   return {
     stage: "result" as const, title: lesson.title,
     correctCount: firstPass.length, totalCount: lesson.parts.length,
     material: [lesson.title, "First try results from ungraded practice.",
       firstPass.length && "Got on first try — " + firstPass.join(", "),
       recovered.length && "Got on retry — " + recovered.join(", "),
-      revisit.length && "Still practicing — " + revisit.join(", "),
+      revisit.length && (hasRecall ? "Missed in the original lesson — " : "Still practicing — ") + revisit.join(", "),
+      hasRecall && "Latest recall results.",
+      independent.length && "Solved independently — " + independent.join(", "),
+      guided.length && "Solved with help — " + guided.join(", "),
+      missed.length && "Still practicing — " + missed.join(", "),
     ].filter(Boolean).join("\n"),
     suggestions: [
-      focus.length ? "Make a new practice game to help me with " + focus[0] + "."
+      focus ? "Make a new practice game to help me with " + focus + "."
+        : hasRecall ? "Make a harder game so I can build on my progress in a new situation."
         : "Make a harder game that uses these skills in new situations.",
       "Let me teach this back. Ask me to explain one step, then check my reasoning.",
-      focus.length ? "Teach the parts I found tricky with different examples in a mini-lesson."
+      focus ? "Teach the parts I found tricky with different examples in a mini-lesson."
         : "Where could I use this outside school?",
     ],
   };

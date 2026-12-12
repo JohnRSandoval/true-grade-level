@@ -127,7 +127,7 @@ export default async function OutclassAdminPage() {
       : <p className="oc-admin-error" role="alert">The overview metrics couldn’t load.</p>}
 
     <section className="oc-admin-section" id="sprint-funnel" aria-labelledby="oc-admin-sprint-funnel">
-      <h2 id="oc-admin-sprint-funnel">Signups after the 3-minute check</h2>
+      <h2 id="oc-admin-sprint-funnel">Signups after the free skill check</h2>
       {funnel.status === "fulfilled" ? <SprintFunnel funnel={funnel.value} />
         : <p className="oc-admin-error" role="alert">The 3-Min Check funnel couldn’t load.</p>}
     </section>

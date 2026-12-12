@@ -68,7 +68,7 @@ it.each([0, 18])("can finish three distinct text-only questions per subject at g
   vi.mocked(createOutclassAdminClient).mockReturnValue(createClient<Database>("https://outclass.test", "test-key", {
     global: { fetch }, auth: { autoRefreshToken: false, persistSession: false },
   }));
-  const now = new Date();
+  const now = new Date("2026-12-01T12:00:00Z");
   const first = await startSprint("a".repeat(64), { action: "start", grade, challengeToken: null }, now);
   const answer = () => {
     const question = attempt.state.question!;
@@ -79,10 +79,20 @@ it.each([0, 18])("can finish three distinct text-only questions per subject at g
   const back = await continueSprint(attempt!, { action: "back", attemptId: first.id, revision: 1 }, now);
   expect(back.progress.question).toEqual(first.question);
   for (let i = 0; i < 18; i++) {
+    // Cross three minutes before the follow-up round, and pause for an hour
+    // on the first extra question. Neither delay should change the budget.
+    if (grade === 0) now.setTime(now.getTime() + (i === 12 ? 3_600_000 : 20_000));
     const { progress } = await answer();
+    expect(progress.total).toBe(18);
+    expect(progress.canFinish).toBe(i >= 11 && i < 17);
+    if (grade === 0 && i === 11) {
+      expect(progress.elapsedSeconds).toBe(240);
+      expect(progress.question).not.toBeNull();
+    }
     expect(progress.completed).toBe(i === 17);
   }
   const result = attempt!.result_json!;
+  expect(result.durationSeconds).toBe(grade === 0 ? 3940 : 0);
   expect(result.correctCount).toBe(grade ? 18 : 0);
   for (const node of nodes) {
     const answers = result.responses.filter(response => response.skill_node_id === node.id);

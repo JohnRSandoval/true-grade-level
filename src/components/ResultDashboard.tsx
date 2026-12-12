@@ -106,7 +106,7 @@ export function ResultDashboard({ map, secondary, mixed, exampleEvidence, second
                 <Link href={deepDivePath} className="oc-button oc-button--primary mt-3">
                   Start the longer check
                 </Link>
-                <p className="mt-2 text-xs text-slate-600">{totalSkills - map.sampled} new questions · about 9 minutes</p>
+                <p className="mt-2 text-xs text-slate-600">{totalSkills - map.sampled} new questions · no time limit</p>
               </div>
             )}
             {!owned && (
@@ -182,7 +182,7 @@ export function ResultDashboard({ map, secondary, mixed, exampleEvidence, second
                 Continue with {totalSkills - map.sampled} new questions
               </Link>
             )}
-            <Link href="/diagnostic" className="text-slate-600 hover:text-blue-800">Retake the 3-minute check</Link>
+            <Link href="/diagnostic" className="text-slate-600 hover:text-blue-800">Retake the skill check</Link>
           </div>
         </>
       )}

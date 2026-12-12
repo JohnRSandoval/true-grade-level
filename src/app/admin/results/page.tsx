@@ -44,7 +44,7 @@ function pageNumber(value: string | undefined): number {
 }
 
 function modeLabel(mode: PilotResultRecord["state"]["mode"]) {
-  return mode === "deep_48" ? "Deep dive" : "3-minute sprint";
+  return mode === "deep_48" ? "Deep dive" : "Quick check";
 }
 
 function completedLabel(completedAt: string | null) {

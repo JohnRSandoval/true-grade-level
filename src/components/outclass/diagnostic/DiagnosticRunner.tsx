@@ -15,6 +15,7 @@ import { OutclassCard } from "../ui/OutclassCard";
 import { TactileButton, TactileLink } from "../ui/TactileButton";
 import { PlotChoices } from "../widgets/MatrixStudy";
 import { SubjectPicker, assessmentLink } from "./SubjectPicker";
+import { ActiveTime } from "./ActiveTime";
 import { DiagnosticReveal } from "./DiagnosticReveal";
 
 import { OttoMascot } from "../otto/OttoMascot";
@@ -33,16 +34,11 @@ interface Props {
   subjects: readonly SubjectOption<OutclassSubjectId>[];
 }
 
-function formatTimer(milliseconds: number) {
-  const seconds = Math.ceil(Math.max(0, milliseconds) / 1000);
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-}
-
 export function DiagnosticRunner({ subject, duration, initial, endpoint, diagnosticPath, brandedHost, dashboard, subjects }: Props) {
   const [view, setView] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [elapsed, setElapsed] = useState(0);
+  const [sinceSync, setSinceSync] = useState(0);
   const latest = useRef(initial);
   const receivedAt = useRef(Date.now());
   const inFlight = useRef(false);
@@ -87,7 +83,7 @@ export function DiagnosticRunner({ subject, duration, initial, endpoint, diagnos
       if (!response.ok || !result.view) throw new Error(result.error || "The diagnostic could not be saved. Try again.");
       latest.current = result.view;
       receivedAt.current = Date.now();
-      setElapsed(0);
+      setSinceSync(0);
       setView(result.view);
       setError("");
       if (!current || result.view.completed !== current.completed) {
@@ -111,8 +107,10 @@ export function DiagnosticRunner({ subject, duration, initial, endpoint, diagnos
   }, [brandedHost, diagnosticPath, duration, endpoint, subject]);
 
   useEffect(() => {
-    if (!view || view.completed || (!view.running && view.breakRemainingMs === null)) return;
-    const interval = window.setInterval(() => setElapsed(Math.max(0, Date.now() - receivedAt.current)), 250);
+    if (!view?.running || view.completed) return;
+    const interval = window.setInterval(() => {
+      setSinceSync(Math.min(DIAGNOSTIC_LEASE_MS, Math.max(0, Date.now() - receivedAt.current)));
+    }, 250);
     return () => window.clearInterval(interval);
   }, [view]);
 
@@ -143,29 +141,21 @@ export function DiagnosticRunner({ subject, duration, initial, endpoint, diagnos
   }, [endpoint, send]);
 
   const item = view?.question;
-  const running = view?.running && elapsed < DIAGNOSTIC_LEASE_MS;
-  const breakRemaining = view?.breakRemainingMs === null || view?.breakRemainingMs === undefined
-    ? null : Math.max(0, view.breakRemainingMs - elapsed);
-  const remaining = view ? view.remainingMs - (view.running ? Math.min(elapsed, DIAGNOSTIC_LEASE_MS) : 0) : 0;
-  const timeUp = remaining <= 0;
+  const running = view?.running && sinceSync < DIAGNOSTIC_LEASE_MS;
+  const onBreak = view?.breakRemainingMs != null;
   const catalogIds = new Set(subjects.map(({ id }) => id));
   const active = view ? [...subjects, ...starterSubjects.filter(({ id }) => !catalogIds.has(id))]
     .filter(({ id }) => view.budget[id] > 0) : subjects;
   const answered = view ? active.reduce((sum, { id }) => sum + view.counts[id], 0) : 0;
 
   useEffect(() => {
-    if (item?.id && running && breakRemaining === null && !document.activeElement?.closest("[data-outclass-item-flag]")) {
+    if (item?.id && running && !onBreak && !document.activeElement?.closest("[data-outclass-item-flag]")) {
       heading.current?.focus({ preventScroll: true });
     }
-  }, [item?.id, running, breakRemaining]);
+  }, [item?.id, running, onBreak]);
 
   useEffect(() => {
-    if (!view || view.completed || !view.running || !timeUp || document.visibilityState !== "visible") return;
-    void send({ action: "tick" });
-  }, [send, timeUp, view]);
-
-  useEffect(() => {
-    if (!item || !running || breakRemaining !== null || busy || remaining <= 0) return;
+    if (!item || !running || onBreak || busy) return;
     const keyboard = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
         || (event.target instanceof Element && event.target.closest("input,textarea,select,[contenteditable],[data-outclass-workpad],[data-outclass-item-flag]"))) return;
@@ -179,7 +169,7 @@ export function DiagnosticRunner({ subject, duration, initial, endpoint, diagnos
     };
     window.addEventListener("keydown", keyboard);
     return () => window.removeEventListener("keydown", keyboard);
-  }, [answered, breakRemaining, busy, item, remaining, running, send]);
+  }, [answered, onBreak, busy, item, running, send]);
 
   if (view?.completed && view.result) return <DiagnosticReveal brandedHost={brandedHost} view={view} dashboard={dashboard} subjects={active} />;
 
@@ -189,8 +179,8 @@ export function DiagnosticRunner({ subject, duration, initial, endpoint, diagnos
       <OutclassCard className="oc-account-card oc-diagnostic-start">
         <div className="oc-assessment-art" aria-hidden="true" />
         <h1>{subject ? outclassSubjectTitle(subjects, subject) : profile?.title} assessment</h1>
-        <p>Plan for up to {duration} minutes. Skip a question if you’re unsure, or pause and finish later.{" "}
-          <a className="oc-inline-link" href={assessmentLink(diagnosticPath, undefined, subject)}>Change time</a>
+        <p>Plan for about {duration} minutes. There’s no time limit. Skip a question if you’re unsure, or pause and finish later.{" "}
+          <a className="oc-inline-link" href={assessmentLink(diagnosticPath, undefined, subject)}>Change length</a>
         </p>
         <SubjectPicker base={diagnosticPath} duration={duration} subjects={subjects} selected={subject} />
         <p>{subject ? "We’ll stay in " + outclassSubjectTitle(subjects, subject) + " and adapt the difficulty after each answer."
@@ -207,7 +197,7 @@ export function DiagnosticRunner({ subject, duration, initial, endpoint, diagnos
   }
 
   const total = active.reduce((sum, { id }) => sum + view.budget[id], 0);
-  const showQuestion = running && breakRemaining === null && !!item;
+  const showQuestion = running && !onBreak && !!item;
 
   return (
     <>
@@ -215,8 +205,8 @@ export function DiagnosticRunner({ subject, duration, initial, endpoint, diagnos
         <div className="oc-diagnostic-hud-top">
           <strong>{showQuestion ? `Question ${Math.min(answered + 1, total)} of ${total}` : `${answered} of ${total} questions completed`}</strong>
           <div className="oc-workpad-hud">
-            <span className="oc-diagnostic-timer" aria-label="Active time remaining">{formatTimer(remaining)} left</span>
-            {item && <WorkpadDrawer questionKey={item.id} mentalMathOnly={item.mentalMathOnly} available={showQuestion && !timeUp} />}
+            <ActiveTime elapsedMs={view.elapsedMs + (view.running ? sinceSync : 0)} />
+            {item && <WorkpadDrawer questionKey={item.id} mentalMathOnly={item.mentalMathOnly} available={showQuestion} />}
           </div>
         </div>
         <div className="oc-diagnostic-segments" aria-label="Subject progress">
@@ -242,17 +232,17 @@ export function DiagnosticRunner({ subject, duration, initial, endpoint, diagnos
               </div>
               <h1 ref={heading} tabIndex={-1}>{item.prompt}</h1>
               {item.exhibit && <StudyFigure key={item.id} exhibit={item.exhibit} />}
-              <PlotChoices key={item.id} question={item} disabled={busy || remaining <= 0}>
+              <PlotChoices key={item.id} question={item} disabled={busy}>
               <div className="oc-diagnostic-answers">
                 {item.options.map((option, index) => (
-                  <TactileButton key={`${item.id}:${index}`} variant="secondary" disabled={busy || remaining <= 0}
+                  <TactileButton key={`${item.id}:${index}`} variant="secondary" disabled={busy}
                     onClick={() => void send({ action: "answer", itemId: item.id, choice: index })}>
                     <kbd>{index + 1}</kbd><span>{option}</span>
                   </TactileButton>
                 ))}
               </div>
               </PlotChoices>
-              <button type="button" className="oc-diagnostic-text-button" disabled={busy || remaining <= 0}
+              <button type="button" className="oc-diagnostic-text-button" disabled={busy}
                 onClick={() => void send({ action: "answer", itemId: item.id, choice: null })}>Skip this question</button>
             </section>
             <div className="oc-diagnostic-controls oc-diagnostic-footer">
@@ -271,16 +261,15 @@ export function DiagnosticRunner({ subject, duration, initial, endpoint, diagnos
         ) : (
           <>
             <OttoMascot mood="encouraging" size={76} />
-            <h1>{breakRemaining === null ? "Assessment paused" : "Take a breather"}</h1>
-            <p>{breakRemaining === null ? "Your answers and active time are saved."
-              : `Your active timer is paused. Continue when the ${formatTimer(breakRemaining)} break is over.`}</p>
+            <h1>{onBreak ? "Take a breather" : "Assessment paused"}</h1>
+            <p>Your answers are saved. Active time is paused until you continue.</p>
             <div className="oc-diagnostic-controls">
-              <TactileButton disabled={busy || (breakRemaining !== null && breakRemaining > 0)}
+              <TactileButton disabled={busy}
                 onClick={() => void send({ action: "resume" })}>
-                {breakRemaining === null ? "Resume assessment" : "Continue assessment"}
+                {onBreak ? "Continue assessment" : "Resume assessment"}
               </TactileButton>
               <TactileLink variant="secondary" href={dashboard}>Dashboard</TactileLink>
-              {breakRemaining === null && <a className="oc-inline-link" href={diagnosticPath}>Choose a different assessment</a>}
+              <a className="oc-inline-link" href={diagnosticPath}>Choose a different assessment</a>
             </div>
           </>
         )}

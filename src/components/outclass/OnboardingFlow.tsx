@@ -223,7 +223,7 @@ export function OnboardingFlow({
       </div>
       <OttoSpeechBubble mood={draft.step === 4 ? "welcome" : "idle"}>{[
         "Where are you learning these days? We can start there.", "What would you like to get out of your skill map?",
-        "Choose up to three subjects you’d like to explore first.", "Pick a time that fits your day. You can pause along the way.",
+        "Choose up to three subjects you’d like to explore first.", "Take your time. You can pause along the way.",
       ][draft.step - 1]}</OttoSpeechBubble>
       <OutclassCard className="oc-onboarding-card">
         {notice === "sprint_unavailable" && <p role="status" className="oc-auth-message">{status}</p>}
@@ -314,11 +314,11 @@ export function OnboardingFlow({
             </>}
 
             {draft.step === 4 && <>
-              <p>Choose how much time you want to spend on your first skill map.</p>
-              <div className="oc-choice-grid" role="group" aria-label="Diagnostic duration">
+              <p>Choose how much to cover on your first skill map. Times are estimates. There’s no time limit.</p>
+              <div className="oc-choice-grid" role="group" aria-label="Estimated assessment time">
                 {durationOptions.map(option => (
                   <Choice key={option.value} checked={draft.duration === option.value} onSelect={() => update({ duration: option.value })}>
-                    <strong>{option.value} min · {option.title}</strong><span>{option.detail}</span>
+                    <strong>{option.title} · About {option.value} min</strong><span>{option.detail}</span>
                   </Choice>
                 ))}
               </div>

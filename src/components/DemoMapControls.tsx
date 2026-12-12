@@ -32,7 +32,7 @@ export function DemoMapControls({ token, versus }: { token: string; versus?: str
           <Users className="h-4 w-4" aria-hidden="true" /> Challenge
         </button>
         <a href={"/api/og?" + new URLSearchParams({ slug: token, download: "1", ...(versus && { vs: versus }) })}
-          download="outclass-3-minute-check.png" aria-label="Download map">
+          download="outclass-skill-map.png" aria-label="Download map">
           <Download className="h-4 w-4" aria-hidden="true" /> Download
         </a>
       </div>

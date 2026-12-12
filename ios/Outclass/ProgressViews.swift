@@ -117,7 +117,7 @@ struct HistoryRows: View {
                 }
             } label: {
                 VStack(alignment: .leading) {
-                    Text("\(record.durationMinutes)-minute skill map").font(.headline)
+                    Text("Skill map · ~\(record.durationMinutes) min estimate").font(.headline)
                     Text(record.completedAt.prefix(10)).font(.subheadline).foregroundStyle(.secondary)
                 }
             }

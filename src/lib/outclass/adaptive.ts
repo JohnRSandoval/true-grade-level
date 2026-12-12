@@ -4,7 +4,6 @@ import { subjectIds } from "./generation/schemas";
 import type { OutclassDiagnosticDuration, OutclassSkillTier, OutclassSubjectId } from "./types";
 
 export const DIAGNOSTIC_LEASE_MS = 25_000;
-export const DIAGNOSTIC_BREAK_MS = 60_000;
 
 const minimumTheta = -3;
 const maximumTheta = 3;
@@ -287,16 +286,17 @@ export function diagnosticClockRunning(clock: DiagnosticClock, nowMs: number): b
   return clock.activeSinceMs !== null && nowMs - clock.activeSinceMs < DIAGNOSTIC_LEASE_MS;
 }
 
-export function elapsedDiagnosticTime(clock: DiagnosticClock, nowMs: number, limitMs: number): number {
+// Count only time covered by a live heartbeat. A disconnected tab stops
+// accumulating time, but an active learner can exceed any preset estimate.
+export function elapsedDiagnosticTime(clock: DiagnosticClock, nowMs: number): number {
   const elapsedSince = clock.activeSinceMs === null ? 0 : Math.max(0, nowMs - clock.activeSinceMs);
-  return Math.min(limitMs, clock.elapsedMs + Math.min(elapsedSince, DIAGNOSTIC_LEASE_MS));
+  return clock.elapsedMs + Math.min(elapsedSince, DIAGNOSTIC_LEASE_MS);
 }
 
 export function settleDiagnosticClock(
-  clock: DiagnosticClock, nowMs: number, limitMs: number, keepRunning: boolean,
+  clock: DiagnosticClock, nowMs: number, keepRunning: boolean,
 ): DiagnosticClock {
-  const elapsedMs = elapsedDiagnosticTime(clock, nowMs, limitMs);
-  return { elapsedMs, activeSinceMs: keepRunning && elapsedMs < limitMs ? nowMs : null };
+  return { elapsedMs: elapsedDiagnosticTime(clock, nowMs), activeSinceMs: keepRunning ? nowMs : null };
 }
 
 export function shouldTakeDiagnosticBreak(duration: OutclassDiagnosticDuration, count: number, previous: number): boolean {

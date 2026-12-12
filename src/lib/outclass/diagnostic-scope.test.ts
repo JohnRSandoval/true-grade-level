@@ -62,7 +62,7 @@ it("restores each focused assessment and the existing mixed session independentl
     const subject = session.runner_state.onlySubject;
     const view = await getDiagnosticView(learner, { duration: 15, subject });
     expect(view).toMatchObject({ id: session.id, revision: session.runner_revision, running: false,
-      remainingMs: 900000 - session.runner_state.clock.elapsedMs });
+      elapsedMs: session.runner_state.clock.elapsedMs, remainingMs: 900000 - session.runner_state.clock.elapsedMs });
     expect(ids.filter(id => view!.budget[id] > 0)).toEqual(subject ? [subject] : ids);
     expect(await performDiagnosticAction(learner, { action: "start", duration: 15, subject })).toEqual(view);
     expect(await getDiagnosticView(learner, { id: session.id })).toEqual(view);

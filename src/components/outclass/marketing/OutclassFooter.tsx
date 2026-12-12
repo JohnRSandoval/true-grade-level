@@ -9,7 +9,7 @@ export function OutclassFooter() {
       { title: "iPhone app", href: marketingPath("/download") },
       { title: "Home", href: marketingPath("/") },
       { title: "How it works", href: marketingPath("/") + "#how-it-works" },
-      { title: "10–60 minute diagnostics", href: marketingPath("/diagnostic") },
+      { title: "Self-paced assessments", href: marketingPath("/diagnostic") },
       { title: "Sign in", href: marketingPath("/login") },
       { title: "Early access", href: marketingPath("/onboarding") },
     ] },
@@ -19,7 +19,7 @@ export function OutclassFooter() {
       { title: "Self-taught builders", href: marketingPath("/for-self-taught") },
     ] },
     { title: "Free tools", links: [
-      { title: "3-Minute True Grade Level Check", href: trueGradeCheckHref("footer-check") },
+      { title: "True Grade Level skill check", href: trueGradeCheckHref("footer-check") },
       { title: "Math for Coding & AI", href: marketingPath("/tools/math-for-coding") },
       { title: "Homeschool ESA funding guide", href: marketingPath("/tools/esa-guide") },
     ] },

@@ -62,15 +62,16 @@ export default async function OutclassDiagnostic({ searchParams }: {
           {unavailable ? <p role="alert">{unavailable}</p> : <>
             <p>Choose one subject for a closer look or check your skills across all subjects.</p>
             <SubjectPicker base={diagnosticPath} subjects={subjects} selected={scope?.id} />
-            <h2 className="oc-assessment-length">How much time do you have?</h2>
-            <p>{scope ? "Each answer helps choose the next " + scope.title + " question. Your other subject estimates stay in place."
-              : "More time lets you explore more topics and check possible gaps."}</p>
+            <h2 className="oc-assessment-length">How much would you like to cover?</h2>
+            <p>Times are estimates. Take as long as you need. {scope
+              ? "Each answer helps choose the next " + scope.title + " question. Your other subject estimates stay in place."
+              : "Longer assessments explore more topics and check possible gaps."}</p>
           </>}
           {!unavailable && <div className="oc-diagnostic-presets">
             {durationOptions.map(option => (
               <TactileLink key={option.value} variant={option.value === 15 ? "primary" : "secondary"}
                 href={assessmentLink(diagnosticPath, option.value, scope?.id)}>
-                {option.value} minutes · {option.title}
+                {option.title} · About {option.value} min
               </TactileLink>
             ))}
           </div>}

@@ -42,13 +42,16 @@ export function DiagnosticRunner({
 
   const applyProgress = useCallback((data: ProgressReply) => {
     if (data.completed) {
+      clockStart.current = null;
       rememberAttempt(key, null);
       setProgress(data);
       router.replace(data.resultPath || `/r/${data.id}`);
       return;
     }
-    clockStart.current = Date.now() - data.elapsedSeconds * 1000;
-    setElapsed(data.elapsedSeconds);
+    // Keep fractional seconds when an answer arrives between two clock ticks.
+    const start = Date.now() - data.elapsedSeconds * 1000;
+    clockStart.current = Math.min(clockStart.current ?? start, start);
+    setElapsed((previous) => Math.max(previous, data.elapsedSeconds));
     setProgress(data);
   }, [key, router]);
 
@@ -58,7 +61,7 @@ export function DiagnosticRunner({
       const saved = attemptId ? null : savedAttempt(key);
       const id = attemptId || saved || crypto.randomUUID();
       rememberAttempt(key, id);
-      let response = await postPilot("/api/sessions", { id, mode, resume, challenge, resumeSaved: Boolean(saved) });
+      let response = await postPilot("/api/sessions", { id, mode, resume, challenge });
       if (response.status === 409 && !attemptId) {
         const fresh = crypto.randomUUID();
         rememberAttempt(key, fresh);
@@ -80,10 +83,17 @@ export function DiagnosticRunner({
   }, [applyProgress, attemptId, challenge, key, mode, resume, retry]);
 
   useEffect(() => {
-    const interval = window.setInterval(() => {
-      if (clockStart.current !== null) setElapsed(Math.floor((Date.now() - clockStart.current) / 1000));
-    }, 1000);
-    return () => window.clearInterval(interval);
+    const tick = () => {
+      if (clockStart.current === null) return;
+      const seconds = Math.floor((Date.now() - clockStart.current) / 1000);
+      setElapsed((previous) => Math.max(previous, seconds));
+    };
+    const interval = window.setInterval(tick, 1000);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", tick);
+    };
   }, []);
 
   const update = useCallback(async (action: { action: "answer"; choice: number } | { action: "back" }) => {

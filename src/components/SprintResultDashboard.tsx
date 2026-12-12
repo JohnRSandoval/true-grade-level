@@ -58,7 +58,7 @@ export function SprintResultDashboard({ map, secondary, owned }: {
   return <>
     <section className="sprint-result-summary oc-card" aria-labelledby="sprint-result-title">
       <div className="sprint-result-overview">
-        <p className="tgl-eyebrow">{owned ? "Check complete" : "3-minute skill check"} · {map.sampled} {map.sampled === 1 ? "question" : "questions"}</p>
+        <p className="tgl-eyebrow">{owned ? "Check complete" : "Adaptive skill check"} · {map.sampled} {map.sampled === 1 ? "question" : "questions"}</p>
         <h1 id="sprint-result-title">{title}</h1>
         <p>{!estimated
           ? "There aren’t enough answers to estimate a grade level yet. Try the check again when you’re ready."
@@ -85,7 +85,7 @@ export function SprintResultDashboard({ map, secondary, owned }: {
       <SprintSkillBreakdown map={map} result={owned.result} />
       <OutclassBridgeCard mode="sprint" slug={owned.id} missed={owned.result.missedCount}
         aced={owned.result.sampled > 0 && owned.result.correctCount === owned.result.sampled} preview={preview} />
-      <Link href="/diagnostic" className="tgl-return">Retake the 3-minute check <ArrowRight size={16} aria-hidden="true" /></Link>
+      <Link href="/diagnostic" className="tgl-return">Retake the skill check <ArrowRight size={16} aria-hidden="true" /></Link>
     </> : <OutclassBridgeCard mode="public" />}
   </>;
 }

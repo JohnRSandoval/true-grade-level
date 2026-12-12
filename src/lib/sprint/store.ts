@@ -11,7 +11,7 @@ type SprintRow = Omit<SprintAttempt, "state" | "result_json" | "public_snapshot"
   public_snapshot: Json | null;
 };
 type SprintUpdate = Partial<Pick<SprintAttempt,
-  "state" | "created_at" | "updated_at" | "completed_at" | "result_json" | "share_token" | "public_snapshot"
+  "state" | "updated_at" | "completed_at" | "result_json" | "share_token" | "public_snapshot"
 >>;
 type SprintDatabase = {
   public: Omit<Database["public"], "Tables"> & {

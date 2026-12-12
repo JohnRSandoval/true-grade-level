@@ -70,17 +70,24 @@ describe("Outclass diagnostic pacing and calibration", () => {
 describe("Outclass diagnostic active clock", () => {
   it("charges active time through the pause event and leaves it unchanged while hidden", () => {
     const clock = { elapsedMs: 3000, activeSinceMs: 1000 };
-    const paused = settleDiagnosticClock(clock, 4000, 600_000, false);
+    const paused = settleDiagnosticClock(clock, 4000, false);
     expect(paused).toEqual({ elapsedMs: 6000, activeSinceMs: null });
-    expect(elapsedDiagnosticTime(paused, 100_000, 600_000)).toBe(6000);
+    expect(elapsedDiagnosticTime(paused, 100_000)).toBe(6000);
     expect(diagnosticClockRunning(paused, 100_000)).toBe(false);
   });
 
-  it("caps stale active time at one lease and honors the duration limit", () => {
+  it("counts only one lease when a heartbeat goes missing", () => {
     const clock = { elapsedMs: 3000, activeSinceMs: 1000 };
     expect(diagnosticClockRunning(clock, 180_000)).toBe(false);
-    expect(elapsedDiagnosticTime(clock, 180_000, 600_000)).toBe(3000 + DIAGNOSTIC_LEASE_MS);
-    expect(settleDiagnosticClock(clock, 180_000, 5000, true)).toEqual({ elapsedMs: 5000, activeSinceMs: null });
+    expect(elapsedDiagnosticTime(clock, 180_000)).toBe(3000 + DIAGNOSTIC_LEASE_MS);
+  });
+
+  it("continues accumulating active time for as long as heartbeats arrive", () => {
+    let clock = { elapsedMs: 0, activeSinceMs: 0 as number | null };
+    for (let now = 9_000; now <= 7_200_000; now += 9_000) {
+      clock = settleDiagnosticClock(clock, now, diagnosticClockRunning(clock, now));
+    }
+    expect(clock).toEqual({ elapsedMs: 7_200_000, activeSinceMs: 7_200_000 });
   });
 
   it("offers one break at each full-spectrum checkpoint before the end", () => {

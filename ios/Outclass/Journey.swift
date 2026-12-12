@@ -302,9 +302,10 @@ final class Journey: ObservableObject {
         throw ServiceError(messages[notice] ?? "Outclass could not complete that step. Please try again.")
     }
 
-    func startDiagnostic() async throws {
-        let next = try api.decode(ResponseView.self, await api.request("diagnostic/session",
-            json: ["action": "start", "duration": desiredMinutes]))
+    func startDiagnostic(subject: String? = nil) async throws {
+        var body: [String: Any] = ["action": "start", "duration": desiredMinutes]
+        if let subject, !subject.isEmpty { body["subject"] = subject }
+        let next = try api.decode(ResponseView.self, await api.request("diagnostic/session", json: body))
         diagnostic = next.view; diagnosisReceived = Date(); screen = .diagnostic
     }
 

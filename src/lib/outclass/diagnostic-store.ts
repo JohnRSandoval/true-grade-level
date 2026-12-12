@@ -10,7 +10,7 @@ import { strandFor } from "./strands";
 import { gradeToPriorTheta } from "./grades";
 import { z } from "zod";
 import {
-  DIAGNOSTIC_BREAK_MS, diagnosticBudgets, diagnosticClockRunning, diagnosticTierRising,
+  diagnosticBudgets, diagnosticClockRunning, diagnosticTierRising,
   elapsedDiagnosticTime, initialDiagnosticTheta, mapSubjects, nextDiagnosticSubject,
   selectAdaptiveItem, settleDiagnosticClock, shouldTakeDiagnosticBreak, subjectEstimates,
   gradeWindow, withinWindow, type DiagnosticResponse, type Evidence,
@@ -219,8 +219,7 @@ async function renderView(db: Admin, row: OutclassDiagnosticSession, state = sta
   ]);
   const recentSubject = responses.findLast(response => response.subject === item?.subject);
   const now = Date.now();
-  const limitMs = row.duration_minutes * 60_000;
-  const elapsedMs = elapsedDiagnosticTime(state.clock, now, limitMs);
+  const elapsedMs = elapsedDiagnosticTime(state.clock, now);
   return {
     id: row.id,
     revision: row.runner_revision,
@@ -228,9 +227,10 @@ async function renderView(db: Admin, row: OutclassDiagnosticSession, state = sta
     budget: diagnosticBudgets(row.duration_minutes, state.focus, state.assessedSubjects, state.onlySubject),
     counts: mapSubjects(subject => responses.filter(response => response.subject === subject).length),
     reportedGrade: state.reportedGrade,
-    remainingMs: limitMs - elapsedMs,
+    elapsedMs,
+    remainingMs: Math.max(0, row.duration_minutes * 60_000 - elapsedMs),
     running: !!item && !completed && diagnosticClockRunning(state.clock, now),
-    breakRemainingMs: state.breakUntilMs === null ? null : Math.max(0, state.breakUntilMs - now),
+    breakRemainingMs: state.breakUntilMs === null ? null : 0,
     completed,
     question: item ? {
       id: item.id, subject: item.subject, prompt: item.payload.prompt, options: diagnosticOrder(item, state, responses.length).map(i => item.payload.options[i]),
@@ -385,18 +385,15 @@ export async function performDiagnosticAction(learner: string, action: Diagnosti
   if (row.status !== "in_progress" || row.runner_revision !== action.revision) return renderView(db, row, state);
 
   const now = Date.now();
-  const limitMs = row.duration_minutes * 60_000;
   const running = diagnosticClockRunning(state.clock, now);
   const responses = getAnswers(row);
-  state.clock = settleDiagnosticClock(state.clock, now, limitMs, running);
-  if (state.clock.elapsedMs >= limitMs) return completeDiagnostic(db, row, state, responses);
+  state.clock = settleDiagnosticClock(state.clock, now, running);
 
   if (action.action === "pause") {
     state.clock.activeSinceMs = null;
     return saveDiagnostic(db, row, state, responses);
   }
   if (action.action === "resume") {
-    if (state.breakUntilMs !== null && state.breakUntilMs > now) return renderView(db, row);
     const item = state.questionId ? await findItem(db, state.questionId) : null;
     if (!item) {
       const evidence = await historyEvidence(db, responses);
@@ -441,7 +438,9 @@ export async function performDiagnosticAction(learner: string, action: Diagnosti
   state.clock.activeSinceMs = Date.now();
   if (shouldTakeDiagnosticBreak(row.duration_minutes, responses.length, state.lastBreakAt)) {
     state.lastBreakAt = responses.length;
-    state.breakUntilMs = state.clock.activeSinceMs + DIAGNOSTIC_BREAK_MS;
+    // Keep the v1 marker. Even a break saved with a future deadline by an
+    // older client can now be resumed immediately.
+    state.breakUntilMs = state.clock.activeSinceMs;
     state.clock.activeSinceMs = null;
   }
   return saveDiagnostic(db, row, state, responses);

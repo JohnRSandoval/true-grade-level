@@ -7,6 +7,7 @@ import type { OutclassSubjectId } from "@/lib/outclass/types";
 import { MasteryHexChart } from "../MasteryHexChart";
 import { OutclassCard } from "../ui/OutclassCard";
 import { TactileLink } from "../ui/TactileButton";
+import { ActiveTime } from "./ActiveTime";
 
 import { OttoMascot } from "../otto/OttoMascot";
 import { OttoCompanionDrawer } from "../otto/OttoCompanionDrawer";
@@ -44,7 +45,7 @@ export function DiagnosticReveal({ view, dashboard, subjects, brandedHost }: {
     return <OutclassCard className="oc-account-card oc-subject-result">
       <header>
         <OttoMascot mood={grade === null ? "encouraging" : "celebrating"} size={78} />
-        <div><small>Assessment complete</small><h1>Your {title} results</h1></div>
+        <div><small>Assessment complete · <ActiveTime elapsedMs={view.elapsedMs} /></small><h1>Your {title} results</h1></div>
       </header>
       <section className="oc-subject-estimate" aria-label="Grade estimate">
         <small>{grade === null ? "No estimate yet" : confidence}</small>
@@ -80,6 +81,7 @@ export function DiagnosticReveal({ view, dashboard, subjects, brandedHost }: {
     <OutclassCard className="oc-account-card oc-diagnostic-results">
       <OttoMascot mood="celebrating" size={86} />
       <h1>Your skill map</h1>
+      <ActiveTime elapsedMs={view.elapsedMs} />
       <p>{estimatedSubjects} of {subjects.length} {subjects.length === 1 ? "subject" : "subjects"} mapped. These starting estimates update as you practice.</p>
       <div className="oc-diagnostic-result-layout">
         <figure className="oc-diagnostic-radar" aria-label="Starting subject levels">

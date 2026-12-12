@@ -1,4 +1,4 @@
-import { awaitingReveal, diagnosticProgress, getPublicSkillMap, isSavedSprintExpired, resultDestination } from "@/lib/pilot-diagnostic";
+import { awaitingReveal, diagnosticProgress, getPublicSkillMap, resultDestination } from "@/lib/pilot-diagnostic";
 import { pilotJson, readPilotBody } from "@/lib/pilot-http";
 import { generateOwnerToken, getPilotOwnerToken, hashOwner, setPilotOwner } from "@/lib/pilot-owner";
 import { ATTEMPT_ID, createPilotAttempt, readOwnedAttempt } from "@/lib/pilot-storage";
@@ -18,12 +18,8 @@ export async function POST(request: Request) {
     const owner = hashOwner(token);
     const existing = await readOwnedAttempt(body.id, owner);
     if (existing) {
-      const now = new Date();
-      if (body.resumeSaved === true && isSavedSprintExpired(existing, now)) {
-        return pilotJson({ error: "This sprint expired after 20 minutes of inactivity." }, 409);
-      }
       return pilotJson({
-        ...diagnosticProgress(existing, now),
+        ...diagnosticProgress(existing, new Date()),
         resultPath: existing.completed_at ? resultDestination(existing) : null,
       });
     }
@@ -32,10 +28,10 @@ export async function POST(request: Request) {
     const prior = mode === "deep_48" && typeof body.resume === "string"
       ? await readOwnedAttempt(body.resume, owner) : null;
     if (body.resume && (!prior?.completed_at || prior.state.mode !== "sprint_12")) {
-      return pilotJson({ error: "This sprint can only be continued in its original browser." }, 404);
+      return pilotJson({ error: "This check can only be continued in its original browser." }, 404);
     }
     if (prior && awaitingReveal(prior)) {
-      return pilotJson({ error: "Open your sprint results before starting the deep dive." }, 409);
+      return pilotJson({ error: "Open your skill map before starting the deep dive." }, 409);
     }
 
     const requestedChallenge = typeof body.challenge === "string" ? body.challenge : null;

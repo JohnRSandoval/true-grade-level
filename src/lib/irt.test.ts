@@ -27,7 +27,7 @@ describe("48-Item Calibrated Question Bank", () => {
   });
 });
 
-describe("Adaptive 3-Minute Sprint Engine", () => {
+describe("Adaptive skill checks", () => {
   it("serves exactly 12 unique items (3 per domain) and steps up on correct, down on incorrect", () => {
     let state = createInitialAdaptiveState("sprint_12");
     const servedIds: string[] = [];

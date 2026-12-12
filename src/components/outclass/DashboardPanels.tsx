@@ -48,7 +48,7 @@ export function ProfilePanel({ settings, email, brandedHost, averageDays, peakDe
 
         <section className="oc-profile-diagnostic" aria-labelledby="oc-profile-diagnostic-heading">
           <h2 id="oc-profile-diagnostic-heading">Assessments</h2>
-          <p>Choose a length to start or resume your assessment.</p>
+          <p>Choose an assessment to start or resume. Times are estimates. Take as long as you need.</p>
           <div className="oc-mastery-durations">
             {durationOptions.map(option => (
               <TactileLink key={option.value} variant="secondary"

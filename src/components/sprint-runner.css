@@ -19,6 +19,12 @@
 .sprint-start .oc-button { min-height: 52px; font-size: 1rem; }
 .sprint-start .oc-button:disabled { opacity: 1; color: #475e90; border-color: #d4e0fb; background: #e0eaff; box-shadow: none; }
 .sprint-start .sprint-start-note { font-size: .855rem; margin-top: 15px; }
+.sprint-optional {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 12px 20px; margin-bottom: 20px; padding: 14px 18px; background: #e7efff; border-radius: 16px;
+}
+.sprint-optional p { flex: 1 1 245px; color: #283e71; font-size: .94rem; line-height: 1.5; }
+.sprint-optional .oc-button { padding-inline: 16px; font-size: .9rem; }
 .sprint-questions, .sprint-message { width: min(100%, 770px); margin-inline: auto; scroll-margin: 16px; }
 .sprint-message { margin-block: 14px; padding: 15px 20px; background: #e4edff; border-radius: 16px; color: #2445ac; }
 .sprint-message[role="alert"] { color: #a12938; background: #ffeaee; }
@@ -68,6 +74,7 @@
   .sprint-start-copy { width: 51%; }
 }
 @media (max-width: 700px) {
+  .sprint-optional .oc-button { width: 100%; }
   .sprint-start.oc-card {
     padding: 0 24px 28px; overflow: hidden; background: white; max-width: 490px; margin: auto; border-radius: 23px;
   }

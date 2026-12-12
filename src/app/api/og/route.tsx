@@ -95,7 +95,7 @@ export async function GET(request: Request) {
   const title = secondary ? "Compare skill maps" : token || ownerId ? "Skill map" : "Find your level in each subject.";
   const caption = secondary
     ? overlay.axes.length ? `Two maps across ${overlay.axes.length} shared subjects.` : "The maps have no subjects in common."
-    : !token && !ownerId ? "See your strengths and what to practice next in about three minutes." : `${primary.sampled} questions across ${primary.axes.length} subjects.`;
+    : !token && !ownerId ? "Take the check at your own pace and see what to practice next." : `${primary.sampled} questions across ${primary.axes.length} subjects.`;
   const strongest = primary.axes.find(axis => axis.id === primary.signal);
 
   return new ImageResponse((
@@ -124,7 +124,7 @@ export async function GET(request: Request) {
     headers: {
       "Cache-Control": "private, no-store",
       "X-Robots-Tag": "noindex",
-      ...(ownerId || query.get("download") === "1" ? { "Content-Disposition": 'attachment; filename="outclass-3-minute-check.png"' } : {}),
+      ...(ownerId || query.get("download") === "1" ? { "Content-Disposition": 'attachment; filename="outclass-skill-map.png"' } : {}),
     },
   });
 }

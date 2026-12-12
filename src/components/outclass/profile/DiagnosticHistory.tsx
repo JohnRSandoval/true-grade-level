@@ -143,7 +143,7 @@ export function DiagnosticHistory({ brandedHost, currentGrades, endpoint = outcl
             <li key={session.id}>
               <button type="button" onClick={() => setActive(session)} aria-haspopup="dialog">
                 <span><time dateTime={session.completedAt}>{completedDate.format(new Date(session.completedAt))}</time>
-                  <small>{session.durationMinutes} min</small></span>
+                  <small>~{session.durationMinutes} min estimate</small></span>
                 <span>
                   <strong>{session.accuracy ? `${Math.round(100 * session.accuracy.correct / session.accuracy.answered)}% accuracy` : "No scored answers"}</strong>
                   {session.peakGrade !== null && <small>Peak {formatGradeEquivalent(session.peakGrade)}</small>}

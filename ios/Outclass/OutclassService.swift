@@ -66,6 +66,7 @@ struct Diagnostic: Decodable, Identifiable {
     }
     let id: String
     let revision, duration, remainingMs: Int
+    let elapsedMs: Int?
     let running, completed: Bool
     let breakRemainingMs: Int?
     let counts, budget: [String: Int]

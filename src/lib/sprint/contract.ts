@@ -102,6 +102,7 @@ export const sprintCommandSchema = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("read"), attemptId: sprintIdSchema }),
   z.strictObject({ action: z.literal("answer"), attemptId: sprintIdSchema, revision, questionId: id, choice }),
   z.strictObject({ action: z.literal("back"), attemptId: sprintIdSchema, revision }),
+  z.strictObject({ action: z.literal("finish"), attemptId: sprintIdSchema, revision }),
   z.strictObject({ action: z.literal("share"), attemptId: sprintIdSchema }),
 ]);
 
@@ -119,7 +120,6 @@ export type SprintProgress = {
   completed: boolean;
   sampled: number;
   total: number;
+  canFinish: boolean;
   elapsedSeconds: number;
-  idleRemainingMs: number;
-  reset?: boolean;
 };

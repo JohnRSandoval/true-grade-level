@@ -7,13 +7,6 @@ import { readLegacyPublicMap, readPublicSnapshot, SHARE_TOKEN } from "./pilot-st
 import type { DiagnosticProgress, PilotAttempt, PilotResultRecord, PublicSkillMap } from "./pilot-types";
 import { getDemoProfiles } from "./storage";
 
-const SPRINT_IDLE_TIMEOUT_MS = 20 * 60 * 1000;
-
-export function isSavedSprintExpired(attempt: PilotAttempt, now: Date): boolean {
-  return !attempt.completed_at && attempt.state.mode === "sprint_12" &&
-    now.getTime() - Date.parse(attempt.state.openedAt) >= SPRINT_IDLE_TIMEOUT_MS;
-}
-
 export function getNextQuestion(attempt: PilotAttempt): CalibratedQuestion | null {
   return selectNextQuestion(buildDeepDiveQueue(attempt.state.responses, attempt.state.mode).initialState);
 }
@@ -32,6 +25,8 @@ export function diagnosticQuestionCount(mode: PilotAttempt["state"]["mode"]): nu
 
 export function diagnosticProgress(attempt: PilotAttempt, now: Date): DiagnosticProgress {
   const question = getNextQuestion(attempt);
+  const end = attempt.completed_at ? Date.parse(attempt.completed_at) : now.getTime();
+  const elapsedSeconds = Math.max(0, Math.floor((end - Date.parse(attempt.created_at)) / 1000));
   return {
     id: attempt.id,
     revision: attempt.version,
@@ -47,7 +42,7 @@ export function diagnosticProgress(attempt: PilotAttempt, now: Date): Diagnostic
       options: optionOrder(attempt, question).map((index) => question.options[index]),
     } : null,
     completed: Boolean(attempt.completed_at),
-    elapsedSeconds: Math.max(0, Math.floor((now.getTime() - Date.parse(attempt.created_at)) / 1000)),
+    elapsedSeconds: attempt.completed_at ? attempt.state.finishedSeconds ?? elapsedSeconds : elapsedSeconds,
   };
 }
 

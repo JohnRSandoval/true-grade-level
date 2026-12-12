@@ -147,19 +147,25 @@ struct LearnDashboard: View {
 }
 
 struct AssessmentLauncher: View {
+    @State private var subject = ""
     @EnvironmentObject private var app: Journey
     let first: Bool
     let close: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Assessment length").font(.headline)
-            Picker("Assessment length", selection: $app.desiredMinutes) {
+            Text("What would you like to cover?").font(.headline)
+            Picker("Subject", selection: $subject) {
+                Text("All subjects").tag("")
+                ForEach(app.subjects) { option in Text(option.title).tag(option.id) }
+            }.pickerStyle(.menu)
+            Text("Times are estimates. Take as long as you need and pause anytime.").font(.subheadline)
+            Picker("Estimated time", selection: $app.desiredMinutes) {
                 ForEach(durations, id: \.self) { Text("\($0) min").tag($0) }
             }.pickerStyle(.segmented)
             NextButton(title: first ? "Start first assessment" : "Start assessment", busy: app.busy) {
                 close()
-                app.perform { try await app.startDiagnostic() }
+                app.perform { try await app.startDiagnostic(subject: subject) }
             }
         }
     }

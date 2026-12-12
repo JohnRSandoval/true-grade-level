@@ -1,16 +1,19 @@
 import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
-import { expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
+import { DIAGNOSTIC_LEASE_MS } from "./adaptive";
 import { createOutclassAdminClient } from "./admin";
 import type { DiagnosticView } from "./diagnostic-contract";
-import { performDiagnosticAction } from "./diagnostic-store";
+import { getDiagnosticView, performDiagnosticAction } from "./diagnostic-store";
 import type { Database, OutclassDiagnosticSession, OutclassItem } from "./types";
 
 vi.mock("server-only", () => ({}));
 vi.mock("./admin", () => ({ createOutclassAdminClient: vi.fn() }));
 vi.mock("./subject-store", () => ({ getOutclassSubjects: () => [{ id: "math", title: "Math" }] }));
 
-it("persists a reversible, server-graded prerequisite path and commits its evidence once", async () => {
+afterEach(() => { vi.restoreAllMocks(); });
+
+function diagnosticFixture() {
   const learner = randomUUID();
   const base = { subject_id: "math", tier: "middle_school", irt_difficulty: -1 };
   const equations = { ...base, id: randomUUID(), grade_equivalent: 7.5, slug: "math-equations", prerequisite_ids: [] };
@@ -73,6 +76,13 @@ it("persists a reversible, server-graded prerequisite path and commits its evide
       sessionId: view.id, choice: right ? choice : (choice + 1) % 4 });
   };
 
+  const send = (view: DiagnosticView, action: "tick" | "pause" | "resume" | "back") =>
+    performDiagnosticAction(learner, { action, sessionId: view.id, revision: view.revision });
+  return { learner, bank, graphs, equations, submit, send, complete, state: () => session!.runner_state };
+}
+
+it("persists a reversible, server-graded prerequisite path and commits its evidence once", async () => {
+  const { learner, bank, graphs, equations, submit, complete, state } = diagnosticFixture();
   const first = await performDiagnosticAction(learner, { action: "start", duration: 10 });
   expect(bank[0].skill_node_id).toBe(graphs.id);
   expect(first.question).not.toHaveProperty("correctIndex");
@@ -86,8 +96,11 @@ it("persists a reversible, server-graded prerequisite path and commits its evide
   const recheck = await submit(back, false);
   const transfer = await submit(recheck, true);
   expect(transfer.question?.prompt).not.toBe(recheck.question?.prompt);
+  state().clock = { elapsedMs: 720_000, activeSinceMs: Date.now() };
   const final = await submit(transfer, true);
   expect(final.completed).toBe(true);
+  expect(final.elapsedMs).toBeGreaterThanOrEqual(720_000);
+  expect(final.running).toBe(false);
   expect(final.result?.scores.math).toMatchObject({
     answered_count: 3, correct_count: 2, sampled_skills: 2, sampled_strands: 2, available_strands: 2,
   });
@@ -96,4 +109,57 @@ it("persists a reversible, server-graded prerequisite path and commits its evide
   ]);
   expect((await submit(transfer, false)).result).toEqual(final.result);
   expect(complete).toHaveBeenCalledTimes(1);
+});
+
+it.each(([10, 15, 30, 60] as const).flatMap(duration =>
+  [undefined, "math" as const].map(subject => ({ duration, subject }))))(
+  "keeps the $duration-minute assessment open across its estimate ($subject)", async ({ duration, subject }) => {
+    const { learner, state, submit, send, complete } = diagnosticFixture();
+    let now = Date.now();
+    vi.spyOn(Date, "now").mockImplementation(() => now);
+    const first = await performDiagnosticAction(learner, { action: "start", duration, subject });
+    const estimate = duration * 60_000;
+    expect(first.elapsedMs).toBe(0);
+    state().clock = { elapsedMs: estimate - 2000, activeSinceMs: now };
+    now += 2000;
+    const tick = await send(first, "tick");
+    expect(tick).toMatchObject({ elapsedMs: estimate, remainingMs: 0, running: true, completed: false });
+    expect(tick.question).toEqual(first.question);
+    now += 6000;
+    const next = await submit(tick, false);
+    expect(next).toMatchObject({ elapsedMs: estimate + 6000, counts: { math: 1 }, running: true });
+    expect(next.budget).toEqual(first.budget);
+    const back = await send(next, "back");
+    expect(back.question).toEqual(first.question);
+    expect(back.elapsedMs).toBe(next.elapsedMs);
+    const skipped = await performDiagnosticAction(learner, { action: "answer", choice: null, itemId: back.question!.id,
+      sessionId: back.id, revision: back.revision });
+    expect(skipped.counts.math).toBe(1);
+    now += 3000;
+    const paused = await send(skipped, "pause");
+    expect(paused).toMatchObject({ running: false, elapsedMs: estimate + 9000 });
+    now += 86_400_000;
+    expect(await getDiagnosticView(learner, { duration, subject })).toEqual(paused);
+    const resumed = await send(paused, "resume");
+    expect(resumed.question).toEqual(skipped.question);
+    expect(resumed).toMatchObject({ running: true, elapsedMs: paused.elapsedMs, completed: false });
+    now += 120_000;
+    const idle = await send(resumed, "tick");
+    expect(idle).toMatchObject({ running: false, elapsedMs: paused.elapsedMs + DIAGNOSTIC_LEASE_MS, completed: false });
+    expect(complete).not.toHaveBeenCalled();
+  },
+);
+
+it("allows immediate resume of a legacy break at the former time limit", async () => {
+  const { learner, state, send, complete } = diagnosticFixture();
+  const now = Date.now();
+  vi.spyOn(Date, "now").mockReturnValue(now);
+  const first = await performDiagnosticAction(learner, { action: "start", duration: 60 });
+  state().clock = { elapsedMs: 3_600_000, activeSinceMs: null };
+  state().breakUntilMs = now + 60_000;
+  const paused = await getDiagnosticView(learner, { id: first.id });
+  expect(paused).toMatchObject({ running: false, breakRemainingMs: 0 });
+  const resumed = await send(paused!, "resume");
+  expect(resumed).toMatchObject({ running: true, elapsedMs: 3_600_000, breakRemainingMs: null, question: first.question });
+  expect(complete).not.toHaveBeenCalled();
 });

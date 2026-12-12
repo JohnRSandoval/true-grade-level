@@ -108,9 +108,13 @@ struct DiagnosticView: View {
                         QuestionToolsButton().id(question.id)
                     }
                     TimelineView(.periodic(from: .now, by: 1)) { context in
-                        let elapsed = v.running ? context.date.timeIntervalSince(app.diagnosisReceived) : 0
-                        let seconds = max(0, Int(ceil(Double(v.remainingMs) / 1000 - elapsed)))
-                        Text(String(format: "%d:%02d", seconds / 60, seconds % 60)).font(.footnote.monospacedDigit())
+                        let active = v.running && !v.completed && v.breakRemainingMs == nil
+                        let delta = active ? min(25, max(0, context.date.timeIntervalSince(app.diagnosisReceived))) : 0
+                        let base = v.elapsedMs ?? max(0, v.duration * 60_000 - v.remainingMs)
+                        let seconds = Int(Double(base) / 1000 + delta)
+                        let time = String(format: "%d:%02d", seconds / 60, seconds % 60)
+                        Label(time, systemImage: "stopwatch").font(.footnote.monospacedDigit())
+                            .accessibilityLabel("Active time, \(seconds / 60) minutes and \(seconds % 60) seconds")
                     }
                 }
                 ProgressView(value: Double(v.counts.values.reduce(0,+)), total: Double(max(1, v.budget.values.reduce(0,+))))
@@ -119,18 +123,15 @@ struct DiagnosticView: View {
                     VStack(alignment: .leading, spacing: 16) {
                         if v.completed {
                             PageTitle(title: "Your map is ready.", description: "Here’s where this assessment placed your skills.")
-                            let grades = v.result?.scores.mapValues(\.grade_equivalent) ?? [:]
-                            MasteryRadar(grades: grades, subjects: app.subjects)
+                            let grades = v.result?.scores.filter { (v.budget[$0.key] ?? 0) > 0 }.mapValues(\.grade_equivalent) ?? [:]
+                            if grades.count > 1 { MasteryRadar(grades: grades, subjects: app.subjects) }
                             GradeList(grades: grades)
                             NextButton(title: "Back to learning") { leave() }
                         } else if !v.running || v.breakRemainingMs != nil {
                             PageTitle(title: v.breakRemainingMs != nil ? "Time for a breather." : "Assessment paused.",
                                       description: "Your answers are saved. Continue when you’re ready.")
-                            TimelineView(.periodic(from: .now, by: 1)) { context in
-                                let left = max(0, Int(ceil(Double(v.breakRemainingMs ?? 0) / 1000 - context.date.timeIntervalSince(app.diagnosisReceived))))
-                                NextButton(title: left > 0 ? "Break · \(left)s" : "Resume assessment") {
-                                    app.perform { try await app.diagnosticAction("resume") }
-                                }.disabled(left > 0)
+                            NextButton(title: "Resume assessment", busy: app.busy) {
+                                app.perform { try await app.diagnosticAction("resume") }
                             }
                         } else if let q = v.question {
                             Label(q.subject.capitalized, systemImage: subjectIcons[q.subject] ?? "book")

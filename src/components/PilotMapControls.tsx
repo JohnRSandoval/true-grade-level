@@ -70,7 +70,7 @@ export function PilotMapControls({
               className="oc-button oc-button--secondary">Create share link</button>
           )}
           <a href={"/api/og?" + new URLSearchParams({ private: id, ...(versus && { vs: versus }) })}
-            download="outclass-3-minute-check.png"
+            download="outclass-skill-map.png"
             onClick={() => trackPilot(id, "card_request")}
             className="rounded-xl px-3 py-2 text-blue-700 hover:text-blue-900">Download map</a>
         </div>

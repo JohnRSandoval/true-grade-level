@@ -14,7 +14,7 @@ export function ImportedSprintBaseline({ responses, bridge, brandedHost }: {
     <section className="oc-imported-baseline" aria-labelledby="oc-imported-baseline-title">
       <div className="oc-imported-baseline-summary">
         <div>
-          <h2 id="oc-imported-baseline-title"><Check size={19} aria-hidden="true" /> 3-minute check saved</h2>
+          <h2 id="oc-imported-baseline-title"><Check size={19} aria-hidden="true" /> Skill check saved</h2>
           <p>Your results are now part of your skill map.</p>
         </div>
         {bridge && <TactileLink href={dashboardLessonPath(bridge, brandedHost)}>

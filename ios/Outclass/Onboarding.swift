@@ -39,13 +39,13 @@ struct SetupView: View {
     @EnvironmentObject var app: Journey
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let titles = ["Where are you learning?", "Let’s place your starting point.", "What brings you here?",
-                          "Pick your focus subjects.", "How much time do you have?"]
+                          "Pick your focus subjects.", "How much would you like to cover?"]
     private let prompts = ["Let’s start with your school.", "Where should we begin?", "What would you like to work on?",
                            "Pick a few favorites.", "We’ll go at your pace."]
     private let descriptions = ["Your school setting helps us choose the first questions.",
         "Your answers can take your map above or below your current grade.",
         "Choose the goal you’d like your map to support.", "Choose one to three subjects for your first skill map.",
-        "A longer assessment gives you a more detailed starting map."]
+        "Times are estimates. Take as long as you need and pause anytime."]
     var body: some View {
         VStack(spacing: 0) {
             ProgressTrail(step: app.draft.step) {
@@ -117,7 +117,7 @@ struct SetupView: View {
             }
         default:
             ForEach(Array(durations.enumerated()), id: \.offset) { index, minutes in
-                ChoiceCard(title: "\(minutes) minutes", detail: ["Quick look", "Standard skill map", "Deep map", "Full spectrum"][index],
+                ChoiceCard(title: "About \(minutes) minutes", detail: ["Quick look", "Standard skill map", "Deep map", "Full spectrum"][index],
                            icon: ["bolt.fill", "map.fill", "binoculars.fill", "globe.americas.fill"][index],
                            tint: accentPalette[index], selected: app.draft.minutes == minutes) { app.draft.minutes = minutes }
             }

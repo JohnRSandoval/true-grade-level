@@ -17,10 +17,6 @@ import { SPRINT_SHARE_TOKEN, type SprintAnswer, type SprintAttempt, type SprintC
 } from "./contract";
 import { createSprint, readOpenSprint, readOwnedSprint, readPublicSprint, updateSprint } from "./store";
 
-const sprintStaleMs = 20 * 60_000;
-const sprintBudgetMs = 180_000;
-const optionalQuestionMs = 12_000;
-
 export class SprintError extends Error {
   constructor(readonly status: number, message: string) {
     super(message);
@@ -31,15 +27,17 @@ function elapsedMs(attempt: SprintAttempt, now: Date) {
   return Math.max(0, (attempt.completed_at ? Date.parse(attempt.completed_at) : now.getTime()) - Date.parse(attempt.created_at));
 }
 
-export function optionalSprintProbes(subjects: number, elapsed: number) {
-  return Math.min(subjects, Math.max(0, Math.floor((sprintBudgetMs - elapsed) / optionalQuestionMs)));
+function canFinish(state: SprintState) {
+  return state.responses.length >= state.subjects.length * 2 && state.responses.some(item => item.correct !== null);
 }
 
 function totalQuestions(state: SprintState) {
-  return state.subjects.length * 2 + (state.extraQuestions ?? 0);
+  // Two core questions and one optional follow-up per subject. An old
+  // in-progress attempt may have fewer extras assigned based on its pace.
+  return state.subjects.length * 3;
 }
 
-export function sprintProgress(attempt: SprintAttempt, now: Date, reset = false): SprintProgress {
+export function sprintProgress(attempt: SprintAttempt, now: Date): SprintProgress {
   const { question } = attempt.state;
   return {
     id: attempt.id,
@@ -50,10 +48,9 @@ export function sprintProgress(attempt: SprintAttempt, now: Date, reset = false)
     } : null,
     completed: Boolean(attempt.completed_at),
     sampled: attempt.state.responses.length,
-    total: totalQuestions(attempt.state),
+    total: attempt.completed_at ? attempt.state.responses.length : totalQuestions(attempt.state),
+    canFinish: !attempt.completed_at && canFinish(attempt.state),
     elapsedSeconds: Math.floor(elapsedMs(attempt, now) / 1000),
-    idleRemainingMs: attempt.completed_at ? 0 : Math.max(0, sprintStaleMs - (now.getTime() - Date.parse(attempt.updated_at))),
-    ...(reset && { reset: true }),
   };
 }
 
@@ -82,7 +79,7 @@ export function scoreSprint(state: SprintState, durationMs: number): SprintResul
 
 async function nextQuestion(attemptId: string, state: SprintState): Promise<SprintQuestion | null> {
   const db = createOutclassAdminClient();
-  if (!db) throw new SprintError(503, "The 3-minute check is temporarily unavailable.");
+  if (!db) throw new SprintError(503, "The skill check is temporarily unavailable.");
   const active = new Set(state.subjects.map(subject => subject.id));
   const perSubject = state.responses.length < state.subjects.length * 2 ? 2 : 3;
   const budget = mapSubjects(subject => active.has(subject) ? perSubject : 0);
@@ -131,14 +128,10 @@ async function nextQuestion(attemptId: string, state: SprintState): Promise<Spri
 async function newSprintState(id: string, grade: number, challengeToken: string | null): Promise<SprintState> {
   const subjects = assessmentSubjects(await getOutclassSubjects());
   if (!subjects.length) throw new SprintError(503, "No subjects are available for this check.");
-  const state: SprintState = { grade, challengeToken, subjects, question: null, responses: [], extraQuestions: null };
+  const state: SprintState = { grade, challengeToken, subjects, question: null, responses: [], extraQuestions: subjects.length };
   const question = await nextQuestion(id, state);
   if (!question) throw new SprintError(503, "No questions are available at this level.");
   return { ...state, question };
-}
-
-function isIdle(attempt: SprintAttempt, now: Date) {
-  return !attempt.completed_at && now.getTime() - Date.parse(attempt.updated_at) >= sprintStaleMs;
 }
 
 async function currentAttempt(attempt: SprintAttempt) {
@@ -147,18 +140,11 @@ async function currentAttempt(attempt: SprintAttempt) {
   return latest;
 }
 
-async function resetSprint(attempt: SprintAttempt, now: Date) {
-  const state = await newSprintState(attempt.id, attempt.state.grade, attempt.state.challengeToken);
-  const timestamp = now.toISOString();
-  const updated = await updateSprint(attempt, { state, created_at: timestamp, updated_at: timestamp });
-  return updated ? sprintProgress(updated, now, true) : sprintProgress(await currentAttempt(attempt), now);
-}
-
 export async function startSprint(
   owner: string, { grade, challengeToken }: Extract<SprintCommand, { action: "start" }>, now: Date,
 ) {
   const open = await readOpenSprint(owner);
-  if (open) return isIdle(open, now) ? resetSprint(open, now) : sprintProgress(open, now);
+  if (open) return sprintProgress(open, now);
   if (challengeToken) {
     const challenge = SPRINT_SHARE_TOKEN.test(challengeToken)
       ? await readPublicSprint(challengeToken) : await getPublicSkillMap(challengeToken);
@@ -180,9 +166,8 @@ function readPrevious(answer: SprintAnswer): SprintQuestion {
 }
 
 export async function continueSprint(attempt: SprintAttempt, input: Extract<SprintCommand, {
-  action: "read" | "answer" | "back";
+  action: "read" | "answer" | "back" | "finish";
 }>, now: Date) {
-  if (isIdle(attempt, now)) return { progress: await resetSprint(attempt, now), stale: false };
   const state = attempt.state;
   if (input.action === "read") return { progress: sprintProgress(attempt, now), stale: false };
   if (attempt.completed_at || input.revision !== attempt.version
@@ -196,6 +181,11 @@ export async function continueSprint(attempt: SprintAttempt, input: Extract<Spri
     return updated ? { progress: sprintProgress(updated, now), stale: false }
       : { progress: sprintProgress(await currentAttempt(attempt), now), stale: true };
   };
+  if (input.action === "finish") {
+    if (!canFinish(state)) throw new SprintError(400, "Complete the first round and answer at least one question before finishing.");
+    const next = { ...state, question: null };
+    return save(next, scoreSprint(next, elapsedMs(attempt, now)));
+  }
   if (input.action === "back") {
     const previous = state.responses.at(-1);
     return previous ? save({ ...state, responses: state.responses.slice(0, -1), question: readPrevious(previous) })
@@ -211,9 +201,7 @@ export async function continueSprint(attempt: SprintAttempt, input: Extract<Spri
   };
   const responses = [...state.responses, response];
   const elapsed = elapsedMs(attempt, now);
-  const extraQuestions = state.extraQuestions ?? (responses.length >= state.subjects.length * 2
-    ? optionalSprintProbes(state.subjects.length, elapsed) : null);
-  const next = { ...state, responses, extraQuestions, question: null };
+  const next = { ...state, responses, extraQuestions: state.subjects.length, question: null };
   if (responses.length >= totalQuestions(next)) return save(next, scoreSprint(next, elapsed));
   const question = await nextQuestion(attempt.id, next);
   return question ? save({ ...next, question }) : save(next, scoreSprint(next, elapsed));

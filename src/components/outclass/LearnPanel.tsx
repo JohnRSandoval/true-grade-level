@@ -68,7 +68,7 @@ export function LearnPanel({ goal, canReviewWork, plan, name, path, bridges, poi
             ? "Update your skill map with a fresh assessment to get new lesson recommendations."
             : "Answer a few questions to get lessons that match your skills."}</p>
           <div className="oc-hero-meta">
-            <span><Clock3 size={16} aria-hidden="true" /> {bridge ? "About " + lessonMinutes[bridge.widget] : mission ? "About 4" : 15} min</span>
+            <span><Clock3 size={16} aria-hidden="true" /> {bridge ? "About " + lessonMinutes[bridge.widget] : mission ? "About 4" : "About 15"} min</span>
             {!mission && <span><Zap size={16} aria-hidden="true" /> {bridge ? "10+ XP" : "25+ XP"}</span>}
           </div>
           <TactileLink href={bridge ? dashboardLessonPath(bridge, brandedHost) : mission ? missionPath(mission, brandedHost) : outclassPath("/diagnostic", brandedHost)}>
@@ -135,7 +135,7 @@ export function LearnPanel({ goal, canReviewWork, plan, name, path, bridges, poi
         {points && <ProgressionChart points={points} />}
         <section className="oc-plan-assessment">
           <h2>{hasBaseline ? "Update your skill map" : "Choose an assessment"}</h2>
-          <p>{hasBaseline ? "See how your skills have changed. Choose a length to start or resume an assessment." : "Pick a shorter session or spend more time on each subject for a more detailed map."}</p>
+          <p>{hasBaseline ? "Start or resume an assessment to see how your skills have changed." : "Longer assessments cover more skills."} Times are estimates. There’s no time limit.</p>
           <select className="oc-study-scope" aria-label="Choose assessment subject" value={subject} onChange={e => setSubject(e.target.value)}>
             <option value="">All subjects</option>
             {subjects.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}

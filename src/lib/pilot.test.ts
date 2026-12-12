@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { diagnosticProgress, getExampleResult, getNextQuestion, isSavedSprintExpired, makeShareSnapshot, optionOrder, resultEvidence, rewindDiagnosticAttempt, scoreAttempt } from "./pilot-diagnostic";
+import { diagnosticProgress, getExampleResult, getNextQuestion, makeShareSnapshot, optionOrder, resultEvidence, rewindDiagnosticAttempt, scoreAttempt } from "./pilot-diagnostic";
 import { lessonView, recordLessonAnswer } from "./pilot-lesson";
 import { parseMarketingSignup, saveMarketingSignup } from "./pilot-marketing";
 import { makeAnswerReview, parseReportEmail } from "./pilot-report";
@@ -21,15 +21,15 @@ function newAttempt(): PilotAttempt {
 }
 
 describe("pilot evidence and sharing", () => {
-  it("only expires saved unfinished sprints after 20 minutes without answer activity", () => {
+  it("counts elapsed time until completion and preserves it for legacy results", () => {
     const attempt = newAttempt();
-    const justBefore = new Date("2026-11-30T20:19:59.999Z");
-    const timeout = new Date("2026-11-30T20:20:00.000Z");
-    expect(isSavedSprintExpired(attempt, justBefore)).toBe(false);
-    expect(isSavedSprintExpired(attempt, timeout)).toBe(true);
-    expect(isSavedSprintExpired({ ...attempt, state: { ...attempt.state, openedAt: justBefore.toISOString() } }, timeout)).toBe(false);
-    expect(isSavedSprintExpired({ ...attempt, completed_at: start.toISOString() }, timeout)).toBe(false);
-    expect(isSavedSprintExpired({ ...attempt, state: { ...attempt.state, mode: "deep_48" } }, timeout)).toBe(false);
+    const later = new Date(start.getTime() + 86_400_000);
+    expect(diagnosticProgress(attempt, start).elapsedSeconds).toBe(0);
+    expect(diagnosticProgress(attempt, later).elapsedSeconds).toBe(86_400);
+    attempt.completed_at = new Date(start.getTime() + 3_600_800).toISOString();
+    expect(diagnosticProgress(attempt, later).elapsedSeconds).toBe(3600);
+    attempt.state.finishedSeconds = 3601;
+    expect(diagnosticProgress(attempt, later).elapsedSeconds).toBe(3601);
   });
 
   it("presents the same shuffled options on reload and varies the correct position across attempts", () => {

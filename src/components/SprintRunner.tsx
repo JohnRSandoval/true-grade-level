@@ -65,10 +65,9 @@ export function SprintRunner({ challengeToken, attemptId }: { challengeToken: st
       }
       rememberCheck(data.id);
       receivedAt.current = Date.now();
-      setClock(data.elapsedSeconds);
+      setClock(current => Math.max(current, data.elapsedSeconds));
       setProgress(data);
-      if (data.reset) setNotice("Your check restarted after 20 minutes of inactivity.");
-      else if (response.status === 409) setNotice("The check changed in another tab. Continue from this question.");
+      if (response.status === 409) setNotice("The check changed in another tab. Continue from this question.");
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "The check could not save your progress. Try again.");
     } finally {
@@ -93,14 +92,17 @@ export function SprintRunner({ challengeToken, attemptId }: { challengeToken: st
 
   useEffect(() => {
     if (!progress || progress.completed) return;
-    const timer = window.setInterval(() =>
-      setClock(progress.elapsedSeconds + Math.floor((Date.now() - receivedAt.current) / 1000)), 1000);
-    const expiry = window.setTimeout(() => void send({ action: "read", attemptId: progress.id }), progress.idleRemainingMs + 250);
+    const tick = () => {
+      const elapsed = progress.elapsedSeconds + Math.floor((Date.now() - receivedAt.current) / 1000);
+      setClock(current => Math.max(current, elapsed));
+    };
+    const timer = window.setInterval(tick, 1000);
+    document.addEventListener("visibilitychange", tick);
     return () => {
       window.clearInterval(timer);
-      window.clearTimeout(expiry);
+      document.removeEventListener("visibilitychange", tick);
     };
-  }, [progress, send]);
+  }, [progress]);
 
   const question = progress?.question;
 
@@ -120,9 +122,9 @@ export function SprintRunner({ challengeToken, attemptId }: { challengeToken: st
       {!progress && (
         <div className="sprint-start oc-card">
           <div className="sprint-start-copy">
-            <span className="tgl-eyebrow"><Timer size={18} aria-hidden="true" />3-minute skill check</span>
+            <span className="tgl-eyebrow"><Timer size={18} aria-hidden="true" />Adaptive skill check · No time limit</span>
             <h1>Where should we start?</h1>
-            <p>Choose your grade so we can pick the first questions. The difficulty adjusts as you go.</p>
+            <p>Choose your starting grade. Try two questions per subject at your own pace, then finish or try an extra question in each subject.</p>
             {challengeToken && <p>Finish the check to compare your map with your friend’s.</p>}
             <form className="sprint-start-form" onSubmit={start}>
               <label htmlFor="sprint-grade">Starting grade</label>
@@ -145,18 +147,26 @@ export function SprintRunner({ challengeToken, attemptId }: { challengeToken: st
                 {!restoring && !busy && <ArrowRight aria-hidden="true" size={18} />}
               </button>
             </form>
-            <p className="sprint-start-note">No account needed. You can skip any question.</p>
+            <p className="sprint-start-note">No account needed. You can skip questions. Your speed won’t affect your scores.</p>
           </div>
         </div>
       )}
       {progress && question && (
         <CheckQuestion id={question.id} subject={question.subjectTitle} prompt={question.prompt}
-          options={question.options} sampled={progress.sampled} total={progress.total}
+          options={question.options} sampled={progress.sampled} total={progress.total} fixedLength
           seconds={clock} busy={busy} onAnswer={answer} onSkip={() => answer(null)}
           onBack={() => void send({ action: "back", attemptId: progress.id, revision: progress.revision })}
           tools={question.mentalMathOnly
             ? <span className="sprint-mental">Mental math</span>
-            : <WorkpadDrawer questionKey={question.id} available />} />
+            : <WorkpadDrawer questionKey={question.id} available />}>
+          {progress.canFinish && <div className="sprint-optional">
+            <p>You can see your map now or answer the remaining questions for a closer estimate.</p>
+            <button type="button" className="oc-button oc-button--secondary" disabled={busy}
+              onClick={() => void send({ action: "finish", attemptId: progress.id, revision: progress.revision })}>
+              Finish and see my map <ArrowRight size={17} aria-hidden />
+            </button>
+          </div>}
+        </CheckQuestion>
       )}
       {progress?.completed && <p className="sprint-message" role="status">Loading your skill map…</p>}
       {error && <p className="sprint-message" role="alert">{error}</p>}

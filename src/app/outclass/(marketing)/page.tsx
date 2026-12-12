@@ -16,7 +16,7 @@ export const metadata = outclassMetadata({ title: "Learn from what you already k
 const faq = [
   { question: "Who is Outclass for?", answer: "Outclass covers skills from kindergarten through College Year 6. You can start from a school grade or choose out of school. Your starting point can differ by subject." },
   { question: "Can I turn my homework into a lesson?", answer: "Independent learners in high school and beyond can choose up to five photos. Otto groups pages by subject and creates a lesson with new examples and practice questions for each group. Remove identifying details before sharing." },
-  { question: "How long does the first assessment take?", answer: "Choose one subject or all six, then pick 10, 15, 30, or 60 minutes. A short assessment gives you an early estimate. Longer sessions give you more chances to show what you know across subjects." },
+  { question: "How long does the first assessment take?", answer: "Choose one subject or all six. Assessments take about 10, 15, 30, or 60 minutes depending on how much you want to cover. There’s no time limit. Pause and come back whenever you like." },
   { question: "Can learners under 13 use Outclass?", answer: "Guardian-managed setup requires approval from a parent or guardian before the learner can begin. Availability depends on early-access enrollment." },
   { question: "How does Outclass fit alongside school or a chatbot?", answer: "A class usually follows a shared timetable. A chat can help you practice a topic you choose. Outclass finds gaps by subject, suggests a lesson based on a strength you already have, and schedules a review to see what stuck." },
   { question: "What does it cost?", answer: "Outclass is free during early access. You don’t need a credit card." },
@@ -29,8 +29,8 @@ const steps = [
 ];
 
 const tools = [
-  { subject: "math", title: "3-minute skill check", href: trueGradeCheckHref("home-check"),
-    copy: "Answer 12 questions for a first look at your grade level by subject." },
+  { subject: "math", title: "Adaptive skill check", href: trueGradeCheckHref("home-check"),
+    copy: "Try 12 questions at your own pace, with optional follow-ups to refine your estimates." },
   { subject: "engineering", title: "Math for coding & AI", href: marketingPath("/tools/math-for-coding"),
     copy: "Choose a coding goal and check which math skills you’ll need." },
   { subject: "reading", title: "Homeschool ESA guide", href: marketingPath("/tools/esa-guide"),
@@ -146,7 +146,7 @@ export default function OutclassHome() {
           <div>
             <TactileLink href={start}>Map your skills <ArrowRight size={17} aria-hidden="true" /></TactileLink>
             <TactileLink variant="secondary" href={trueGradeCheckHref("home-check")}>
-              Take the free 3-minute check
+              Take the free skill check
             </TactileLink>
           </div>
         </div>

@@ -21,7 +21,7 @@ export default function DownloadPage() {
   const enrollment = outclassEnrollment();
   const signup = enrollment.publicEmail || enrollment.google || (enrollment.apple && appleWebConfigured);
   const web = signup ? marketingPath("/onboarding?ref=ios-download") : trueGradeCheckHref("ios-download");
-  const webLabel = signup ? "Start learning on the web" : "Take the free 3-minute check";
+  const webLabel = signup ? "Start learning on the web" : "Take the free skill check";
   return <main className="oc-download oc-width">
     <div className="oc-download-copy">
       <p className="oc-download-platform"><Smartphone size={17} /> Outclass for iPhone</p>

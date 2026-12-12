@@ -56,8 +56,11 @@ export type DiagnosticView = {
   budget: SubjectRecord<number>;
   counts: SubjectRecord<number>;
   reportedGrade: number | null;
+  elapsedMs: number;
+  /** @deprecated Estimate only, retained for older native clients. */
   remainingMs: number;
   running: boolean;
+  /** A non-null value indicates a suggested break. Resume is always available. */
   breakRemainingMs: number | null;
   completed: boolean;
   question: {

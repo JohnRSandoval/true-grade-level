@@ -53,7 +53,7 @@ export function SprintImportSetup({
     <main className="oc-onboarding oc-sprint-setup">
       <div className="oc-sprint-import-banner">
         <Check size={19} aria-hidden="true" />
-        <span>Importing your 3-minute skill map{peak && <> <small>Peak: {peak.title} · {formatGradeEquivalent(peak.grade)}</small></>}</span>
+        <span>Importing your skill map{peak && <> <small>Peak: {peak.title} · {formatGradeEquivalent(peak.grade)}</small></>}</span>
       </div>
       <OutclassCard className="oc-onboarding-card oc-sprint-setup-card">
         <h1>{email ? "Save your sprint baseline" : "Save your map"}</h1>

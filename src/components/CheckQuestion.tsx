@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeft, ChevronRight, Clock3 } from "lucide-react";
-import { useEffect, useRef, type ReactNode } from "react";
+import React, { useEffect, useRef, type ReactNode } from "react";
 import "./sprint-runner.css";
 
 type Props = {
@@ -21,6 +21,12 @@ type Props = {
   onBack: () => void;
   onSkip?: () => void;
 };
+
+function elapsedTime(seconds: number) {
+  const minutes = Math.floor(seconds / 60);
+  const mm = minutes >= 60 ? `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}` : minutes;
+  return `${mm}:${String(seconds % 60).padStart(2, "0")}`;
+}
 
 export function CheckQuestion({
   id, subject, skill, prompt, options, sampled, total, fixedLength, seconds, busy, tools, children,
@@ -51,8 +57,8 @@ export function CheckQuestion({
       {children}
       <div className="sprint-check-top">
         <strong>Question {sampled + 1}{fixedLength && ` of ${total}`}</strong>
-        <span className="sprint-clock" role="timer" aria-label="Elapsed time">
-          <Clock3 size={16} aria-hidden="true" />{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
+        <span className="sprint-clock" role="timer" aria-label="Elapsed time" title="There’s no time limit.">
+          <Clock3 size={16} aria-hidden="true" />Elapsed {elapsedTime(seconds)}
         </span>
       </div>
       <progress value={sampled} max={total} aria-label="Check progress" />

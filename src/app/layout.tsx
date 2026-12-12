@@ -37,30 +37,30 @@ export const metadata: Metadata = {
   metadataBase: getBaseUrl(),
   referrer: "strict-origin",
   title: {
-    default: "True Grade Level | Three-Minute Skill Check",
+    default: "True Grade Level | Adaptive Skill Check",
     template: "%s | True Grade Level",
   },
   description:
     "Get a first estimate of your grade level in each subject. See your strengths and what to practice next with this free skill check by Outclass.",
   openGraph: {
-    title: "True Grade Level | Three-Minute Skill Check",
+    title: "True Grade Level | Adaptive Skill Check",
     description:
-      "See where you’re strongest and what to practice next. Get a free skill map in about three minutes.",
+      "Take a free skill check at your own pace. See where you’re strongest and what to practice next.",
     type: "website",
     images: [
       {
         url: "/api/og",
         width: 1200,
         height: 630,
-        alt: "True Grade Level by Outclass, a free three-minute skill check",
+        alt: "True Grade Level by Outclass, a free adaptive skill check",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "True Grade Level | Three-Minute Skill Check",
+    title: "True Grade Level | Adaptive Skill Check",
     description:
-      "Take the free three-minute skill check by Outclass and see your strengths by subject.",
+      "Take a free skill check at your own pace and see your strengths by subject.",
     images: ["/api/og"],
   },
 };

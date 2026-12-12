@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { sprintAttemptSchema, sprintCommandSchema, type SprintAnswer, type SprintAttempt } from "./contract";
-import { optionalSprintProbes, scoreSprint, sprintProgress } from "./service";
+import { continueSprint, scoreSprint, sprintProgress, startSprint } from "./service";
+import { readOpenSprint, updateSprint } from "./store";
 
 vi.mock("server-only", () => ({}));
+vi.mock("./store", () => ({ readOpenSprint: vi.fn(), updateSprint: vi.fn() }));
 
 const answer: SprintAnswer = {
   item_id: "971bb1c9-3f9c-46b5-b065-de3feb3fea64",
@@ -31,10 +33,40 @@ const attempt: SprintAttempt = {
 };
 
 describe("public sprint", () => {
-  it("allows one extra probe per subject when the pace supports it", () => {
-    expect(optionalSprintProbes(6, 100_000)).toBe(6);
-    expect(optionalSprintProbes(6, 144_000)).toBe(3);
-    expect(optionalSprintProbes(6, 179_000)).toBe(0);
+  it("resumes a saved check after days without resetting or shortening its follow-ups", async () => {
+    const now = new Date(Date.parse(timestamp) + 3 * 86_400_000);
+    const old: SprintAttempt = { ...attempt, version: 5,
+      state: { ...attempt.state, responses: [answer, answer, answer, { ...answer, choice: 1, correct: false }], extraQuestions: 1 } };
+    vi.mocked(readOpenSprint).mockResolvedValueOnce(old);
+    const progress = await startSprint(old.owner_hash, { action: "start", grade: 1, challengeToken: null }, now);
+    expect(progress).toMatchObject({ id: old.id, revision: 5, sampled: 4, total: 6, canFinish: true, elapsedSeconds: 259200 });
+    const read = await continueSprint(old, { action: "read", attemptId: old.id }, now);
+    expect(read.progress).toEqual(progress);
+    expect(updateSprint).not.toHaveBeenCalled();
+  });
+
+  it("allows a voluntary finish only after the core round and at least one scored response", async () => {
+    const now = new Date(Date.parse(timestamp) + 60 * 60_000);
+    const finish = { action: "finish", attemptId: attempt.id, revision: 0 } as const;
+    const measured = { ...answer, correct: true, choice: 0 };
+    for (const responses of [[measured, measured, measured], [answer, answer, answer, answer]]) {
+      const open = { ...attempt, state: { ...attempt.state, responses } };
+      expect(sprintProgress(open, now).canFinish).toBe(false);
+      await expect(continueSprint(open, finish, now)).rejects.toMatchObject({ status: 400 });
+    }
+    const responses = [measured, answer, answer, answer];
+    const ready = { ...attempt, state: { ...attempt.state, responses } };
+    expect((await continueSprint(ready, { ...finish, revision: 2 }, now)).stale).toBe(true);
+    expect(updateSprint).not.toHaveBeenCalled();
+    vi.mocked(updateSprint).mockImplementationOnce(async (original, changes) =>
+      ({ ...original, ...changes, version: original.version + 1 }));
+    const { progress } = await continueSprint(ready, finish, now);
+    expect(progress).toMatchObject({ sampled: 4, total: 4, question: null, completed: true, canFinish: false });
+    expect(updateSprint).toHaveBeenCalledWith(ready, expect.objectContaining({
+      completed_at: now.toISOString(), result_json: expect.objectContaining({ responses, durationSeconds: 3600, sampled: 4, correctCount: 1, missedCount: 0 }),
+    }));
+    expect(sprintCommandSchema.safeParse(finish).success).toBe(true);
+    expect(sprintCommandSchema.safeParse({ ...finish, elapsedSeconds: 12 }).success).toBe(false);
   });
 
   it("persists explicit skips as review evidence without estimating an unmeasured subject", () => {
@@ -59,7 +91,8 @@ describe("public sprint", () => {
     expect(progress.question).toEqual({
       id: answer.item_id, prompt: answer.prompt, options: answer.options, subjectTitle: "Math", mentalMathOnly: false,
     });
-    expect(progress.idleRemainingMs).toBe(20 * 60_000);
+    expect(progress.canFinish).toBe(false);
+    expect(progress.elapsedSeconds).toBe(0);
   });
 
   it("accepts old result links as challenges without accepting a private attempt ID", () => {

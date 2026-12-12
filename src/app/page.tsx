@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Timer } from "lucide-react";
+import { ArrowRight, Clock3 } from "lucide-react";
 import { LandingPreview, type PreviewProfile } from "@/components/LandingPreview";
 import { CheckShell } from "@/components/CheckShell";
 import { EmailLinkRedirect } from "@/components/outclass/EmailLinkRedirect";
@@ -57,7 +57,7 @@ export default async function HomePage({
       <section className="tgl-hero" aria-labelledby="check-title">
         <div className="tgl-width">
           <div className="tgl-hero-copy">
-            <p className="tgl-eyebrow"><Timer size={19} aria-hidden="true" />3-minute adaptive skill check</p>
+            <p className="tgl-eyebrow"><Clock3 size={19} aria-hidden="true" />Adaptive skill check · No time limit</p>
             <h1 id="check-title">{challenger ? <>Compare maps<br /><em>with a friend.</em></> : <>Find your level<br /><em>in each subject.</em></>}</h1>
             <p className="tgl-lede">{challenger
               ? "Answer a few questions to see how your strengths line up. You’ll see both sets of results on one chart."
@@ -78,7 +78,7 @@ export default async function HomePage({
           <div>
             <h2 id="process-title">How it works</h2>
             <ol>
-              <li><h3>Answer at your own pace</h3><p>Set aside about three minutes. The questions get easier or harder based on your answers.</p></li>
+              <li><h3>Answer at your own pace</h3><p>The clock shows how long you’ve spent. Questions get easier or harder based on your answers.</p></li>
               <li><h3>Read your skill map</h3><p>Points farther from the center show a higher estimated level. Use the map as a starting point for practice.</p></li>
               <li><h3>Choose what to practice</h3><p>Review the skills you tried. Save your map in Outclass to start a lesson that builds on what you know.</p></li>
             </ol>
@@ -89,7 +89,7 @@ export default async function HomePage({
       </div>
       <section className="tgl-finish">
         <h2>What’s your strongest subject?</h2>
-        <p>Get your own skill map in about three minutes.</p>
+        <p>Get a free skill map and see what to practice next.</p>
         <Link className="oc-button oc-button--primary" href={checkHref}>
           {challenger ? "Join challenge" : "Start free check"} <ArrowRight size={18} aria-hidden="true" />
         </Link>

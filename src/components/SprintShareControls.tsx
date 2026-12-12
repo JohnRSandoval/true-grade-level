@@ -52,7 +52,7 @@ export function SprintShareControls({ attemptId, token: initialToken, versus }: 
         <button type="button" className="oc-button oc-button--secondary" onClick={() => void challenge()} disabled={busy}>
           <Users size={17} aria-hidden="true" /> {busy ? "Creating link…" : "Challenge a friend"}
         </button>
-        <a className="oc-button oc-button--secondary" href={image} download="outclass-3-minute-check.png">
+        <a className="oc-button oc-button--secondary" href={image} download="outclass-skill-map.png">
           <Download size={17} aria-hidden="true" /> Download map
         </a>
       </div>

@@ -37,7 +37,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   if (other) og.set("vs", other.map.token);
   const image = `/api/og?${og}`;
   const title = other ? "Compare skill maps" : "Shared skill map";
-  const description = "Explore subject strengths and estimated levels. Take the free three-minute check to compare your own skill map.";
+  const description = "Explore subject strengths and estimated levels. Take the free skill check at your own pace to compare your map.";
   return {
     title, description, robots,
     openGraph: { title, description, images: [{ url: image, width: 1200, height: 630, alt: title }] },

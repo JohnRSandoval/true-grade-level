@@ -1,7 +1,8 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { OttoTopics } from "./OttoTopics";
+import { labs } from "@/lib/outclass/labs/catalog";
+import { OttoLabMenu, OttoTopics } from "./OttoTopics";
 
 function render(selected?: string, disabled = false) {
   return renderToStaticMarkup(<OttoTopics selected={selected} disabled={disabled} onChoose={() => {}} onStart={() => {}} onMore={() => {}}
@@ -30,4 +31,22 @@ it("offers only applicable actions for the chosen topic and prevents duplicate r
   expect(cards).not.toMatch(/Graph|Try a parabola|skate bowl|3 rounds/);
   expect(cards).toContain("Game");
   expect(cards.match(/disabled=""/g)).toHaveLength(6);
+});
+
+it("shows the lab action only on mapped math skills and lets a learner launch any menu item", () => {
+  const controls = { onChoose: () => {}, onStart: () => {}, onMore: () => {}, disabled: false };
+  const choices = labs.map(lab => ({
+    slug: lab.skills[0], subject: "math" as const, title: lab.title, graph: true, reason: lab.question,
+  }));
+  const menu = renderToStaticMarkup(<OttoLabMenu {...controls} choices={choices} />);
+  expect(menu.match(/data-kind="lab"/g)).toHaveLength(6);
+  for (const choice of choices) {
+    expect(menu).toContain(choice.title);
+    const card = renderToStaticMarkup(<OttoTopics {...controls} deck={{ choices: [choice], more: false }} />);
+    expect(card.match(/data-kind="lab"/g)).toHaveLength(1);
+    for (const label of ["Graph", "Game", "Lesson", "Plan"]) expect(card).toContain(label);
+  }
+  expect(render()).not.toContain('data-kind="lab"');
+  const disabled = renderToStaticMarkup(<OttoLabMenu {...controls} choices={choices} disabled />);
+  expect(disabled.match(/disabled=""/g)).toHaveLength(6);
 });

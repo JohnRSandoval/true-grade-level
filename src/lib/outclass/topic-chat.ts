@@ -11,10 +11,11 @@ import type { OutclassSubjectId } from "./types";
 const slug = z.string().min(1).max(120).regex(/^[a-z0-9-]+$/);
 export const topicRequest = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("browse"), subject: z.enum(subjectIds).optional(), exclude: z.array(slug).max(200) }),
-  z.strictObject({ kind: z.enum(["game", "graph", "lesson", "plan"]), slug }),
+  z.strictObject({ kind: z.literal("labs") }),
+  z.strictObject({ kind: z.enum(["game", "graph", "lesson", "plan", "lab"]), slug }),
 ]);
 export type TopicRequest = z.infer<typeof topicRequest>;
-export type TopicAction = Exclude<TopicRequest["kind"], "browse">;
+export type TopicAction = Extract<TopicRequest, { slug: string }>["kind"];
 export type TopicChoice = {
   slug: string;
   title: string;

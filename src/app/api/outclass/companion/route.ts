@@ -1,3 +1,5 @@
+import { labForTopic, labMenu, labTopicChoice } from "@/lib/outclass/labs/chat";
+import { labIntent } from "@/lib/outclass/labs/intent";
 import { topicIntent } from "@/lib/outclass/topic-intent";
 import { topicRequest, topicReply } from "@/lib/outclass/topic-chat";
 import { topicActivity } from "@/lib/outclass/topic-activity";
@@ -116,10 +118,14 @@ const handle = (signal: AbortSignal, interactive: boolean) => generationRoute(re
       ? dashboardGrades(nodes, await latestMeasuredMap(db, learner, data ?? undefined), undefined, latest)
       : dashboardGrades(nodes, measured, undefined, data ?? undefined);
   };
-  const selected = input.topic_request;
-  const browse = selected?.kind === "browse" ? selected
-    : !selected && interactive && !input.make_plan && !input.photos && input.context.stage !== "practice"
-      ? topicIntent(question) : undefined;
+  const canExplore = interactive && !input.make_plan && !input.photos && input.context.stage !== "practice";
+  const selected = input.topic_request ?? (canExplore ? labIntent(question) : undefined);
+  if (selected?.kind === "labs") {
+    const labChoices = labMenu(nodes, grades.math ?? profile.data.current_grade ?? null);
+    if (!labChoices.length) throw new GenerationError(404, "There are no math labs on your map yet.");
+    return { reply: "Pick a math lab. Make a prediction, then test it by moving the pieces.", labChoices };
+  }
+  const browse = selected?.kind === "browse" ? selected : !selected && canExplore ? topicIntent(question) : undefined;
   const focus = profile.data.focus_subjects ?? [];
   if (browse) {
     return topicReply({ nodes: nodes.filter(n => isAssessedSubject(n.subject_id)), grades, focus,
@@ -132,6 +138,13 @@ const handle = (signal: AbortSignal, interactive: boolean) => generationRoute(re
   const context = tutorContext(nodes, topic?.id ?? input.skill_node_id, input.context.stage, grades, focus,
     profile.data.current_grade ?? null, previousHints);
   if (topic && launch) {
+    // Only the server-selected catalog entry reaches the workbench. All
+    // predictions, board adjustments and checks stay in this browser.
+    if (launch.kind === "lab") {
+      const lab = labForTopic(topic);
+      if (!lab) throw new GenerationError(400, "This topic doesn’t have a lab. Ask for math labs to see the choices.");
+      return { reply: lab.question, lab: { key: lab.key, topic: labTopicChoice(topic, lab) } };
+    }
     if (launch.kind !== "plan") return topicActivity(topic, launch.kind, context.mastered_skills, provider, signal);
     const plan = await chatPlan({ db, learner, nodes, grades: await planGrades(), profile: profile.data, goalSlug: topic.slug });
     if (!plan) throw new GenerationError(503, "I couldn’t build that plan. Try again or choose another topic.");

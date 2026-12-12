@@ -131,3 +131,41 @@ it("recognizes spoken play commands for the selected game or one just offered by
   expect(chatTopicRequest([offered], "Play")).toBeUndefined();
   expect(chatTopicRequest([card, { role: "assistant", content: "Another subject" }], "Play design a skate bowl")).toBeUndefined();
 });
+
+const lineTopic = { title: "Represent a linear relationship", slug: "math-linear-graphs", subject: "math" as const,
+  graph: true, reason: "Private explanation" };
+
+it("opens math labs by name, preserves the selected skill and never treats a lab report as a launch", () => {
+  const menu: Turn = { role: "assistant", content: "Try a lab", labChoices: [lineTopic] };
+  for (const command of ["Explore math labs", "Show me all labs", "Otto, can we try a math lab?"]) {
+    expect(chatTopicRequest([], command)).toEqual({ kind: "labs" });
+  }
+  const request = { kind: "lab", slug: lineTopic.slug };
+  expect(chatTopicRequest([menu], "Line studio")).toEqual(request);
+  expect(chatTopicRequest([{ ...offered, selectedTopic: lineTopic.slug }], "Open this lab")).toEqual(request);
+  expect(chatTopicRequest([], "Lab", lineTopic)).toEqual(request);
+  expect(chatTopicRequest([], "Let's start a fraction lab!")).toEqual({ kind: "lab", slug: "math-fractions" });
+  expect(chatTopicRequest([], "Open the lab on median")).toEqual({ kind: "lab", slug: "math-median" });
+  for (const command of ["Write my lab report", "What is a lab?", "What are moving averages?", "Explain the probability lab",
+    "Open this lab report", "Help me with my data lab", "Don't start a lab", "Graph the lab results", "Create a chemistry lab"]) {
+    expect(chatTopicRequest([menu], command)).toBeUndefined();
+  }
+});
+
+it("switches from an inline lab to the matching activity and shares no board state by default", () => {
+  const lab: Turn = { role: "assistant", content: "Try a challenge.", lab: { key: "slope", topic: lineTopic } };
+  const turns: Turn[] = [
+    { role: "user", content: "Line studio", topicRequest: { kind: "lab", slug: lineTopic.slug } }, lab,
+  ];
+  const graph = chatTopicRequest(turns, "Graph it");
+  expect(graph).toEqual({ kind: "graph", slug: lineTopic.slug });
+  expect(chatTopicRequest(turns, "Make a plan")).toEqual({ kind: "plan", slug: lineTopic.slug });
+  expect(chatTopicRequest(turns, "Play a game")).toEqual({ kind: "game", slug: lineTopic.slug });
+  const followUp = chatMessage([...turns, { role: "user", content: "Tell me more", returnLab: 1 }], new Map());
+  expect(followUp.turns[1].content).toContain("Math lab · Line studio · Represent a linear relationship");
+  expect(JSON.stringify(followUp)).not.toMatch(/Private|controls|answer|explanation|prediction|topic_request|returnLab|math-linear-graphs/);
+  turns.push({ role: "user", content: "Graph it", topicRequest: graph },
+    { role: "assistant", content: "Graph", activity: { kind: "graph", title: "Line", instruction: "Move",
+      curve: "linear", a: 2, b: 0, c: 0, xMin: 0, xMax: 3, step: 1, goalY: 4 } });
+  expect(chatTopicRequest(turns, "Try a lab")).toEqual(turns[0].topicRequest);
+});

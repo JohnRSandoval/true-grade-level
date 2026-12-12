@@ -291,3 +291,43 @@ it("still enforces quotas and the guardian policy for topic cards", async () => 
   profile.parent_email = "guardian@example.com";
   expect((await request(topicQuestion(), true)).status).toBe(403);
 });
+
+it("serves a personalized lab menu and starts the chosen model with no provider call or private evidence", async () => {
+  const response = await request(topicQuestion("Explore math labs"), true);
+  expect(response.status).toBe(200);
+  expect(response.headers.get("cache-control")).toContain("no-store");
+  const menu = await response.json();
+  expect(menu.labChoices.map((item: { slug: string }) => item.slug)).toEqual(["math-fractions", "math-linear-graphs"]);
+  const choice = menu.labChoices[1];
+  const play = await request({ ...topicQuestion("Open a lab"), topic_request: { kind: "lab", slug: choice.slug } }, true);
+  expect(play.status).toBe(200);
+  expect(play.headers.get("cache-control")).toContain("no-store");
+  const data = await play.json();
+  expect(data).toEqual({ reply: choice.reason, lab: { key: "slope", topic: choice } });
+  expect(JSON.stringify([menu, data])).not.toMatch(/mastery|80518a44|learner|missedPrompts|answer|"prediction":|solution|chart|gap/);
+  const direct = await request(topicQuestion("Open a fraction lab"), true);
+  expect((await direct.json()).lab.key).toBe("fractions");
+  expect(m.provider).not.toHaveBeenCalled();
+});
+
+it("rejects invented labs, graded launches, mixed requests and attempts to bypass access checks", async () => {
+  const topic_request = { kind: "lab", slug: "math-fractions" };
+  const labs = { kind: "labs" };
+  for (const selected of [topic_request, labs]) {
+    expect((await request({ topic_request: selected }, false)).status).toBe(400);
+    expect((await request({ topic_request: selected, context: { stage: "practice" } }, true)).status).toBe(400);
+    expect((await request({ topic_request: selected, make_plan: true }, true)).status).toBe(400);
+    expect((await request({ topic_request: selected, photos: { images: [await photo()], consent: true } }, true)).status).toBe(400);
+  }
+  expect((await request({ topic_request: { ...topic_request, key: "area" } }, true)).status).toBe(400);
+  expect((await request({ topic_request: { ...topic_request, slug: "math-quadratics" } }, true)).status).toBe(400);
+  expect((await request({ topic_request: { ...topic_request, slug: "reading-theme" } }, true)).status).toBe(400);
+  expect((await request({ topic_request: { ...topic_request, slug: "math-missing" } }, true)).status).toBe(404);
+  m.rpc.mockResolvedValueOnce({ data: false });
+  expect((await request({ topic_request }, true)).status).toBe(429);
+  vi.stubEnv("OUTCLASS_COMPANION_CHILD_CHAT_ENABLED", "false");
+  profile.parent_email = "guardian@example.test";
+  expect((await request({ topic_request }, true)).status).toBe(403);
+  expect((await request({ topic_request: labs }, true)).status).toBe(403);
+  expect(m.provider).not.toHaveBeenCalled();
+});

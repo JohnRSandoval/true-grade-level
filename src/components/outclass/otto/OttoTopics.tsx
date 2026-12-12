@@ -1,13 +1,16 @@
 "use client";
 
 import React, { useId } from "react";
-import { ArrowRight, BookOpen, ChartSpline, Check, Gamepad2, Route, Shuffle } from "lucide-react";
+import { ArrowRight, BookOpen, ChartNoAxesColumn, ChartPie, ChartSpline, Check, Dice5, FlaskConical, Gamepad2,
+  Route, Scale, Shuffle, Sprout } from "lucide-react";
+import { labForSkill, labs } from "@/lib/outclass/labs/catalog";
 import { subjectLabels } from "@/lib/outclass/subjects";
 import type { TopicAction, TopicChoice, TopicDeck } from "@/lib/outclass/topic-chat";
 import css from "./OttoTopics.module.css";
 
 const actions = [
   { kind: "game", label: "Game", Icon: Gamepad2 },
+  { kind: "lab", label: "Lab", Icon: FlaskConical },
   { kind: "graph", label: "Graph", Icon: ChartSpline },
   { kind: "lesson", label: "Lesson", Icon: BookOpen },
   { kind: "plan", label: "Plan", Icon: Route },
@@ -44,7 +47,8 @@ export function OttoTopics({ deck, selected, disabled, onChoose, onStart, onMore
               <span><small>Play game · {choice.game.rounds} rounds</small>{choice.game.title}</span>
               <ArrowRight size={18} aria-hidden />
             </button>}
-            {actions.filter(a => (a.kind !== "graph" || choice.graph) && (a.kind !== "game" || !choice.game))
+            {actions.filter(a => (a.kind !== "graph" || choice.graph) && (a.kind !== "game" || !choice.game)
+              && (a.kind !== "lab" || (choice.subject === "math" && labForSkill(choice.slug))))
               .map(({ kind, label, Icon }) =>
                 <button type="button" key={kind} data-kind={kind} disabled={disabled}
                   onClick={() => onStart(choice, kind)}>
@@ -57,5 +61,26 @@ export function OttoTopics({ deck, selected, disabled, onChoose, onStart, onMore
     {(deck.more || deck.subject) && <button className={css.more} type="button" disabled={disabled} onClick={() => onMore(!deck.more)}>
       <Shuffle size={16} aria-hidden />{deck.more ? "Show more topics" : "Explore all subjects"}
     </button>}
+  </section>;
+}
+
+const labIcons = { fractions: ChartPie, slope: ChartSpline, data: ChartNoAxesColumn, probability: Dice5, equations: Scale, area: Sprout };
+
+export function OttoLabMenu({ choices, onStart, disabled }: Pick<Props, "disabled" | "onStart"> & { choices: TopicChoice[] }) {
+  return <section aria-label="Choose a math lab" className={css.deck}>
+    <div className={css.labMenu}>
+      {choices.map(choice => {
+        const key = labForSkill(choice.slug);
+        const lab = labs.find(item => item.key === key);
+        if (!lab || choice.subject !== "math") return null;
+        const Icon = labIcons[lab.key];
+        return <button key={lab.key} type="button" disabled={disabled} data-kind="lab" data-model={lab.key}
+          onClick={() => onStart(choice, "lab")}>
+          <span className={css.labIcon}><Icon size={21} aria-hidden /></span>
+          <span><strong>{lab.title}</strong>{lab.question}</span>
+          <ArrowRight size={16} aria-hidden />
+        </button>;
+      })}
+    </div>
   </section>;
 }

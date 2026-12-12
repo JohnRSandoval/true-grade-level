@@ -31,7 +31,7 @@ export const labs = [
   },
   {
     key: "data",
-    title: "Moving averages",
+    title: "Mean and median",
     question: "Can you shift the mean without moving the median?",
     skills: ["math-mean", "math-median"],
   },

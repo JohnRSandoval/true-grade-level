@@ -24,7 +24,7 @@ const quadraticLesson: OttoActivityData = {
   ],
 };
 
-type ActivityKind = Exclude<TopicAction, "plan">;
+type ActivityKind = Exclude<TopicAction, "plan" | "lab">;
 
 function generatedActivity(value: unknown) {
   const activity = usableActivity(value);

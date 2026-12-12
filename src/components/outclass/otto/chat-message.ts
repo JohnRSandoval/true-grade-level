@@ -1,3 +1,5 @@
+import { labs, type LabKey } from "@/lib/outclass/labs/catalog";
+import { labIntent } from "@/lib/outclass/labs/intent";
 import type { GraphPrediction } from "@/lib/outclass/graph-predictions";
 import type { GameRounds, OttoActivityData } from "@/lib/outclass/otto-activity";
 import { topicIntent } from "@/lib/outclass/topic-intent";
@@ -14,6 +16,9 @@ export type Turn = {
   plan?: ChatPlan;
   makePlan?: boolean;
   topics?: TopicDeck;
+  labChoices?: TopicChoice[];
+  lab?: { key: LabKey; topic: TopicChoice };
+  returnLab?: number;
   topicRequest?: TopicRequest;
   selectedTopic?: string;
   photos?: string[];
@@ -36,12 +41,14 @@ export function currentChoice(turn: Turn) {
 // changes the selection on an earlier card or starts a second set of topics.
 export function activityTopic(turns: Turn[], resultChoice?: TopicChoice): TopicChoice | undefined {
   const request = turns.at(-2)?.topicRequest;
-  if (!request || request.kind === "browse") return;
+  if (!request || !("slug" in request)) return;
   const reply = turns.at(-1);
+  if (reply?.lab?.topic.slug === request.slug) return reply.lab.topic;
   // An assessment card is local and has no fabricated assistant turn.
   if (resultChoice?.slug === request.slug && (reply?.activity || reply?.plan)) return resultChoice;
   if (!reply?.activity) return;
   for (const turn of turns) {
+    if (turn.lab?.topic.slug === request.slug) return turn.lab.topic;
     const choice = turn.topics?.choices.find(item => item.slug === request.slug);
     if (choice) return choice;
   }
@@ -55,6 +62,8 @@ export function chatTopicRequest(turns: Turn[], question: string, resultChoice?:
     return browseTopics(turns, intent.subject ?? (previous ? previous.subject : undefined));
   }
   const choice = last ? currentChoice(last) ?? activityTopic(turns, resultChoice) : resultChoice;
+  const lab = labIntent(question, choice, last?.labChoices);
+  if (lab) return lab;
   if (!choice) return;
   // A spoken game title can identify any card Otto just read aloud. Only
   // accept a whole command, so a question about the game stays a question.
@@ -87,6 +96,9 @@ export function chatMessage(turns: Turn[], edits: ReadonlyMap<Turn, PlanSelectio
         const current = currentChoice(turn);
         const titles = turn.topics.choices.map(choice => choice.title);
         if (current) note = "[Topics offered: " + titles.join(" | ") + ". Current selection: " + current.title + "]";
+      } else if (turn.lab) {
+        const title = labs.find(lab => lab.key === turn.lab?.key)?.title;
+        if (title) note = "[Math lab · " + title + " · " + turn.lab.topic.title + "]";
       } else if (plan) {
         const choice = edits.get(turn);
         note = "[Study plan · " + (choice?.title ?? plan.goal.title) + " · " + (choice?.slug ?? plan.goal.slug)

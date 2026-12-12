@@ -1,4 +1,4 @@
-import type { PointerEvent, ReactNode } from "react";
+import React, { type PointerEvent, type ReactNode } from "react";
 import { emptySample, stats, type Mission, type Sample } from "@/lib/outclass/labs/model";
 import css from "./labs.module.css";
 
@@ -33,11 +33,12 @@ export function Board({ mission, values, sample = emptySample, label, update }: 
       data-drag={!!(drag && update)} fill={ink} textAnchor="middle" fontWeight="700" fontSize="18"
       {...(drag && update ? {
         onPointerDown: (event: PointerEvent<SVGSVGElement>) => {
+          if (event.button !== 0 || !event.isPrimary) return;
           event.currentTarget.setPointerCapture(event.pointerId);
           move(event);
         },
         onPointerMove: (event: PointerEvent<SVGSVGElement>) => {
-          if (event.currentTarget.hasPointerCapture(event.pointerId)) move(event);
+          if (event.isPrimary && event.currentTarget.hasPointerCapture(event.pointerId)) move(event);
         },
       } : {})}>
       {children}
@@ -89,7 +90,7 @@ export function Board({ mission, values, sample = emptySample, label, update }: 
           d={`M${X(i - 8)} 9v312${i >= 2 && i <= 14 ? ` M52 ${Y(i - 8)}h416` : ""}`} />)}
         {range(9).map(i => i === 4 ? null : <g key={i} fontSize="15" fill="#49618a">
           <text x={X((i - 4) * 2)} y={mission.a[0] === (i - 4) * 2 && mission.a[1] === -1 ? 156 : 184}>{(i - 4) * 2}</text>
-          {i > 1 && i < 7 && <text x="241" y={Y(2 * (i - 4)) + 5}>{2 * (i - 4)}</text>}
+          {i > 1 && i < 7 && <text x={mission.a[0] === -1 && mission.a[1] === 2 * (i - 4) ? 280 : 241} y={Y(2 * (i - 4)) + 5}>{2 * (i - 4)}</text>}
         </g>)}
         <text x="492" y="170">x</text><text x="244" y="22">y</text>
         <line x1={X(-8)} y1={Y(-8 * u + v)} x2={X(8)} y2={Y(8 * u + v)} stroke={accent} strokeWidth="5" />

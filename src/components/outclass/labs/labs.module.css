@@ -3,12 +3,12 @@
   margin: 0 auto;
   padding-block: clamp(21px, 4vw, 45px) 64px;
 }
-.shell, .tile { --lab: #3459eb; --paper: #eaf1ff; }
-.shell [data-lab="area"], .shell[data-lab="area"] { --lab: #087d62; --paper: #e0f7ed; }
-.shell [data-lab="equations"], .shell[data-lab="equations"] { --lab: #7646cb; --paper: #f0eaff; }
-.shell [data-lab="slope"], .shell[data-lab="slope"] { --lab: #1067c8; --paper: #ebf7ff; }
-.shell [data-lab="probability"], .shell[data-lab="probability"] { --lab: #ac3d6b; --paper: #ffedf4; }
-.shell [data-lab="data"], .shell[data-lab="data"] { --lab: #08748b; --paper: #def7fb; }
+.shell, .tile, .inline { --lab: #3459eb; --paper: #eaf1ff; }
+.shell [data-lab="area"], .shell[data-lab="area"], .inline[data-lab="area"] { --lab: #087d62; --paper: #e0f7ed; }
+.shell [data-lab="equations"], .shell[data-lab="equations"], .inline[data-lab="equations"] { --lab: #7646cb; --paper: #f0eaff; }
+.shell [data-lab="slope"], .shell[data-lab="slope"], .inline[data-lab="slope"] { --lab: #1067c8; --paper: #ebf7ff; }
+.shell [data-lab="probability"], .shell[data-lab="probability"], .inline[data-lab="probability"] { --lab: #ac3d6b; --paper: #ffedf4; }
+.shell [data-lab="data"], .shell[data-lab="data"], .inline[data-lab="data"] { --lab: #08748b; --paper: #def7fb; }
 .shell h1 { font-size: clamp(1.85rem, 4vw, 2.8rem); line-height: 1.16; }
 .shell p { color: var(--oc-muted); line-height: 1.55; }
 .intro { max-width: 585px; }
@@ -123,4 +123,79 @@
   .adjust .options button { font-size: .84rem; }
   .live { padding: 7px 9px; }
   .options { gap: 7px; }
+}
+
+/* Chat can be narrow even on a large screen. Size to the message column. */
+.inline {
+  container-type: inline-size;
+  min-width: 0;
+  margin-top: 12px;
+  color: var(--oc-text);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.inline .workbench {
+  display: grid;
+  grid-template: "brief" auto "experiment" auto "result" auto / minmax(0, 1fr);
+  gap: 12px;
+  padding: clamp(9px, 3cqi, 16px);
+  border: 1px solid color-mix(in srgb, var(--lab) 26%, white);
+  border-radius: 16px;
+  background: linear-gradient(180deg, var(--paper), white 108px);
+  box-shadow: var(--oc-shadow);
+}
+.labTitle { display: flex; align-items: center; gap: 7px; font-size: 1.13rem; margin: 0 0 7px; }
+.labTitle svg { color: var(--lab); flex: none; }
+.inline .round { gap: 6px; }
+.inline .kicker { gap: 4px; font-size: .77rem; }
+.inline .meter { gap: 3px; }
+.inline .meter span { width: 16px; height: 5px; }
+.inline .brief h4 { margin: 8px 0; font-size: 1rem; font-weight: 700; line-height: 1.35; scroll-margin-top: 16px; }
+.inline fieldset { min-inline-size: 0; padding: 0; margin: 0; }
+.inline .brief legend { max-width: 100%; padding: 8px 0; font-size: .87rem; line-height: 1.4; }
+.inline .options { gap: 6px; }
+.inline .options button { min-width: 0; min-height: 44px; border-radius: 10px; font-size: .9rem; padding: 4px 2px; }
+.inline .adjust .options button { font-size: .8rem; }
+.inline .canvas { padding: 4px 0 8px; border-radius: 12px; }
+.inline .board { max-height: min(242px, 36dvh); }
+.inline[data-lab="fractions"] .board { touch-action: pan-y pinch-zoom; }
+.inline .live { margin: 2px 6px 0; font-size: .86rem; padding: 5px 7px; border-radius: 9px; }
+.inline .tip { color: var(--oc-muted); margin: 7px 0 2px; font-size: .84rem; }
+.inline .slider { grid-template-columns: minmax(0, 28%) minmax(0, 1fr) 29px; gap: 8px; font-size: .84rem; }
+.inline .slider b { line-height: 27px; }
+.inline .result { scroll-margin-block: 10px; }
+.inline .feedback { padding: 10px; margin-bottom: 10px; font-size: .9rem; }
+.inline .actions { gap: 3px 10px; justify-content: space-between; }
+.inline .actions :global(.oc-button) {
+  flex: 1 0 auto;
+  min-height: 44px;
+  padding: 8px;
+  gap: 5px;
+  border-radius: 12px;
+  font-size: .87rem;
+}
+.inline .reset, .ask {
+  display: inline-flex;
+  min-height: 44px;
+  padding: 4px;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: .83rem;
+  font-weight: 680;
+}
+.ask { color: var(--oc-blue-light); }
+.ask:hover { text-decoration: underline; }
+@container (max-width: 419px) {
+  .inline .actions :global(.oc-button) { flex-basis: 100%; }
+  .inline .board { font-size: 22px; }
+  .inline .slider { grid-template-columns: 81px minmax(0, 1fr) 27px; gap: 6px; font-size: .8rem; }
+}
+@container (min-width: 630px) {
+  .inline .workbench {
+    grid-template: "brief experiment" auto "result experiment" 1fr / minmax(0, .9fr) minmax(0, 1.1fr);
+    column-gap: 20px;
+  }
+  .inline .actions :global(.oc-button) { flex-basis: 100%; }
+  .inline .brief h4 { margin: 14px 0; font-size: 1.1rem; }
 }

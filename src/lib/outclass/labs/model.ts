@@ -196,7 +196,7 @@ export function model(mission: Mission, values: number[], sample = emptySample):
         answer,
         controls: values.map((_, i) => [`Score ${"ABCDE"[i]}`, 1, 10]),
         readout: `Mean ${current.mean} · Median ${current.median} · Total ${current.sum}`,
-        hint: current.median !== median ? `In order, your scores are ${current.ordered.join(", ")}. Move the middle score to ${median}.`
+        hint: current.median !== median ? `In order, your scores are ${current.ordered.join(", ")}. Set one score to ${median}, two at or below it and two at or above it.`
           : current.mean !== mean ? `The middle is right. ${current.sum < answer ? "Add" : "Remove"} ${Math.abs(current.sum - answer)} points in total, keeping the middle score fixed.` : null,
         explanation: `Sharing ${answer} points equally gives ${mean} each. In order (${current.ordered.join(", ")}), the third score is ${median}. That’s the median.`,
       };

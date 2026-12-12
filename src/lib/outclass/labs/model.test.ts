@@ -43,7 +43,8 @@ describe("Math lab challenges", () => {
     expect(model(missions.area[1], [4, 4]).hint).toBeTruthy();
     expect(model(missions.area[1], [2, 8]).hint).toBeNull();
     expect(model(missions.slope[1], [2, 1]).hint).toContain("parallel");
-    expect(model(missions.data[0], [6, 6, 6, 6, 6]).hint).toBeTruthy();
+    expect(model(missions.data[0], [6, 6, 6, 6, 6]).hint).toContain("two at or above");
+    expect(model(missions.data[0], [1, 1, 1, 1, 1]).hint).toContain("Set one score to 5");
     expect(model(missions.data[0], [1, 4, 5, 10, 10]).hint).toBeNull();
   });
   it("clamps shaded pieces and sorts scores numerically without mutating input", () => {

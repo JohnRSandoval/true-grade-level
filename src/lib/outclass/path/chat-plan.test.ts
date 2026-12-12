@@ -52,6 +52,18 @@ describe("Otto study plans", () => {
     expect(JSON.stringify(plan)).not.toContain("Private evidence");
   });
 
+  it("keeps a later starting check separate from the first week and protects known gaps", async () => {
+    const fresh = nodes.map(node => ({ ...node, status: "unmapped" as const }));
+    const input = { ...context(), nodes: fresh, grades: { math: 9 }, weeklyMinutes: 20 };
+    const plan = await chatPlan(input);
+    expect(plan!.goal.steps.map(step => step.title)).toEqual(["known", "start", "middle"]);
+    expect(plan!.goal.first?.href).toBe("/learn/check/known");
+    expect(plan!.goal.shortcut).toEqual({ title: "goal", minutes: 4, href: "/learn/check/goal" });
+    expect(JSON.stringify(plan)).not.toContain("Private evidence");
+    expect((await chatPlan({ ...input, nodes }))!.goal.shortcut).toBeUndefined();
+    expect((await chatPlan({ ...input, grades: { math: 0 } }))!.goal.shortcut).toBeUndefined();
+  });
+
   it("resumes a saved goal and does not invent skills for an invalid request", async () => {
     expect(await chatPlan(context())).toMatchObject({ weeklyMinutes: 60, goal: { slug: "next" } });
     expect(await chatPlan({ ...context(), goalSlug: "made-up" })).toBeUndefined();

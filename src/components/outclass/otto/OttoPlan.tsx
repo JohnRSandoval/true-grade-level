@@ -3,18 +3,19 @@
 import React, { useState } from "react";
 import { ArrowRight, Check, ChevronDown, Route, Target } from "lucide-react";
 import type { ChatPlan } from "@/lib/outclass/path/chat-plan";
-import { weeklyPaces, type SavedPath, type WeeklyMinutes } from "@/lib/outclass/path/plan";
-import { outclassPath } from "@/lib/outclass/routing";
+import { pathActions, weeklyPaces, type SavedPath, type WeeklyMinutes } from "@/lib/outclass/path/plan";
+import { useRouter } from "next/navigation";
+import { outclassPath, stripOutclassPrefix } from "@/lib/outclass/routing";
 import styles from "./OttoPlan.module.css";
 
 const kinds = { practice: "Practice", lesson: "Lesson", check: "Skill check", review: "Review" };
-const actions = { practice: "Start practice", lesson: "Open lesson", check: "Check skill", review: "Review skill" };
 
 export function OttoPlan({ plan, brandedHost, onChange }: {
   plan: ChatPlan;
   brandedHost: boolean;
   onChange?: (goal: ChatPlan["goal"], minutes: ChatPlan["weeklyMinutes"]) => void;
 }) {
+  const router = useRouter();
   const choices = [plan.goal, ...plan.alternatives];
   const [selected, select] = useState(plan.goal.id);
   const [minutes, setMinutes] = useState<WeeklyMinutes>(plan.weeklyMinutes);
@@ -54,6 +55,8 @@ export function OttoPlan({ plan, brandedHost, onChange }: {
         setSaved(data.saved);
         setConfirm(false);
         setSuccess(true);
+        // Refresh recommendations behind the drawer without restarting a lesson.
+        if (["/dashboard", "/path"].includes(stripOutclassPrefix(window.location.pathname))) router.refresh();
       } else {
         if ([401, 403, 409].includes(response.status)) { setLocked(true); setConfirm(false); }
         setError(data.error || "Couldn’t save your plan. Check your connection and try again.");
@@ -126,13 +129,19 @@ export function OttoPlan({ plan, brandedHost, onChange }: {
     {confirm && <p className={styles.note} role="status">Replace {current ? `“${current.title}”` : "your current goal"} with “{goal.title}”? Your skill progress stays on your map.</p>}
     {error && <p role="alert" className={styles.warning}>{error}</p>}
     {success && <p className={styles.success} role="status"><Check size={17} /> Saved to your learning path.</p>}
+    {active && goal.shortcut && <p className={styles.note}>
+      Already know the basics? Try a {goal.shortcut.minutes}-minute check on <strong>{goal.shortcut.title}</strong> to find your starting point.
+    </p>}
     <div className={styles.actions}>
       {!active && !locked && plan.available && <button type="button" className={styles.primary} disabled={busy} onClick={save}>
         {busy ? "Saving…" : confirm ? "Confirm replacement" : replacing ? "Replace saved goal" : saved ? "Save pace" : "Save this plan"}
       </button>}
       {confirm && <button type="button" disabled={busy} onClick={() => setConfirm(false)}>Cancel</button>}
-      {active && goal.first && week.length > 0 && <a className={styles.primary} href={outclassPath(goal.first.href, brandedHost)}>
-        {actions[week[0].kind]} <ArrowRight size={16} aria-hidden />
+      {active && goal.shortcut && <a className={styles.primary} href={outclassPath(goal.shortcut.href, brandedHost)}>
+        Check my starting point <ArrowRight size={16} aria-hidden />
+      </a>}
+      {active && goal.first && week.length > 0 && <a className={goal.shortcut ? undefined : styles.primary} href={outclassPath(goal.first.href, brandedHost)}>
+        {goal.shortcut ? "Start from basics" : pathActions[week[0].kind]} <ArrowRight size={16} aria-hidden />
       </a>}
       {!confirm && <a href={locked || active ? path : preview}>{locked ? "Review current plan" : "Open full path"} <ArrowRight size={15} aria-hidden /></a>}
     </div>

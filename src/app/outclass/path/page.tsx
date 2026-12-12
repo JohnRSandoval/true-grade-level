@@ -7,7 +7,7 @@ import { requireOutclassAccount } from "@/lib/outclass/auth";
 import { dashboardBridges, dashboardGrades, graphForLearner } from "@/lib/outclass/dashboard";
 import { latestMeasuredMap } from "@/lib/outclass/latest-map";
 import { labForSkill, labs } from "@/lib/outclass/labs/catalog";
-import { readPace, studyPath, suggestGoals } from "@/lib/outclass/path/plan";
+import { pathActions, readPace, studyPath, suggestGoals } from "@/lib/outclass/path/plan";
 import { readPath } from "@/lib/outclass/path/store";
 import { outclassPath } from "@/lib/outclass/routing";
 import { skillCheckPath } from "@/lib/outclass/skill-check-contract";
@@ -17,7 +17,6 @@ import { isAssessedSubject, subjectLabels } from "@/lib/outclass/subjects";
 import "./path.css";
 
 export const metadata: Metadata = { title: "My learning path", robots: { index: false, follow: false } };
-const action = { lesson: "Open lesson", review: "Start review", check: "Check skill", practice: "Start practice" };
 const label = { lesson: "Lesson", review: "Review", check: "Skill check", practice: "Guided practice" };
 
 function Missing({ endpoint, message }: { endpoint: string; message: string }) {
@@ -79,7 +78,7 @@ export default async function PathPage({ searchParams }: {
     subject: subjectLabels[n.subject_id], mastered: n.status === "mastered" }));
   const { next, weeks, known, likely, required } = path;
   const complete = known.length === required.length;
-  const current = path.shortcut?.node ?? next?.node ?? target;
+  const current = path.start?.node ?? target;
   const other = recommendations.filter(n => n.id !== target.id).slice(0, 3);
   const notice = !preference.available ? "Your saved goal is unavailable. You can still preview a path and practice."
     : query.notice === "unavailable" ? "Your changes weren’t saved. Try saving again."
@@ -114,8 +113,8 @@ export default async function PathPage({ searchParams }: {
             {!!likely.length && <a href="#likely">{likely.length} likely foundations set aside</a>}
           </div>
           <div className="oc-path-actions">
-            {active ? <a className="oc-button oc-button--primary" href={path.shortcut?.href ?? next?.href ?? "#path-settings"}>
-              {path.shortcut ? "Check my starting point" : next ? action[next.kind] : "Choose a new goal"} <ArrowRight size={17} aria-hidden="true" /></a>
+            {active ? <a className="oc-button oc-button--primary" href={path.start?.href ?? "#path-settings"}>
+              {path.shortcut ? "Check my starting point" : next ? pathActions[next.kind] : "Choose a new goal"} <ArrowRight size={17} aria-hidden="true" /></a>
               : preference.available && <form method="post" action={base + "/save"}>
                 <input type="hidden" name="learner" value={learnerId} />
                 <input type="hidden" name="goal" value={target.id} />
@@ -156,7 +155,7 @@ export default async function PathPage({ searchParams }: {
                   <a className="oc-inline-link" href={skillCheckPath(step.node.id, brandedHost)}>Try the check first</a>}
               </div>
               <a className={step === next ? "oc-button oc-button--primary" : "oc-inline-link"} href={step.href}>
-                {action[step.kind]} <ArrowRight size={15} aria-hidden="true" /></a>
+                {pathActions[step.kind]} <ArrowRight size={15} aria-hidden="true" /></a>
             </li>)}</ol>
           </details>)}
         </>}

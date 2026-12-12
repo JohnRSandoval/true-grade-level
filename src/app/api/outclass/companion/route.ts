@@ -9,7 +9,7 @@ import { photoBatch } from "@/lib/outclass/work-review/contract";
 import { chatPlan } from "@/lib/outclass/path/chat-plan";
 import { isAssessedSubject } from "@/lib/outclass/subjects";
 import { planSuggestion, richAnswer, usableActivity } from "@/lib/outclass/otto-activity";
-import { diagnosticGrades, graphForLearner } from "@/lib/outclass/dashboard";
+import { dashboardGrades, diagnosticGrades, graphForLearner } from "@/lib/outclass/dashboard";
 import { learnerSkillStates } from "@/lib/outclass/skill-evidence";
 import { studyGuide, tutorContext } from "@/lib/outclass/tutor";
 import { rankedPlacements } from "@/lib/outclass/otto";
@@ -92,13 +92,30 @@ const handle = (signal: AbortSignal, interactive: boolean) => generationRoute(re
   const [skills, states, assessment] = await Promise.all([
     db.from("outclass_skill_nodes").select("*").order("slug"),
     learnerSkillStates(db, learner),
-    db.from("outclass_diagnostic_sessions").select("completed_at,subject_scores_json").eq("user_id", learner)
+    db.from("outclass_diagnostic_sessions").select("completed_at,subject_scores_json,duration_minutes").eq("user_id", learner)
       .eq("status", "completed").order("completed_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
   if (skills.error || states.error || assessment.error) throw new GenerationError(503, "Your learning context could not be loaded.");
   const nodes = graphForLearner(skills.data, states.data);
   if (input.skill_node_id && !nodes.some(n => n.id === input.skill_node_id)) throw new GenerationError(404, "This skill could not be found.");
-  const grades = diagnosticGrades(await latestMeasuredMap(db, learner, assessment.data ?? undefined));
+  const measured = await latestMeasuredMap(db, learner, assessment.data ?? undefined);
+  const grades = diagnosticGrades(measured);
+
+  // Keep chat context unchanged. Plans, like Learn and /path, prioritize
+  // subject assessments over a sprint and account for subsequent mastery.
+  const planGrades = async () => {
+    const latest = assessment.data;
+    if (!latest) return dashboardGrades(nodes);
+    const isSprint = latest.duration_minutes === 3;
+    if (!isSprint && Object.values(grades).every(value => value !== null)) return dashboardGrades(nodes, measured);
+    const other = db.from("outclass_diagnostic_sessions").select("completed_at,subject_scores_json")
+      .eq("user_id", learner).eq("status", "completed");
+    const { data } = await (isSprint ? other.neq("duration_minutes", 3) : other.eq("duration_minutes", 3))
+      .order("completed_at", { ascending: false }).limit(1).maybeSingle();
+    return isSprint
+      ? dashboardGrades(nodes, await latestMeasuredMap(db, learner, data ?? undefined), undefined, latest)
+      : dashboardGrades(nodes, measured, undefined, data ?? undefined);
+  };
   const selected = input.topic_request;
   const browse = selected?.kind === "browse" ? selected
     : !selected && interactive && !input.make_plan && !input.photos && input.context.stage !== "practice"
@@ -116,7 +133,7 @@ const handle = (signal: AbortSignal, interactive: boolean) => generationRoute(re
     profile.data.current_grade ?? null, previousHints);
   if (topic && launch) {
     if (launch.kind !== "plan") return topicActivity(topic, launch.kind, context.mastered_skills, provider, signal);
-    const plan = await chatPlan({ db, learner, nodes, grades, profile: profile.data, goalSlug: topic.slug });
+    const plan = await chatPlan({ db, learner, nodes, grades: await planGrades(), profile: profile.data, goalSlug: topic.slug });
     if (!plan) throw new GenerationError(503, "I couldn’t build that plan. Try again or choose another topic.");
     return { reply: "Here’s your path. Adjust the weekly pace before you save.", plan };
   }
@@ -128,7 +145,7 @@ const handle = (signal: AbortSignal, interactive: boolean) => generationRoute(re
     const slug = proposed?.goal_slug;
     if (value && !proposed) return;
     if (slug && !nodes.some(n => n.slug === slug && isAssessedSubject(n.subject_id))) return;
-    return chatPlan({ db, learner, nodes, grades, profile: profile.data!,
+    return chatPlan({ db, learner, nodes, grades: await planGrades(), profile: profile.data!,
       goalSlug: slug ?? nodes.find(n => n.id === input.skill_node_id)?.slug,
       weeklyMinutes: proposed?.weekly_minutes });
   };

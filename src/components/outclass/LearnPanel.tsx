@@ -1,6 +1,6 @@
 "use client";
 
-import type { pathSummary } from "@/lib/outclass/path/plan";
+import { pathActions, type resumePath } from "@/lib/outclass/path/plan";
 import type { learningPlan } from "@/lib/outclass/learning-plan";
 import { SkillMissions, missionPath } from "./SkillMissions";
 import "./learning-plan.css";
@@ -22,7 +22,7 @@ import { OttoCompanionDrawer } from "./otto/OttoCompanionDrawer";
 const lessonMinutes = { visual_bridge: 10, code_sandbox: 12, studio_critique: 14 };
 
 export function LearnPanel({ goal, canReviewWork, plan, name, path, bridges, points, dailyGoal, review, brandedHost, subjects, hasBaseline, grades }: {
-  goal?: ReturnType<typeof pathSummary>;
+  goal?: ReturnType<typeof resumePath>;
   canReviewWork?: boolean;
   plan: ReturnType<typeof learningPlan>;
   name?: string | null;
@@ -37,18 +37,20 @@ export function LearnPanel({ goal, canReviewWork, plan, name, path, bridges, poi
   hasBaseline?: boolean;
 }) {
   const [filter, setFilter] = useState<OutclassSubjectId | "all">("all");
-  const [bridge, ...upNext] = path;
+  const step = goal?.step;
+  const bridge = path[0];
+  const featuredId = step?.id ?? bridge?.target.id;
   const [limit, setLimit] = useState(3);
   const first = name?.trim().split(/\s+/)[0];
-  const greeting = hasBaseline || bridge ? "Welcome back" : "Welcome";
-  const mission = hasBaseline && !bridge ? plan.missions[0] : undefined;
+  const greeting = hasBaseline || bridge || step ? "Welcome back" : "Welcome";
+  const mission = hasBaseline && !bridge && !step ? plan.missions[0] : undefined;
   const title = bridge?.target.title ?? mission?.target.title ?? (hasBaseline ? "Find your next skill" : "Find your starting point");
   const options = new Map<string, DashboardBridge>();
-  for (const candidate of [...upNext, ...bridges]) {
-    if (!options.has(candidate.target.id)) options.set(candidate.target.id, candidate);
+  for (const candidate of [...path, ...bridges]) {
+    if (candidate.target.id !== featuredId && !options.has(candidate.target.id)) options.set(candidate.target.id, candidate);
   }
-  const all = [...options.values()].filter(candidate => candidate.target.id !== bridge?.target.id);
-  const filtered = filter === "all" ? all : [...options.values()].filter(candidate => candidate.target.subject_id === filter);
+  const all = [...options.values()];
+  const filtered = filter === "all" ? all : all.filter(candidate => candidate.target.subject_id === filter);
   const [subject, setSubject] = useState("");
   const assessmentPath = (duration: number) => outclassPath("/diagnostic?duration=" + duration + (subject ? "&subject=" + subject : ""), brandedHost);
   const map = outclassPath("/dashboard?tab=map", brandedHost);
@@ -60,7 +62,22 @@ export function LearnPanel({ goal, canReviewWork, plan, name, path, bridges, poi
         <OttoCompanionDrawer canReviewWork={canReviewWork} brandedHost={brandedHost} stage="map" title="Your skill map" grades={grades} />
       </header>
       <div className="oc-learn-feature">
-        <section className="oc-learn-hero" data-long={title.length > 38 || (bridge?.source.title.length ?? 0) > 45} aria-labelledby="oc-learn-hero-title">
+        {step && goal ? <section className="oc-learn-hero" aria-labelledby="oc-learn-hero-title"
+          data-long={step.title.length > 38 || goal.title.length > 45 || step.shortcut}>
+          <div className="oc-hero-subject">{step.shortcut ? "Your path · Starting point" : step.kind === "review" ? "Your path · Review" : "Next on your path"}</div>
+          <h2 id="oc-learn-hero-title">{step.title}</h2>
+          <p>{goal.title === step.title ? step.reason : <>
+            {step.shortcut ? "See where to start with" : step.kind === "review" ? "Keep this skill fresh for" : "Work toward"} <strong>{goal.title}</strong>
+          </>}</p>
+          <div className="oc-hero-meta">
+            <span><Clock3 size={16} aria-hidden="true" /> About {step.minutes} min</span>
+            <span><CircleCheck size={16} aria-hidden="true" /> {goal.mastered} of {goal.total} mastered</span>
+          </div>
+          <TactileLink href={step.href}>
+            {step.shortcut ? "Check my starting point" : pathActions[step.kind]} <ArrowRight size={18} aria-hidden="true" />
+          </TactileLink>
+          {goal.basicsHref && <Link className="oc-inline-link oc-path-basics" href={goal.basicsHref}>Start from basics</Link>}
+        </section> : <section className="oc-learn-hero" data-long={title.length > 38 || (bridge?.source.title.length ?? 0) > 45} aria-labelledby="oc-learn-hero-title">
           <div className="oc-hero-subject">{bridge ? "Next lesson · " + outclassSubjectTitle(subjects, bridge.target.subject_id) : mission ? mission.target.strand.title : "Skill assessment"}</div>
           <h2 id="oc-learn-hero-title">{title}</h2>
           <p>{bridge ? <>Build on <strong>{bridge.source.title}</strong></> : mission
@@ -74,7 +91,7 @@ export function LearnPanel({ goal, canReviewWork, plan, name, path, bridges, poi
           <TactileLink href={bridge ? dashboardLessonPath(bridge, brandedHost) : mission ? missionPath(mission, brandedHost) : outclassPath("/diagnostic", brandedHost)}>
             {bridge ? "Open lesson" : mission ? "Start quest" : "Start assessment"} <ArrowRight size={18} aria-hidden="true" />
           </TactileLink>
-        </section>
+        </section>}
         {dailyGoal && <DailyGoalRing progress={dailyGoal} endpoint={outclassPath("/dashboard/daily-goal", brandedHost)} />}
       </div>
       <nav className="oc-study-tools" aria-label="Study tools">
@@ -145,7 +162,7 @@ export function LearnPanel({ goal, canReviewWork, plan, name, path, bridges, poi
           <Link className="oc-inline-link" href={map}>View skill map <ArrowRight size={16} aria-hidden="true" /></Link>
         </section>
       </div>
-      {review === null && hasBaseline && <p className="oc-review-caught-up"><CircleCheck size={17} aria-hidden="true" /> You’re caught up on reviews.</p>}
+      {review === null && step?.kind !== "review" && hasBaseline && <p className="oc-review-caught-up"><CircleCheck size={17} aria-hidden="true" /> You’re caught up on reviews.</p>}
       {review === undefined && <p className="oc-review-unavailable">Reviews are unavailable right now.</p>}
     </section>
   );

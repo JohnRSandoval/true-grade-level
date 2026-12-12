@@ -45,11 +45,11 @@ describe("personalized study paths", () => {
     expect(pathSummary(mastered, saved)).toMatchObject({ complete: true, total: 4, mastered: 4 });
     const dueIds = new Set(["root", "unrelated"]);
     const review = studyPath(mastered, "goal", 20, { ...options, dueIds })!;
-    expect(review.next.href).toBe("/outclass/review/root");
+    expect(review.next?.href).toBe("/outclass/review/root");
     expect(review.minutes).toBe(2);
     const reopened = mastered.map(n => n.id === "root" ? { ...n, status: "gap" as const } : n);
     const path = studyPath(reopened, "goal", 20, { ...options, dueIds })!;
-    expect(path.next.href).toBe("/outclass/learn/check/root?mode=practice");
+    expect(path.next?.href).toBe("/outclass/learn/check/root?mode=practice");
     expect(pathSummary(reopened, saved)).toMatchObject({ complete: false, mastered: 3 });
   });
 
@@ -58,7 +58,7 @@ describe("personalized study paths", () => {
     expect(pathSummary(nodes, saved)).toMatchObject({ complete: false, mastered: 0, total: 1 });
     const path = studyPath(nodes, "goal", 20, { ...options, grade: 12 })!;
     expect(path.likely).toHaveLength(3);
-    expect(path.next.href).toBe("/outclass/learn/check/goal");
+    expect(path.next?.href).toBe("/outclass/learn/check/goal");
   });
 
   it("offers an early check for unfamiliar basics but prefers a real bridge after evidence arrives", () => {
@@ -67,8 +67,8 @@ describe("personalized study paths", () => {
     const bridges = dashboardBridges(nodes, [], []);
     const path = studyPath(nodes, "goal", 20, { ...options, grade: 9, bridges, brandedHost: true })!;
     expect(path.shortcut).toBeUndefined();
-    expect(path.next.href).toBe("/learn/root~right~visual_bridge");
-    expect(path.next.node.id).toBe("right");
+    expect(path.next?.href).toBe("/learn/root~right~visual_bridge");
+    expect(path.next?.node.id).toBe("right");
   });
 
   it("recommends a reachable goal for the learner’s selected subject and intention", () => {

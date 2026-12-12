@@ -24,6 +24,7 @@
   display: flex; gap: 6px; align-items: center; color: #435575; font-size: .84rem; font-weight: 570;
 }
 .oc-learn-hero .oc-button { min-height: 50px; padding-inline: 25px; }
+.oc-learn-hero .oc-path-basics { display: inline-flex; align-items: center; min-height: 44px; }
 .oc-daily-goal {
   display: flex; align-items: center; flex-direction: column; text-align: center; justify-content: space-between;
   padding: 22px 24px; gap: 4px;

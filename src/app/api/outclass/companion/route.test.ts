@@ -174,6 +174,31 @@ const topicQuestion = (content = "Find a topic I haven’t tried") => ({
   turns: [{ role: "user", content }], context: { stage: "map" }, skill_node_id: null,
 });
 
+it.each([
+  { latest: 3, sprint: 10, full: 0, expected: "practice" },
+  { latest: 3, sprint: 0, full: 9, expected: "check" },
+  { latest: 10, sprint: 9, full: null, expected: "check" },
+])("aligns chat plans with the path's subject assessment and sprint fallback ($latest, $full, $sprint)", async ({ latest, sprint, full, expected }) => {
+  const from = m.from.getMockImplementation()!;
+  m.from.mockImplementation((table: string) => {
+    const q = from(table);
+    if (table !== "outclass_diagnostic_sessions") return q;
+    let duration = latest;
+    q.eq = (key: string, value: number) => {
+      if (key === "duration_minutes") duration = value;
+      return q;
+    };
+    q.neq = () => { duration = 10; return q; };
+    q.maybeSingle = () => ({ data: { duration_minutes: duration, completed_at: null,
+      subject_scores_json: { reading: { grade_equivalent: duration === 3 ? sprint : full } } } });
+    return q;
+  });
+  const result = await request({ ...topicQuestion(), topic_request: { kind: "plan", slug: "reading-theme" } }, true);
+  expect(result.status).toBe(200);
+  expect((await result.json()).plan.goal.steps[0].kind).toBe(expected);
+  expect(m.provider).not.toHaveBeenCalled();
+});
+
 it("answers the map starter with actual untried choices, even when generation is down", async () => {
   const result = await request(topicQuestion(), true);
   expect(result.status).toBe(200);

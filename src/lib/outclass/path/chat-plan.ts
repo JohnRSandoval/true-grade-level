@@ -25,6 +25,7 @@ type GoalPreview = {
   mastered: number;
   total: number;
   first?: { href: string; reason: string };
+  shortcut?: { href: string; title: string; minutes: number };
   steps: { title: string; minutes: number; kind: "practice" | "lesson" | "check" | "review" }[];
   pace: Record<WeeklyMinutes, { weeks: number; firstWeek: number; count: number }>;
 };
@@ -76,6 +77,9 @@ export async function chatPlan({ db, learner, nodes: allNodes, grades, profile, 
       id: node.id, slug: node.slug, title: node.title, subject: subjectLabels[node.subject_id],
       mastered: path.known.length, total: path.required.length, pace,
       ...(path.next && { first: { href: path.next.href, reason: path.next.reason } }),
+      ...(path.shortcut && { shortcut: {
+        href: path.shortcut.href, title: path.shortcut.node.title, minutes: path.shortcut.minutes,
+      } }),
       steps: path.weeks.flatMap(week => week.steps).slice(0, 3)
         .map(step => ({ title: step.node.title, kind: step.kind, minutes: step.minutes })),
     };

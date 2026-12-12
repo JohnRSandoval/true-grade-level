@@ -1,5 +1,5 @@
 import { savedPath } from "@/lib/outclass/path/store";
-import { pathSummary } from "@/lib/outclass/path/plan";
+import { resumePath } from "@/lib/outclass/path/plan";
 import { canReviewWork } from "@/lib/outclass/work-review/policy";
 import { latestMeasuredMap } from "@/lib/outclass/latest-map";
 import { learningPlan } from "@/lib/outclass/learning-plan";
@@ -25,7 +25,6 @@ import {
 import { hasOutclassPassword } from "@/lib/outclass/profile";
 import { activeStreak, rollingMastery } from "@/lib/outclass/progress-metrics";
 import { mixedDailyPath, progressionSeries, utcProgressionStart } from "@/lib/outclass/progression";
-import { dueReview } from "@/lib/outclass/reviews";
 import { outclassPath } from "@/lib/outclass/routing";
 import { sprintBaselineResponses, sprintImportBridge } from "@/lib/outclass/sprint-import-preview";
 import { getOutclassSubjects } from "@/lib/outclass/subject-store";
@@ -50,7 +49,9 @@ export default async function OutclassDashboard({
       .eq("user_id", learnerId).maybeSingle(),
     database.from("outclass_progress_events").select("occurred_at,xp_awarded,upgraded_skills,observed_mastery_seconds")
       .eq("user_id", learnerId).gte("occurred_at", utcProgressionStart(now, 30)).order("occurred_at", { ascending: false }),
-    dueReview(database, learnerId).catch(() => undefined),
+    database.from("outclass_user_skill_states").select("skill_node_id")
+      .eq("user_id", learnerId).eq("status", "mastered").lte("next_review_at", new Date(now).toISOString())
+      .order("next_review_at").order("skill_node_id"),
     database.from("outclass_achievements").select("*").order("title"),
     database.from("outclass_user_achievements").select("achievement_id,unlocked_at").eq("user_id", learnerId),
     typeof progress === "string" && progress.length <= 180 ? database.from("outclass_progress_events").select("*")
@@ -71,8 +72,6 @@ export default async function OutclassDashboard({
   ]);
   const photos = canReviewWork(profile.data, isChild) && !!process.env.OPENAI_API_KEY;
   const stats = rollingMastery((events.data ?? []).filter(event => Date.parse(event.occurred_at) >= weekAgo));
-  const review = due === undefined ? undefined
-    : due?.outclass_skill_nodes ? { id: due.skill_node_id, title: due.outclass_skill_nodes.title } : null;
   const history = diagnostics.data ?? [];
   const nodes = graphForLearner(catalog.data ?? [], skills.data ?? []);
   const grades = dashboardGrades(nodes, await latestMeasuredMap(database, learnerId, history[0]), subjects, sprint?.data ?? undefined);
@@ -97,6 +96,15 @@ export default async function OutclassDashboard({
   const earned = owned.data ?? [];
   const showcase = pins.error ? [] : showcaseBadges(badges, earned, pins.data?.showcase_badge_ids ?? null);
   const grade = profile.data?.current_grade ?? null;
+  // Use the whole schedule for the path, even if the oldest review belongs
+  // to another subject. Direct misses can reopen a previously mastered skill.
+  const mastered = new Map(nodes.filter(n => n.status === "mastered").map(n => [n.id, n.title]));
+  const dueIds = new Set(due.data?.map(row => row.skill_node_id).filter(id => mastered.has(id)));
+  const unavailable = catalog.error || skills.error || due.error;
+  const savedGoal = unavailable || !profile.data || transfers.error || diagnostics.error ? null
+    : resumePath(active, goal, { bridges, dueIds, brandedHost, grades, grade });
+  const reviewId = [...dueIds].find(id => id !== savedGoal?.step?.id);
+  const review = unavailable ? undefined : reviewId ? { id: reviewId, title: mastered.get(reviewId)! } : null;
   const canShare = publicMap && profile.data?.parent_email === null
     && ["high_school", "college", "out_of_school"].includes(profile.data.school_status ?? "")
     && !publicMap.error && (publicMap.data || Object.values(grades).some(value => value !== null));
@@ -116,7 +124,7 @@ export default async function OutclassDashboard({
       event={receipt?.data ? progressCelebration(receipt.data) : null}
       childMode={isChild ? { name: profile.data?.display_name ?? null, guardian: outclassPath("/guardian", brandedHost) } : undefined}
       panels={{
-        learn: <LearnPanel goal={pathSummary(active, goal)} canReviewWork={photos} plan={learningPlan(active, grades, focus, grade)} name={profile.data?.display_name} grades={grades} path={path} bridges={bridges} points={points} subjects={core} hasBaseline={Boolean(baseline || history.length)}
+        learn: <LearnPanel goal={savedGoal} canReviewWork={photos} plan={learningPlan(active, grades, focus, grade)} name={profile.data?.display_name} grades={grades} path={path} bridges={bridges} points={points} subjects={core} hasBaseline={Boolean(baseline || history.length)}
           dailyGoal={dailyGoal} review={review} brandedHost={brandedHost} />,
         map: <>
           {baseline && <ImportedSprintBaseline responses={baseline} bridge={originalBridge ?? bridges[0] ?? null} brandedHost={brandedHost} />}

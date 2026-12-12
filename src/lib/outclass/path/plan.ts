@@ -46,7 +46,10 @@ function route(nodes: DashboardNode[], goal: string) {
 
 export function pathSummary(nodes: DashboardNode[], saved: SavedPath | null) {
   const path = saved && route(nodes, saved.target_node_id);
-  if (!path || !saved) return null;
+  return path && saved ? summarize(path, saved) : null;
+}
+
+function summarize(path: NonNullable<ReturnType<typeof route>>, saved: SavedPath) {
   return {
     title: path.target.title, weeklyMinutes: saved.weekly_minutes, mastered: path.known.length,
     total: path.required.length, complete: path.known.length === path.required.length,
@@ -82,6 +85,8 @@ export function suggestGoals(nodes: DashboardNode[], grades: SubjectGrades, prof
   }
   return [...recommendations.values()];
 }
+
+export const pathActions = { lesson: "Open lesson", review: "Start review", check: "Check skill", practice: "Start practice" };
 
 type Step = {
   node: DashboardNode;
@@ -138,5 +143,29 @@ export function studyPath(nodes: DashboardNode[], goal: string, weeklyMinutes: W
   // direct check. Never suggest bypassing a gap or an unfinished prerequisite.
   const shortcut = grade !== null && steps.length > 2 && steps.every(step => step.node.status === "unmapped")
     ? steps.slice(1, -1).filter(step => step.kind === "check" && step.node.grade_equivalent <= grade).at(-1) : undefined;
-  return { ...path, weeks, shortcut, next: steps[0], minutes: weeks.reduce((sum, week) => sum + week.minutes, 0) };
+  const next = steps.at(0);
+  return { ...path, weeks, shortcut, next, start: shortcut ?? next, minutes: weeks.reduce((sum, week) => sum + week.minutes, 0) };
+}
+
+// Recompute from current evidence on each visit. Send only the visible step
+// to Learn, without the underlying skill records or missed prompts.
+export function resumePath(nodes: DashboardNode[], saved: SavedPath | null, options: {
+  bridges: DashboardBridge[]; dueIds: Set<string>; brandedHost: boolean; grades: SubjectGrades; grade: number | null;
+}) {
+  if (!saved) return null;
+  const goal = nodes.find(node => node.id === saved.target_node_id);
+  if (!goal) return null;
+  const path = studyPath(nodes, goal.id, saved.weekly_minutes, {
+    ...options, grade: options.grades[goal.subject_id] ?? options.grade,
+  });
+  if (!path) return null;
+  const { start } = path;
+  return {
+    ...summarize(path, saved),
+    ...(path.shortcut && { basicsHref: path.next?.href }),
+    step: start && {
+      id: start.node.id, title: start.node.title, kind: start.kind, minutes: start.minutes,
+      href: start.href, reason: start.reason, shortcut: Boolean(path.shortcut),
+    },
+  };
 }

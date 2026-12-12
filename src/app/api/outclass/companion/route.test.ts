@@ -194,7 +194,7 @@ it("answers the map starter with actual untried choices, even when generation is
 it.each(["game", "graph", "plan", "lesson"])("launches the selected quadratic %s directly, with no text-only assistant turn", async kind => {
   const response = await request({ ...topicQuestion(), topic_request: { kind, slug: "math-quadratics" } }, true);
   expect(response.status).toBe(200);
-  const { plan, activity, retryRounds } = await response.json();
+  const { plan, activity, retryRounds, prediction } = await response.json();
   if (kind === "plan") expect(plan.goal.slug).toBe("math-quadratics");
   else expect(activity.kind).toEqual(kind);
   if (kind === "game") {
@@ -203,7 +203,12 @@ it.each(["game", "graph", "plan", "lesson"])("launches the selected quadratic %s
     expect(retryRounds[0].prompt).toContain("stage arch");
     expect(response.headers.get("cache-control")).toContain("no-store");
   } else expect(retryRounds).toBeUndefined();
-  if (kind === "graph") expect(activity.curve).toEqual("quadratic");
+  if (kind === "graph") {
+    expect(activity.curve).toEqual("quadratic");
+    expect(prediction).toMatchObject({ prompt: expect.stringContaining("parabola"), answer: 7 });
+    expect(activity).not.toHaveProperty("prediction");
+    expect(response.headers.get("cache-control")).toContain("no-store");
+  } else expect(prediction).toBeUndefined();
   expect(m.provider).not.toHaveBeenCalled();
 });
 

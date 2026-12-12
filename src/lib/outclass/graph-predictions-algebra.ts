@@ -1,0 +1,81 @@
+import type { GraphPrediction } from "./graph-predictions";
+
+export const algebraPredictions = {
+  "math-quadratics": {
+    prompt: "Imagine sliding the whole parabola 6 units to the right. What is the new x-coordinate of its lowest point?",
+    unit: "",
+    answer: 7,
+    hint: "The two crossings sit equally far from the center of the curve. Find their midpoint before you move the graph.",
+    explanation: "The midpoint of the crossings at −1 and 3 is (−1 + 3) ÷ 2 = 1. That’s where the curve turns. Sliding it 6 units right moves the lowest point to x = 7.",
+  },
+  "math-factoring": {
+    prompt: "Keep the smaller root and change the larger root to 7. When you multiply the two factors of the form (x − r), what is the coefficient of x?",
+    unit: "",
+    answer: -8,
+    hint: "Multiply the x in each factor by the constant in the other factor. Add those two terms and keep their signs.",
+    explanation: "The smaller root is 1, so the new factors are (x − 1) and (x − 7). The middle terms are −7x and −x. Together they give −8x, so the coefficient is −8.",
+  },
+  "math-logarithms": {
+    prompt: "Start at the point where y = 3. Double x twice more. What is the new value of y?",
+    unit: "",
+    answer: 5,
+    hint: "Write x as a power of 2. Each doubling adds another factor of 2. What happens to the exponent?",
+    explanation: "At y = 3, x is 2³ = 8. Two doublings take x from 8 to 16 to 32. Since 32 = 2⁵, the new point is (32, 5).",
+  },
+  "math-exponential-growth": {
+    prompt: "Once 24 bulbs are glowing, how many additional bulbs switch on over the next two rounds altogether?",
+    unit: "bulbs",
+    answer: 72,
+    hint: "Double the lit count twice, then subtract the bulbs that were already glowing at the start.",
+    explanation: "The total goes from 24 to 48 to 96. The first round adds 24 bulbs and the next adds 48. That’s 24 + 48 = 72 new lights.",
+  },
+  "math-powers": {
+    prompt: "Your paper strip has 32 layers. How many more folds would it take to reach 256 layers if each fold doubles the count?",
+    unit: "folds",
+    answer: 3,
+    hint: "Divide the target layer count by your current count. Which power of 2 gives that multiplier?",
+    explanation: "You need 256 ÷ 32 = 8 times as many layers. Since 8 = 2³, it takes three more folds. The layer counts go from 32 to 64 to 128 to 256.",
+  },
+  "math-linear-graphs": {
+    prompt: "A rider keeps the bike for 12 hours. If the rental shop uses the same pricing rule, what is the total bill?",
+    unit: "dollars",
+    answer: 29,
+    hint: "Find the starting fee at zero hours. Use the change in cost from there to the target to find the price per hour.",
+    explanation: "The bill starts at 5 dollars and rises to 19 after 7 hours. That’s (19 − 5) ÷ 7 = 2 dollars per hour. A 12-hour ride costs 5 + 12 × 2 = 29 dollars.",
+  },
+  "math-slope": {
+    prompt: "Increase x by 5 from the x-axis crossing. What y-value would you reach if the downhill line continued?",
+    unit: "",
+    answer: -10,
+    hint: "Find the change in y for a single step right. Apply it for the whole move, keeping the direction of the slope in mind.",
+    explanation: "From (1, 6) to (4, 0), the slope is (0 − 6) ÷ (4 − 1) = −2. Starting at the crossing, five steps right take you to y = 0 + 5 × (−2) = −10.",
+  },
+  "math-equations": {
+    prompt: "A friend repeats the trick of multiplying a number by 4 and subtracting 7. This time the result is 37. What was the starting number?",
+    unit: "",
+    answer: 11,
+    hint: "Work backward from the result. Undo the subtraction before you undo the multiplication.",
+    explanation: "Add back the 7 to get 44. Dividing by 4 gives 11. Check the trick forward to see that 4 × 11 − 7 = 37.",
+  },
+  "math-inequalities": {
+    prompt: "Your budget goes up to 29 dollars. With the same booking fee and ticket price, how many tickets can you buy at most?",
+    unit: "tickets",
+    answer: 8,
+    hint: "Set aside the booking fee first. Work out how many whole tickets fit in the money left over.",
+    explanation: "After the 4-dollar booking fee you have 25 dollars left. Eight tickets cost 24 dollars, bringing the total to 28. A ninth would bring it to 31, over budget.",
+  },
+  "math-linear-systems": {
+    prompt: "Find the visit count where the plans tie, then add one visit. What is the total cost of the cheaper plan at that count?",
+    unit: "dollars",
+    answer: 19,
+    hint: "Add one to the x-value at the crossing. Calculate both prices there. The graph shows just the difference between them.",
+    explanation: "The plans tie at 3 visits. At 4 visits, plan A costs 5 × 4 + 2 = 22 dollars and plan B costs 2 × 4 + 11 = 19 dollars. Plan B is cheaper.",
+  },
+  "math-ratios": {
+    prompt: "Seventeen more guests join the original 32. With the same number of seats per table, how many extra tables do you need to seat everyone?",
+    unit: "tables",
+    answer: 5,
+    hint: "Use the point at x = 1 to find each table’s capacity. A partly filled table still counts as a whole table.",
+    explanation: "Each table seats 4. Four extra tables seat 16 of the 17 new guests. The last guest needs a seat too, so you need 5 extra tables.",
+  },
+} satisfies Record<string, GraphPrediction>;

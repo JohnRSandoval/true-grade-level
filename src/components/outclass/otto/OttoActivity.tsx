@@ -2,7 +2,10 @@
 
 import React, { useEffect, useMemo, useReducer, useRef, useState, type PointerEvent } from "react";
 import { ArrowRight, BookOpen, ChartSpline, Check, Gamepad2, MessageCircleMore, Minus, Plus, RotateCcw } from "lucide-react";
-import { graphValue, type GameRounds, type OttoActivityData } from "@/lib/outclass/otto-activity";
+import type { GraphPrediction } from "@/lib/outclass/graph-predictions";
+import { GraphPredictionCheck } from "./GraphPredictionCheck";
+import { checkPoint, type GraphProgress } from "./graph-progress";
+import { graphGoalSteps, graphValue, type GameRounds, type OttoActivityData } from "@/lib/outclass/otto-activity";
 import { initialPractice, practiceReducer } from "./practice-rounds";
 import { OttoMarkdown } from "./OttoMarkdown";
 import css from "./OttoActivity.module.css";
@@ -11,14 +14,15 @@ type Graph = Extract<OttoActivityData, { kind: "graph" }>;
 type Sequence = Exclude<OttoActivityData, Graph>;
 type Tell = { onTellOtto: (message: string) => void };
 type Practice = { retryRounds?: GameRounds };
+type Prediction = { prediction?: GraphPrediction };
 
-export function OttoActivity({ activity, retryRounds, onTellOtto }: { activity: OttoActivityData } & Tell & Practice) {
+export function OttoActivity({ activity, retryRounds, prediction, onTellOtto }: { activity: OttoActivityData } & Tell & Practice & Prediction) {
   const [Icon, label] = activity.kind === "graph" ? [ChartSpline, "Interactive graph"] as const
     : activity.kind === "lesson" ? [BookOpen, "Mini lesson"] as const : [Gamepad2, "Quick game"] as const;
   return <section className={css.card} aria-label={activity.title} key={JSON.stringify(activity)}>
     <span className={css.label}><Icon size={17} aria-hidden />{label}</span>
     <h3>{activity.title}</h3>
-    {activity.kind === "graph" ? <GraphActivity graph={activity} onTellOtto={onTellOtto} />
+    {activity.kind === "graph" ? <GraphActivity graph={activity} prediction={prediction} onTellOtto={onTellOtto} />
       : <SequenceActivity activity={activity} retryRounds={retryRounds} onTellOtto={onTellOtto} />}
   </section>;
 }
@@ -46,20 +50,23 @@ function formula({ curve, a, b, c }: Graph) {
   return "y = " + (result || "0") + (curve === "logarithmic" && a ? ` (base ${display(b)})` : "");
 }
 
-function GraphActivity({ graph, onTellOtto }: { graph: Graph } & Tell) {
+function GraphActivity({ graph, prediction, onTellOtto }: { graph: Graph } & Tell & Prediction) {
   const { xMin, xMax, step, goalY } = graph;
   const count = Math.floor((xMax - xMin) / step + 1e-8);
   const value = (i: number) => Math.min(xMax, xMin + step * i);
-  const hit = (y: number) => goalY !== null && Math.abs(y - goalY) < 1e-5;
-  const [index, setIndex] = useState(() => {
-    const middle = Math.round(count / 2);
-    return [middle, 0, count, 1].find(i => !hit(graphValue(graph, value(i)))) ?? middle;
-  });
+  const goals = useMemo(() => graphGoalSteps(graph), [graph]);
+  const middle = Math.round(count / 2);
+  const start = [middle, 0, count, 1].find(i => !goals.includes(i)) ?? middle;
+  const [index, setIndex] = useState(start);
+  const [{ found, message }, setProgress] = useState<GraphProgress>({ found: [], message: "" });
+  const slider = useRef<HTMLInputElement>(null);
+  const challenge = prediction && goalY !== null && goals.length > 0;
+  const unlocked = challenge && found.length === goals.length;
   const [pin, setPin] = useState<number | null>(null);
   const x = value(index);
   const y = graphValue(graph, x);
   const pinY = pin === null ? null : graphValue(graph, pin);
-  const matched = hit(y);
+  const matched = goals.includes(index);
   const rule = formula(graph);
 
   const { X, Y, line, bottom, top } = useMemo(() => {
@@ -79,16 +86,40 @@ function GraphActivity({ graph, onTellOtto }: { graph: Graph } & Tell) {
     return { X, Y, bottom, top, line: points.map(p => X(p.x).toFixed(2) + "," + Y(p.y).toFixed(2)).join(" ") };
   }, [graph, xMin, xMax]);
 
+  function selectPoint(next: number) {
+    setIndex(next);
+    if (message) setProgress({ found, message: "" });
+  }
+
+  function restart() {
+    setProgress({ found: [], message: "" });
+    setIndex(start);
+    setPin(null);
+    slider.current?.focus();
+    slider.current?.scrollIntoView({ block: "center" });
+  }
+
   function move(event: PointerEvent<SVGSVGElement>) {
     const matrix = event.currentTarget.getScreenCTM();
     if (!matrix) return;
     const { x: pointer } = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
-    setIndex(Math.max(0, Math.min(count, Math.round((pointer - 22) / 256 * ((xMax - xMin) / step)))));
+    selectPoint(Math.max(0, Math.min(count, Math.round((pointer - 22) / 256 * ((xMax - xMin) / step)))));
   }
 
+  const saved = found.map(i => "(" + display(value(i)) + ", " + display(graphValue(graph, value(i))) + ")").join(" and ");
   const coord = `(${display(x)}, ${display(y)})`;
   const previous = pin !== null && pinY !== null ? `(${display(pin)}, ${display(pinY)})` : "";
+  const observation = "For " + rule + ", I found ";
+  const question = unlocked
+    ? observation + saved + ". " + prediction.prompt + " Can you help me reason it out?"
+    : found.length && challenge
+      ? observation + saved + ". How can I find the other crossing?"
+      : observation + (previous ? previous + " and " : "") + coord + ". " + (!matched && goalY !== null
+        ? "How should I move toward y = " + display(goalY) + "?" : "Can you explain why the graph behaves this way?");
+
   return <>
+    {challenge && <div className={css.stage}>{unlocked
+      ? "Step 1 complete" : "Step 1 of 2 · " + (goals.length === 1 ? "Find the point" : "Find both crossings")}</div>}
     <OttoMarkdown text={graph.instruction} />
     <div className={css.plot}>
       <div className={css.rule}>{rule.includes("^x")
@@ -115,6 +146,7 @@ function GraphActivity({ graph, onTellOtto }: { graph: Graph } & Tell) {
           <circle cx={X(pin)} cy={Y(pinY)} r="5" fill="#8249bd" stroke="white" strokeWidth="2" />
         </g>}
         <path d={`M22 ${Y(y)}H${X(x)}V159`} strokeDasharray="3 3" fill="none" stroke="#3459f5" />
+        {found.map(i => <circle key={i} cx={X(value(i))} cy={Y(graphValue(graph, value(i)))} r="9.5" stroke="#047963" strokeWidth="2.5" fill="#a7f3d0" />)}
         <circle cx={X(x)} cy={Y(y)} r="7" stroke="white" strokeWidth="3" fill={matched ? "#008163" : "#173dc9"} />
       </svg>
       <div className={css.coordinates} role="status">
@@ -122,20 +154,28 @@ function GraphActivity({ graph, onTellOtto }: { graph: Graph } & Tell) {
         {goalY !== null && <span data-hit={matched}>{matched ? "Reached" : "Goal"} y = {display(goalY)}</span>}
       </div>
       <div className={css.range}>
-        <button type="button" disabled={index === 0} onClick={() => setIndex(index - 1)} aria-label="Decrease x"><Minus size={17} /></button>
-        <input aria-label="x coordinate" aria-valuetext={display(x)} type="range" min={0} max={count}
-          step={1} value={index} onChange={event => setIndex(Number(event.target.value))} />
-        <button type="button" disabled={index === count} onClick={() => setIndex(index + 1)} aria-label="Increase x"><Plus size={17} /></button>
+        <button type="button" disabled={index === 0} onClick={() => selectPoint(index - 1)} aria-label="Decrease x"><Minus size={17} /></button>
+        <input ref={slider} aria-label="x coordinate" aria-valuetext={display(x)} type="range" min={0} max={count}
+          step={1} value={index} onChange={event => selectPoint(Number(event.target.value))} />
+        <button type="button" disabled={index === count} onClick={() => selectPoint(index + 1)} aria-label="Increase x"><Plus size={17} /></button>
       </div>
       {pin !== null && pinY !== null && <p className={css.delta}>
         Pinned {previous}<br />Δx = {display(x - pin)} · Δy = {display(y - pinY)}
       </p>}
-      <button className={css.pin} type="button" onClick={() => setPin(pin === null ? x : null)}>
-        {pin === null ? "Pin point to compare" : "Clear pinned point"}
-      </button>
+      <div className={css.controls}>
+        {challenge && !unlocked && <button type="button" className={css.next}
+          onClick={() => setProgress(checkPoint(found, goals, index, y, goalY))}>Check point</button>}
+        <button className={css.pin} type="button" onClick={() => setPin(pin === null ? x : null)}>
+          {pin === null ? "Pin point to compare" : "Clear pinned point"}
+        </button>
+      </div>
+      {challenge && <div role="status" className={css.checkpoint}>
+        {saved && <strong><Check size={16} aria-hidden />{saved}</strong>}
+        {message && <p>{message}</p>}
+      </div>}
     </div>
-    <Ask onClick={() => onTellOtto(`For ${rule}, I found ${previous ? previous + " and " : ""}${coord}. ${!matched && goalY !== null
-      ? `How should I move toward y = ${display(goalY)}?` : "Can you explain why the graph behaves this way?"}`)} />
+    {unlocked && <GraphPredictionCheck prediction={prediction} onRestart={restart} />}
+    <Ask onClick={() => onTellOtto(question)} />
   </>;
 }
 

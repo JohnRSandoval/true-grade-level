@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { graphValue, usableActivity } from "./otto-activity";
+import { graphPrediction } from "./graph-predictions";
+import { graphGoalSteps, graphValue, usableActivity } from "./otto-activity";
 import { topicGraph } from "./topic-graphs";
 
 // Model the scenario in the prompt independently of the plotted coefficients.
@@ -41,6 +42,7 @@ describe("Otto topic graphs", () => {
     expect([...skills].filter(slug => topicGraph(slug)).sort()).toEqual(Object.keys(scenarios).sort());
     for (const unrelated of ["math-graph-theory", "math-linear-algebra", "math-quadratics-more", "constructor", "__proto__", ""]) {
       expect(topicGraph(unrelated)).toBeUndefined();
+      expect(graphPrediction(unrelated)).toBeUndefined();
     }
   });
 
@@ -59,6 +61,23 @@ describe("Otto topic graphs", () => {
         if (Math.abs(y - goal) < 1e-5) hits.push(x);
       }
       expect(hits).toEqual(solutions);
+      expect(graphGoalSteps(graph).map(i => graph.xMin + i * graph.step)).toEqual(solutions);
+      expect(graphPrediction(slug)).toMatchObject({
+        prompt: expect.any(String), answer: expect.any(Number), unit: expect.any(String),
+        hint: expect.any(String), explanation: expect.any(String),
+      });
     });
   }
+});
+
+it("shares the same slider grid for decimal steps, end points and unreachable goals", () => {
+  const graph = { ...topicGraph("math-linear-graphs")!, a: 1, b: 0, xMin: 0, xMax: 0.3, step: 0.1, goalY: 0.3 };
+  expect(graphGoalSteps(graph)).toEqual([3]);
+  expect(usableActivity(graph)).toEqual(graph);
+  const missed = { ...graph, goalY: 0.15 };
+  expect(graphGoalSteps(missed)).toEqual([]);
+  expect(usableActivity(missed)).toMatchObject({ goalY: null });
+  expect(graphGoalSteps({ ...graph, goalY: null })).toEqual([]);
+  expect(graphGoalSteps({ ...graph, step: 0 })).toEqual([]);
+  expect(graphGoalSteps({ ...graph, step: 0.000001 })).toEqual([]);
 });

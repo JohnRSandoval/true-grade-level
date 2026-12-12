@@ -16,11 +16,11 @@ export function topicGraph(slug: string): Graph | undefined {
   switch (slug) {
     case "math-quadratics":
       return plot("Two crossings, one turning point",
-        "Slide to an x-axis crossing and pin it. Find the other crossing. Predict the x-coordinate of the lowest point from those two numbers, then check it.",
+        "Find both places where the curve crosses the x-axis. Their midpoint tells you where the curve turns.",
         "quadratic", [1, -2, -3], [-3, 5], 0);
     case "math-factoring":
       return plot("Read the factors from the roots",
-        "Pin one point where y is zero and find the second. For each root r, write a factor (x − r). Multiply the factors to check the middle term.",
+        "Find both roots by moving the dot to the two points where y is zero. Each root r gives you a factor (x − r).",
         "quadratic", [1, -5, 4], [-1, 6], 0);
     case "math-logarithms":
       return plot("How many doublings?",

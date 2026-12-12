@@ -73,3 +73,25 @@
 .next:hover { background: #163bbb; }
 .ask:hover, .pin:hover { text-decoration: underline; }
 .card > .ask { margin: 5px 0 -6px; }
+
+.stage { color: #2446bd; font-size: .81rem; font-weight: 710; margin-block: 9px 5px; }
+.controls { display: flex; align-items: center; justify-content: center; gap: 3px 14px; flex-wrap: wrap; }
+.checkpoint { font-size: .87rem; font-weight: 590; color: #364d75; }
+.checkpoint strong, .worked strong { display: flex; align-items: center; gap: 5px; }
+.checkpoint strong { justify-content: center; color: #00654e; }
+.checkpoint p { margin-block: 3px; }
+.prediction { margin-top: 14px; border-top: 1px solid #dce6fa; scroll-margin-block: 12px; }
+.prediction > p { font-weight: 620; }
+.prediction .controls { justify-content: flex-start; margin-block: 8px; }
+.entry { display: flex; gap: 7px; align-items: center; margin: 11px 0; color: #435984; font-size: .87rem; font-weight: 640; }
+.entry input, .sign { height: 44px; background: white; border: 1px solid #c5d5f7; border-radius: 11px; }
+.entry input { padding: 7px 10px; flex: 1; min-width: 0; font-size: 1rem; color: var(--oc-text); }
+.sign { flex: 0 0 44px; font-size: 1.2rem; color: #284bbc; background: #edf3ff; }
+.card :is(input, button):focus-visible, .prediction:focus-visible { outline: 3px solid #3756dd; outline-offset: 2px; }
+.worked { background: #eef4ff; padding: 10px 12px; margin-top: 10px; border-radius: 12px; }
+.worked[data-solved="true"] { background: #e2fbef; color: #026548; }
+.worked p { margin-top: 5px; }
+@media (prefers-reduced-motion: no-preference) {
+  .prediction, .worked { animation: emerge .22s ease-out; }
+  @keyframes emerge { from { opacity: 0; transform: translateY(5px); } }
+}

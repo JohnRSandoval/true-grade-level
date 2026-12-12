@@ -89,3 +89,13 @@ it("keeps the retry bank, options and answer keys out of subsequent chat request
   expect(message.turns[0].content).toContain("First question");
   expect(JSON.stringify(message)).not.toMatch(/Extra|One|Two|First solution|correctIndex|retryRounds/);
 });
+
+it("does not send the hidden graph question or answer key to the tutor", () => {
+  const turn: Turn = { role: "assistant", content: "Try a graph", activity: {
+    kind: "graph", title: "Crossings", instruction: "Slide.", curve: "linear",
+    a: 1, b: 0, c: 0, xMin: -2, xMax: 5, step: 1, goalY: 0,
+  }, prediction: { prompt: "Hidden prompt", hint: "Hidden hint", answer: 714, unit: "g", explanation: "Hidden solution" } };
+  const request = chatMessage([turn, { role: "user", content: "Help" }], new Map());
+  expect(request.turns[0].content).toContain("Crossings");
+  expect(JSON.stringify(request)).not.toMatch(/Hidden|714|prediction/);
+});

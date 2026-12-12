@@ -41,6 +41,20 @@ export function graphValue({ curve, a, b, c }: Extract<OttoActivityData, { kind:
     : curve === "exponential" ? a * b ** x + c : a * Math.log(x) / Math.log(b) + c;
 }
 
+// Keep goal validation and the actual slider on the same grid. Track the
+// slider index to avoid counting one intersection twice due to rounding.
+export function graphGoalSteps(graph: Extract<OttoActivityData, { kind: "graph" }>) {
+  const { xMin, xMax, step, goalY } = graph;
+  const count = Math.floor((xMax - xMin) / step + 1e-8);
+  const hits: number[] = [];
+  if (goalY === null || !(count >= 1 && count <= 500)) return hits;
+  for (let i = 0; i <= count; i++) {
+    const x = Math.min(xMax, xMin + step * i);
+    if (Math.abs(graphValue(graph, x) - goalY) < 1e-5) hits.push(i);
+  }
+  return hits;
+}
+
 // The model supplies data, never executable expressions. Bound every axis
 // before passing a plot to the browser and drop impossible goal markers.
 export function usableActivity(value: unknown): OttoActivityData | undefined {
@@ -56,7 +70,6 @@ export function usableActivity(value: unknown): OttoActivityData | undefined {
   if (curve === "logarithmic" && xMin <= 0) return;
   const y = (x: number) => graphValue(activity, x);
   if ([y(xMin), y(xMax)].some(n => !Number.isFinite(n) || Math.abs(n) > 1e7)) return;
-  if (goalY !== null && !Array.from({ length: Math.floor(intervals + 1e-8) + 1 }, (_, i) => xMin + step * i)
-    .some(x => Math.abs(y(x) - goalY) < 0.00001)) return { ...activity, goalY: null };
+  if (goalY !== null && !graphGoalSteps(activity).length) return { ...activity, goalY: null };
   return activity;
 }

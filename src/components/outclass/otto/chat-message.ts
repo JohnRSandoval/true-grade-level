@@ -1,3 +1,4 @@
+import type { GraphPrediction } from "@/lib/outclass/graph-predictions";
 import type { GameRounds, OttoActivityData } from "@/lib/outclass/otto-activity";
 import { topicIntent } from "@/lib/outclass/topic-intent";
 import type { TopicAction, TopicChoice, TopicDeck, TopicRequest } from "@/lib/outclass/topic-chat";
@@ -9,6 +10,7 @@ export type Turn = {
   guide?: boolean;
   activity?: OttoActivityData;
   retryRounds?: GameRounds;
+  prediction?: GraphPrediction;
   plan?: ChatPlan;
   makePlan?: boolean;
   topics?: TopicDeck;

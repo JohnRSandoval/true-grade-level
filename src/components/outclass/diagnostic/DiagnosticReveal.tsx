@@ -7,6 +7,7 @@ import type { OutclassSubjectId } from "@/lib/outclass/types";
 import { MasteryHexChart } from "../MasteryHexChart";
 import { OutclassCard } from "../ui/OutclassCard";
 import { TactileLink } from "../ui/TactileButton";
+import { DiagnosticNext, resultPicks, resultSummary } from "./DiagnosticNext";
 import { ActiveTime } from "./ActiveTime";
 
 import { OttoMascot } from "../otto/OttoMascot";
@@ -27,6 +28,8 @@ export function DiagnosticReveal({ view, dashboard, subjects, brandedHost }: {
   if (!result) return null;
 
   const grades = Object.fromEntries(subjects.map(({ id }) => [id, result.scores[id].grade_equivalent]));
+  const picks = resultPicks(result, subjects);
+  const next = picks.length ? <DiagnosticNext picks={picks} result={result} brandedHost={brandedHost} /> : null;
   const estimatedSubjects = subjects.filter(({ id }) => grades[id] !== null).length;
   const dashboardHref = `${dashboard}?progress=${encodeURIComponent(`diagnostic:${view.id}`)}`;
 
@@ -67,12 +70,11 @@ export function DiagnosticReveal({ view, dashboard, subjects, brandedHost }: {
           : "Your starting estimate can change as you practice. Open the map to find your next skill."}
         {skipped > 0 && <> {skipped} {skipped === 1 ? "skipped question was" : "skipped questions were"} left out of your score.</>}
       </p>
+      {next}
       <div className="oc-diagnostic-result-foot">
-        <OttoCompanionDrawer brandedHost={brandedHost} title={title + " assessment"} stage="result" grades={grades}
-          material={title + ". " + score.correct_count + " correct from " + score.answered_count + " answered."
-            + (band ? " Estimated range " + band + "." : "")
-            + (topics !== undefined && total ? " Checked " + topics + " of " + total + " topics." : "")} />
-        <TactileLink href={map}>Explore {title} skills</TactileLink>
+        {!next && <OttoCompanionDrawer brandedHost={brandedHost} title={title + " assessment"} stage="result" grades={grades}
+          material={resultSummary(title, score)} />}
+        <TactileLink variant={next ? "secondary" : "primary"} href={map}>Explore {title} skills</TactileLink>
       </div>
     </OutclassCard>;
   }
@@ -106,11 +108,12 @@ export function DiagnosticReveal({ view, dashboard, subjects, brandedHost }: {
           })}
         </dl>
       </div>
+      {next}
       <div className="oc-diagnostic-result-foot">
         <p><strong>{Number(result.velocity.toFixed(1))}</strong> skills upgraded in the last 7 days</p>
-        <OttoCompanionDrawer brandedHost={brandedHost} title="Your assessment results" stage="result" grades={grades}
-          material={subjects.map(({ id, title }) => title + ": " + result.scores[id].correct_count + " correct from " + result.scores[id].answered_count + " answered").join(". ")} />
-        <TactileLink href={dashboardHref}>Continue to dashboard</TactileLink>
+        {!next && <OttoCompanionDrawer brandedHost={brandedHost} title="Your assessment results" stage="result" grades={grades}
+          material={subjects.map(({ id, title }) => title + ": " + result.scores[id].correct_count + " correct from " + result.scores[id].answered_count + " answered").join(". ")} />}
+        <TactileLink variant={next ? "secondary" : "primary"} href={dashboardHref}>Continue to dashboard</TactileLink>
       </div>
     </OutclassCard>
   );

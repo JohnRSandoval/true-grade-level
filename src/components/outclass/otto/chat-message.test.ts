@@ -99,3 +99,18 @@ it("does not send the hidden graph question or answer key to the tutor", () => {
   expect(request.turns[0].content).toContain("Crossings");
   expect(JSON.stringify(request)).not.toMatch(/Hidden|714|prediction/);
 });
+
+it("ties typed activity choices to the assessment card until the learner changes topic", () => {
+  const topic = offered.topics!.choices[0];
+  const first = chatTopicRequest([], "Play a game", topic);
+  expect(first).toEqual({ kind: "game", slug: topic.slug });
+  expect(chatTopicRequest([], "Graph it", { ...topic, graph: false })).toBeUndefined();
+  const turns: Turn[] = [{ role: "user", content: "Play a game", topicRequest: first },
+    { role: "assistant", content: "Ready", activity: { kind: "game", title: "Squares", rounds: [] } }];
+  expect(activityTopic(turns, topic)).toBe(topic);
+  expect(chatTopicRequest(turns, "Graph it", topic)).toEqual({ kind: "graph", slug: topic.slug });
+  expect(chatTopicRequest([...turns, { ...offered, selectedTopic: "math-linear-graphs" }], "Plan", topic))
+    .toEqual({ kind: "plan", slug: "math-linear-graphs" });
+  expect(chatTopicRequest([...turns, { role: "user", content: "Explain that" }], "Plan", topic)).toBeUndefined();
+  expect(chatTopicRequest([], "Explain the graph", topic)).toBeUndefined();
+});

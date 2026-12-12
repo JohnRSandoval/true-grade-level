@@ -49,6 +49,17 @@ const estimateSchema = z.object({
 
 export const diagnosticScoresSchema = z.record(z.enum(subjectIds), estimateSchema);
 
+// A completed result can suggest one directly assessed skill per subject.
+// Do not expose the stored assessment prompts or individual responses.
+export type DiagnosticNextStep = {
+  id: string;
+  slug: string;
+  title: string;
+  subject: OutclassSubjectId;
+  kind: "practice" | "check" | "challenge";
+  graph: boolean;
+};
+
 export type DiagnosticView = {
   id: string;
   revision: number;
@@ -72,5 +83,5 @@ export type DiagnosticView = {
     exhibit?: StudyExhibit;
     mentalMathOnly?: boolean;
   } | null;
-  result: { scores: SubjectRecord<SubjectEstimate>; velocity: number } | null;
+  result: { scores: SubjectRecord<SubjectEstimate>; velocity: number; nextSteps?: DiagnosticNextStep[] } | null;
 };

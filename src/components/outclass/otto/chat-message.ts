@@ -34,23 +34,27 @@ export function currentChoice(turn: Turn) {
 
 // Keep quick switches tied to the activity just launched, even if a learner
 // changes the selection on an earlier card or starts a second set of topics.
-export function activityTopic(turns: Turn[]): TopicChoice | undefined {
+export function activityTopic(turns: Turn[], resultChoice?: TopicChoice): TopicChoice | undefined {
   const request = turns.at(-2)?.topicRequest;
-  if (!turns.at(-1)?.activity || !request || request.kind === "browse") return;
+  if (!request || request.kind === "browse") return;
+  const reply = turns.at(-1);
+  // An assessment card is local and has no fabricated assistant turn.
+  if (resultChoice?.slug === request.slug && (reply?.activity || reply?.plan)) return resultChoice;
+  if (!reply?.activity) return;
   for (const turn of turns) {
     const choice = turn.topics?.choices.find(item => item.slug === request.slug);
     if (choice) return choice;
   }
 }
 
-export function chatTopicRequest(turns: Turn[], question: string): TopicRequest | undefined {
+export function chatTopicRequest(turns: Turn[], question: string, resultChoice?: TopicChoice): TopicRequest | undefined {
   const last = turns.at(-1);
   const intent = topicIntent(question, !!last?.topics);
   if (intent) {
     const previous = intent.more && turns.findLast(t => t.topics)?.topics;
     return browseTopics(turns, intent.subject ?? (previous ? previous.subject : undefined));
   }
-  const choice = last && (currentChoice(last) ?? activityTopic(turns));
+  const choice = last ? currentChoice(last) ?? activityTopic(turns, resultChoice) : resultChoice;
   if (!choice) return;
   const action = question.toLowerCase().trim().match(/^(?:(?:play|make|give|start|show|build)(?: me)? (?:a |the )?)?(game|graph|lesson|plan)(?: it| please)?[?!.]*$/);
   if (action && (action[1] !== "graph" || choice.graph)) return { kind: action[1] as TopicAction, slug: choice.slug };

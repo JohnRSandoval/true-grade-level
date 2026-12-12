@@ -16,8 +16,8 @@ afterEach(() => { vi.restoreAllMocks(); });
 function diagnosticFixture() {
   const learner = randomUUID();
   const base = { subject_id: "math", tier: "middle_school", irt_difficulty: -1 };
-  const equations = { ...base, id: randomUUID(), grade_equivalent: 7.5, slug: "math-equations", prerequisite_ids: [] };
-  const graphs = { ...base, id: randomUUID(), grade_equivalent: 8, slug: "math-linear-graphs", prerequisite_ids: [equations.id] };
+  const equations = { ...base, id: randomUUID(), grade_equivalent: 7.5, slug: "math-equations", title: "Solve equations", prerequisite_ids: [] };
+  const graphs = { ...base, id: randomUUID(), grade_equivalent: 8, slug: "math-linear-graphs", title: "Graph a line", prerequisite_ids: [equations.id] };
   const nodes = [equations, graphs];
   const bank: OutclassItem[] = [];
   const complete = vi.fn();
@@ -86,6 +86,7 @@ it("persists a reversible, server-graded prerequisite path and commits its evide
   const first = await performDiagnosticAction(learner, { action: "start", duration: 10 });
   expect(bank[0].skill_node_id).toBe(graphs.id);
   expect(first.question).not.toHaveProperty("correctIndex");
+  expect(first.result).toBeNull();
   const second = await submit(first, false);
   expect(bank[1].skill_node_id).toBe(equations.id);
   expect((await submit(first, true)).question).toEqual(second.question);
@@ -107,8 +108,31 @@ it("persists a reversible, server-graded prerequisite path and commits its evide
   expect(complete.mock.calls[0][0].skill_results).toMatchObject([
     { skill_node_id: graphs.id, status: "gap" }, { skill_node_id: equations.id, status: "mastered" },
   ]);
+  expect(final.result?.nextSteps).toEqual([{
+    id: graphs.id, subject: "math", title: graphs.title, slug: graphs.slug, kind: "practice", graph: true,
+  }]);
+  expect(JSON.stringify(final)).not.toMatch(/probability|skillEvidence|correctIndex|missed|prompt|choice/);
+  expect(await getDiagnosticView(randomUUID(), { id: final.id })).toBeNull();
+  expect((await getDiagnosticView(learner, { id: final.id }))?.result).toEqual(final.result);
   expect((await submit(transfer, false)).result).toEqual(final.result);
   expect(complete).toHaveBeenCalledTimes(1);
+});
+
+it("never recommends skips and leaves older results readable without valid skill evidence", async () => {
+  const { learner, state, graphs } = diagnosticFixture();
+  let view = await performDiagnosticAction(learner, { action: "start", duration: 10 });
+  for (let i = 0; i < 3 && view.question; i++) {
+    view = await performDiagnosticAction(learner, { action: "answer", choice: null, itemId: view.question.id,
+      sessionId: view.id, revision: view.revision });
+  }
+  expect(view.completed).toBe(true);
+  expect(view.result?.scores.math.answered_count).toBe(0);
+  expect(view.result?.nextSteps).toBeUndefined();
+  for (const skillEvidence of [undefined, [{ id: "invalid" }], [{ id: graphs.id, status: "gap", missed: ["private"] }]]) {
+    state().skillEvidence = skillEvidence;
+    const restored = await getDiagnosticView(learner, { id: view.id });
+    expect(restored?.result).toEqual(view.result);
+  }
 });
 
 it.each(([10, 15, 30, 60] as const).flatMap(duration =>

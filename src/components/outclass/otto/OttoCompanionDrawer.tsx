@@ -27,6 +27,7 @@ const tools = [
 
 type StudyContext = {
   suggestions?: string[];
+  resultTopic?: TopicChoice;
   canReviewWork?: boolean;
   brandedHost: boolean;
   stage: "map" | "example" | "practice" | "result";
@@ -48,7 +49,7 @@ export function OttoCompanionDrawer(props: StudyContext) {
   </>;
 }
 
-function Chat({ brandedHost, suggestions, canReviewWork, stage, title, skillId, material, correctCount, totalCount, close }: StudyContext & { close: () => void }) {
+function Chat({ brandedHost, suggestions, resultTopic, canReviewWork, stage, title, skillId, material, correctCount, totalCount, close }: StudyContext & { close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const end = useRef<HTMLDivElement>(null);
   const composer = useRef<HTMLTextAreaElement>(null);
@@ -81,9 +82,13 @@ function Chat({ brandedHost, suggestions, canReviewWork, stage, title, skillId, 
   }, [canReviewWork, endpoint]);
 
   const last = turns.at(-1);
+  // The assessment suggestion is a local shortcut. Keep it out of the chat
+  // history and only switch activities after an explicit choice for this skill.
+  const resultChoice = stage === "result" ? resultTopic : undefined;
+  const openingResult = !!resultChoice && !turns.length;
   const idleComposer = !draft && !tool && !photos.images.length && !voice.active;
-  const choosingTopic = !!last?.topics?.choices.length && idleComposer;
-  const currentTopic = idleComposer ? activityTopic(turns) : undefined;
+  const choosingTopic = (openingResult || !!last?.topics?.choices.length) && idleComposer;
+  const currentTopic = idleComposer ? activityTopic(turns, resultChoice) : undefined;
   const starters = suggestions ?? tutorStarters(stage, correctCount, totalCount);
 
   useEffect(() => {
@@ -91,11 +96,12 @@ function Chat({ brandedHost, suggestions, canReviewWork, stage, title, skillId, 
     return () => request.current?.abort();
   }, []);
   useEffect(() => {
+    if (openingResult) return;
     if (last?.role === "assistant") {
       const card = newest.current?.querySelector(".oc-topic-activity");
       (card ?? newest.current)?.scrollIntoView({ block: "start" });
     } else end.current?.scrollIntoView({ block: "nearest" });
-  }, [last?.role, turns.length, busy, error]);
+  }, [openingResult, last?.role, turns.length, busy, error]);
   useEffect(() => {
     const field = composer.current;
     if (!field) return;
@@ -168,7 +174,7 @@ function Chat({ brandedHost, suggestions, canReviewWork, stage, title, skillId, 
     const content = tool ? tool.prompt + " about " + topic : value.trim() ||
       (attached ? "Walk me through this work and help me find my next step." : "");
     if (!content || content.length > 2000) return;
-    const topicRequest = stage !== "practice" && !tool && !attached ? chatTopicRequest(turns, content) : undefined;
+    const topicRequest = stage !== "practice" && !tool && !attached ? chatTopicRequest(turns, content, resultChoice) : undefined;
     append({ role: "user", content, topicRequest, makePlan: tool?.kind === "plan",
       ...(attached && { photos: photos.images, pageCount: photos.images.length }) });
     setDraft(""); setTool(null); photos.replace([]);
@@ -201,6 +207,8 @@ function Chat({ brandedHost, suggestions, canReviewWork, stage, title, skillId, 
       </div>
       <div className="oc-chat-scroll">
         <div className="oc-chat-topic">{title}</div>
+        {resultChoice && <OttoTopics deck={{ choices: [resultChoice], more: false }} disabled={busy || voice.active}
+          onChoose={() => {}} onMore={() => {}} onStart={startTopic} />}
         {!turns.length && <><p className="oc-chat-prompt">{attached ? "What should we look at together?" : tool ? tool.label + " with Otto" : "What would you like help with?"}</p>
           {attached || tool || draft || voice.active ? <p className="oc-chat-hint">{attached
             ? "Point out the step you’re stuck on, or send the photos and I’ll help you find where to start."
@@ -245,7 +253,8 @@ function Chat({ brandedHost, suggestions, canReviewWork, stage, title, skillId, 
         {!choosingTopic && <div className="oc-chat-tools" role="group"
           aria-label={currentTopic ? "Try another activity for " + currentTopic.title : "Choose an activity"}>
           {tools.map(option => {
-            if (currentTopic && (option.kind === last?.activity?.kind || (option.kind === "graph" && !currentTopic.graph))) return null;
+            if (currentTopic && (option.kind === last?.activity?.kind || (option.kind === "plan" && last?.plan)
+              || (option.kind === "graph" && !currentTopic.graph))) return null;
             return <button type="button" key={option.label} aria-pressed={currentTopic ? undefined : tool === option}
               title={currentTopic ? option.label + " · " + currentTopic.title : undefined}
               onClick={() => {

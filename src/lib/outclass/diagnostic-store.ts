@@ -5,6 +5,7 @@ import { optionOrder, promptKey } from "./option-order";
 import { learnerSkillStates } from "./skill-evidence";
 import { placementOrder } from "./adaptive-order";
 import { curriculumPosition, diagnosticBank, diagnosticExhibit, materializeProbe, varyPresentation, type BankItem } from "./diagnostic-bank";
+import { diagnosticNextSteps } from "./diagnostic-next";
 import { diagnosticOutcomes } from "./diagnostic-mastery";
 import { strandFor } from "./strands";
 import { gradeToPriorTheta } from "./grades";
@@ -209,13 +210,38 @@ function diagnosticOrder(item: BankItem, state: RunnerState, ordinal: number) {
     : optionOrder(state.presentationSeed, ordinal, item.id, item.payload.correctIndex, item.payload.options.length);
 }
 
-async function renderView(db: Admin, row: OutclassDiagnosticSession, state = stateSchema.parse(row.runner_state)): Promise<DiagnosticView> {
+const resultEvidence = z.array(z.object({
+  id: z.uuid(),
+  status: z.enum(["mastered", "gap", "in_progress", "unmapped"]),
+  missed: z.array(z.string()).transform(prompts => prompts.length > 0),
+})).max(96);
+
+function diagnosticCatalog(db: Admin) {
+  return db.from("outclass_skill_nodes").select("id,slug,title,subject_id,prerequisite_ids,grade_equivalent");
+}
+type Catalog = Parameters<typeof diagnosticNextSteps>[0];
+
+// Use the completed session's evidence, even on a later visit. The recommendation
+// describes this assessment and must not turn a skip into a missed skill.
+async function resultSteps(db: Admin, row: OutclassDiagnosticSession, responses: DiagnosticResponse[], catalog?: Catalog) {
+  const evidence = resultEvidence.safeParse(row.runner_state.skillEvidence);
+  if (!evidence.success || !evidence.data.length) return [];
+  const nodes = catalog ?? (await diagnosticCatalog(db)).data;
+  if (!nodes) return [];
+  const answered = new Map(responses.filter(r => r.choice !== null).map(r => [r.skill_node_id, r.subject]));
+  const eligible = new Set(nodes.filter(n => answered.get(n.id) === n.subject_id).map(n => n.id));
+  return diagnosticNextSteps(nodes, evidence.data.filter(skill => eligible.has(skill.id)));
+}
+
+async function renderView(db: Admin, row: OutclassDiagnosticSession, state = stateSchema.parse(row.runner_state),
+  catalog?: Catalog): Promise<DiagnosticView> {
   if (row.duration_minutes === 3) throw new DiagnosticError(404, "Diagnostic not found.");
   const responses = getAnswers(row);
   const completed = row.status === "completed";
-  const [item, profile] = await Promise.all([
+  const [item, profile, nextSteps] = await Promise.all([
     state.questionId && !completed ? findItem(db, state.questionId) : null,
     completed ? db.from("outclass_profiles").select("learning_velocity").eq("user_id", row.user_id).maybeSingle() : null,
+    completed ? resultSteps(db, row, responses, catalog).catch(() => []) : [],
   ]);
   const recentSubject = responses.findLast(response => response.subject === item?.subject);
   const now = Date.now();
@@ -241,6 +267,7 @@ async function renderView(db: Admin, row: OutclassDiagnosticSession, state = sta
     result: completed ? {
       scores: diagnosticScoresSchema.parse(row.subject_scores_json),
       velocity: profile?.data?.learning_velocity ?? 0,
+      ...(nextSteps.length && { nextSteps }),
     } : null,
   };
 }
@@ -329,10 +356,10 @@ async function saveDiagnostic(
   return data ? renderView(db, data) : restoreLaterRevision(db, row);
 }
 
-async function restoreLaterRevision(db: Admin, row: OutclassDiagnosticSession) {
+async function restoreLaterRevision(db: Admin, row: OutclassDiagnosticSession, catalog?: Catalog) {
   const latest = await findSession(db, row.user_id, { id: row.id });
   if (!latest) throw new DiagnosticError(404, "Diagnostic not found.");
-  return renderView(db, latest);
+  return renderView(db, latest, undefined, catalog);
 }
 
 async function skillResults(db: Admin, learner: string, scores: SubjectRecord<SubjectEstimate>, evidence: Evidence[]): Promise<SkillOutcome[]> {
@@ -348,8 +375,7 @@ async function completeDiagnostic(
   db: Admin, row: OutclassDiagnosticSession, state: RunnerState,
   responses: DiagnosticResponse[], evidence?: Evidence[],
 ) {
-  const { data: nodes, error: nodeError } = await db.from("outclass_skill_nodes")
-    .select("id,slug,subject_id,prerequisite_ids,grade_equivalent");
+  const { data: nodes, error: nodeError } = await diagnosticCatalog(db);
   if (nodeError) throw nodeError;
   const byId = new Map(nodes.map(node => [node.id, node]));
   const finalEvidence = (evidence ?? await historyEvidence(db, responses)).map(response => {
@@ -373,7 +399,7 @@ async function completeDiagnostic(
     })) }, final_responses: responses, final_scores: scores, skill_results: skills,
   });
   if (error) throw error;
-  return restoreLaterRevision(db, row);
+  return restoreLaterRevision(db, row, nodes);
 }
 
 export async function performDiagnosticAction(learner: string, action: DiagnosticAction) {

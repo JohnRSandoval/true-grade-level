@@ -44,10 +44,10 @@ export function PhotoSignup({ id, brandedHost, signedIn, configured, enrollment,
   return <main className="oc-account oc-photo-signup">
     <OutclassCard className="oc-account-card oc-login-card">
       <OttoMascot mood="welcome" size={68} />
-      <h1>{signedIn ? "Tailor your lesson" : "Create an account to build your lesson"}</h1>
+      <h1>{signedIn ? "Tailor your lesson" : available ? "Create an account to build your lesson" : "Sign in to build your lesson"}</h1>
       <p>Continue in this browser within an hour. You’ll review your photos before sharing them with the AI tutor.</p>
       {issue && <p role="status" className="oc-auth-message">{issue}</p>}
-      {!signedIn && <p className="oc-account-switch">Already have an account? <a className="oc-inline-link" href={outclassLoginPath(brandedHost, next)}>Sign in to continue</a></p>}
+      {!signedIn && <p className="oc-account-switch">{available && "Already have an account? "}<a className="oc-inline-link" href={outclassLoginPath(brandedHost, next)}>Sign in to continue</a></p>}
       {signedIn ? <form method="post" className="oc-auth-fields" action={outclassPath("/onboarding/save?photos=" + id, brandedHost)}>
         <AcquisitionInput />
         <input type="hidden" name="schoolStatus" value={status} />
@@ -90,7 +90,7 @@ export function PhotoSignup({ id, brandedHost, signedIn, configured, enrollment,
           <TactileButton variant="secondary" disabled={!eligible} type="submit">Continue with Google</TactileButton>
         </form>}
         {enrollment.apple && <AppleAccountButton brandedHost={brandedHost} next={next} signup eligible={eligible} />}
-      </> : <p role="status">New accounts are temporarily unavailable. Existing learners can sign in above.</p>}
+      </> : <p role="status">New accounts are temporarily unavailable. You can still try the sample lesson on the homepage.</p>}
       <p className="oc-account-switch"><button type="button" className="oc-inline-link" onClick={async () => {
         await discardPhotoDraft(id);
         window.location.assign(outclassPath("/", brandedHost));

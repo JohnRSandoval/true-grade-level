@@ -22,7 +22,15 @@ export const activitySchema = z.union([
   })).min(2).max(4) }),
 ]);
 export type OttoActivityData = z.infer<typeof activitySchema>;
-export const richAnswer = z.strictObject({ reply: z.string().min(1).max(1600), activity: activitySchema.nullable() });
+// Otto proposes a catalog goal and pace. Only the server builds a path
+// or decides which activities and links are available to this learner.
+export const planSuggestion = z.strictObject({
+  goal_slug: z.string().min(1).max(120).nullable(),
+  weekly_minutes: z.union([z.literal(20), z.literal(40), z.literal(60), z.literal(90)]).nullable(),
+});
+export const richAnswer = z.strictObject({
+  reply: z.string().min(1).max(1600), activity: activitySchema.nullable(), plan: planSuggestion.nullable(),
+});
 
 function valid(q: z.infer<typeof question>) {
   const options = q.options.map(s => s.trim().toLowerCase());

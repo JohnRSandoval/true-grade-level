@@ -1,0 +1,113 @@
+.card {
+  min-width: 0;
+  margin-top: 14px;
+  padding: clamp(11px, 3vw, 16px);
+  border: 1px solid #cbdaf8;
+  border-radius: 16px;
+  background: linear-gradient(155deg, #e8f2ff, white 155px);
+  box-shadow: 0 4px 14px -8px #31589944;
+  color: var(--oc-text);
+  font-size: .91rem;
+  line-height: 1.44;
+  overflow-wrap: anywhere;
+}
+.card h3 { margin: 7px 0 10px; font-size: 1.13rem; }
+.tag, .summary, .success {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: #244bc1;
+  font-size: .81rem;
+  font-weight: 700;
+}
+.card svg { flex: none; }
+.meter { display: flex; align-items: center; gap: 10px; color: var(--oc-muted); font-size: .78rem; }
+.meter progress {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  height: 7px;
+  appearance: none;
+  overflow: hidden;
+  border: 0;
+  border-radius: 6px;
+  background: #dce6fb;
+  color: #008668;
+}
+.meter progress::-webkit-progress-bar { background: #dce6fb; }
+.meter progress::-webkit-progress-value { background: #008668; border-radius: 6px; }
+.meter progress::-moz-progress-bar { background: #008668; }
+.goal { display: block; position: relative; margin-top: 13px; }
+.goal > span, .pace legend { display: block; margin-bottom: 5px; color: var(--oc-muted); font-weight: 630; font-size: .81rem; }
+.goal select {
+  appearance: none;
+  background: white;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid #c5d5ef;
+  border-radius: 10px;
+  padding: 7px 31px 7px 11px;
+  text-overflow: ellipsis;
+  font-size: .89rem;
+  color: var(--oc-text);
+}
+.goal svg { position: absolute; right: 11px; bottom: 14px; pointer-events: none; }
+.pace { min-width: 0; margin-top: 13px; }
+.pace > div { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 5px; }
+.pace button {
+  background: white;
+  border: 1px solid #ccd8ef;
+  border-radius: 10px;
+  font-size: .91rem;
+  font-weight: 670;
+  min-height: 42px;
+}
+.pace button:hover { border-color: #3459f5; }
+.pace button[aria-pressed="true"] { background: #e9efff; border-color: #3459f5; color: #2248ce; box-shadow: inset 0 0 0 1px #3459f5; }
+.schedule { margin: 15px 0; border-block: 1px solid var(--oc-line); padding-block: 12px; }
+.schedule ol { list-style: none; margin: 9px 0 0; padding: 0; }
+.schedule li { display: flex; align-items: flex-start; gap: 9px; }
+.schedule li + li { margin-top: 10px; }
+.schedule li > span {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+  background: #e6edff;
+  color: #284dc2;
+  font-size: .8rem;
+  font-weight: 730;
+}
+.schedule small { display: block; color: var(--oc-muted); font-size: .78rem; margin-top: 2px; }
+.schedule p, .note, .warning { font-size: .84rem; color: var(--oc-muted); margin-top: 4px; }
+.note, .warning { border-radius: 10px; background: #fff3df; color: #843e03; padding: 10px; margin-bottom: 10px; }
+.warning { color: #9c3037; background: #fff1ef; }
+.success { color: #00664e; margin-bottom: 9px; }
+.actions { display: flex; gap: 6px 11px; align-items: center; flex-wrap: wrap; }
+.actions :is(a,button) {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: .86rem;
+  font-weight: 650;
+  color: var(--oc-blue-light);
+}
+.actions :is(a,button):hover { text-decoration: underline; text-underline-offset: 4px; }
+.actions .primary {
+  border-radius: 100px;
+  padding: 8px 15px;
+  color: white;
+  background: #3154df;
+}
+.actions .primary:hover { background: #183bbe; text-decoration: none; }
+.card button:disabled { opacity: .64; }
+@media (max-width: 620px) {
+  .goal select { font-size: 1rem; }
+  .actions { justify-content: center; }
+  .actions .primary { width: 100%; }
+}

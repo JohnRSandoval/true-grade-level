@@ -1,8 +1,11 @@
+import sharp from "sharp";
+import { jpegPrefix } from "@/lib/outclass/work-review/contract";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { POST } from "./route";
 
 const m = vi.hoisted(() => ({ session: vi.fn(), rpc: vi.fn(), from: vi.fn(), provider: vi.fn(), filter: vi.fn() }));
+vi.mock("server-only", () => ({}));
 vi.mock("@/lib/outclass/auth", () => ({
   getOutclassAuthOrigin: async () => "https://outclass.test", getOutclassHost: async () => false, getOutclassSession: m.session,
 }));
@@ -14,10 +17,10 @@ const request = (changes: object = {}, interactive = false) => POST(new NextRequ
     strengths: [{ subject: "engineering", grade: 10 }], turns: [{ role: "user", content: "How do these connect?" }], ...changes,
   }),
 }));
-let profile: { school_status: string; parent_email?: string };
+let profile: { school_status: string; parent_email?: string | null; guardian_verified_at?: null; account_role?: string; focus_subjects?: string[] };
 beforeEach(() => {
   vi.resetAllMocks();
-  profile = { school_status: "high_school" };
+  profile = { school_status: "high_school", parent_email: null, guardian_verified_at: null, account_role: "learner", focus_subjects: ["math"] };
   m.session.mockResolvedValue({ status: "verified", learnerId: "active" });
   m.rpc.mockResolvedValue({ data: true });
   m.provider.mockResolvedValue({ reply: "Consider a bridge built from equal beams." });
@@ -32,7 +35,7 @@ beforeEach(() => {
     ];
     const q = {
       data, select: () => q, eq: (key: string, value: string) => { m.filter(table, key, value); return q; }, order: () => q,
-      neq: () => q, range: () => ({ data: [] }), limit: () => q, maybeSingle: () => ({ data: { completed_at: null, subject_scores_json: { math: { grade_equivalent: 6 } } } }),
+      lte: () => ({ data: [] }), neq: () => q, range: () => ({ data: [] }), limit: () => q, maybeSingle: () => table === "outclass_learning_paths" ? { data: null } : ({ data: { completed_at: null, subject_scores_json: { math: { grade_equivalent: 6 } } } }),
       single: () => ({ data: profile }),
     };
     return q;
@@ -104,4 +107,63 @@ it("returns a validated chat interaction and keeps the text if the graph is unus
   expect(await (await request({}, true)).json()).toEqual({ reply });
   m.provider.mockResolvedValueOnce({ reply, activity: null });
   expect(await (await request({}, true)).json()).toEqual({ reply });
+});
+
+async function photo() {
+  const jpeg = await sharp({ create: { width: 80, height: 100, channels: 3, background: "#eee" } })
+    .withExif({ IFD0: { Artist: "private" } }).jpeg().toBuffer();
+  return jpegPrefix + jpeg.toString("base64");
+}
+
+it("strips metadata and sends only the confirmed pages as image inputs", async () => {
+  const image = await photo();
+  const response = await request({ photos: { consent: true, images: [image, image] } }, true);
+  expect(response.status).toBe(200);
+  const [, , data, images] = m.provider.mock.calls[0];
+  expect(data).toMatchObject({ attached_pages: 2 });
+  expect(JSON.stringify(data)).not.toContain("base64");
+  expect(images).toHaveLength(2);
+  expect(images[0]).not.toBe(image);
+  expect((await sharp(Buffer.from(images[0].slice(jpegPrefix.length), "base64")).metadata()).exif).toBeUndefined();
+  expect(JSON.stringify(await response.json())).not.toContain("base64");
+});
+
+it("rejects malformed, unconfirmed, excessive and restricted photo requests before model access", async () => {
+  const image = await photo();
+  const photos = { consent: true, images: [image] };
+  expect((await request({ photos })).status).toBe(400);
+  for (const input of [{ ...photos, consent: false }, { ...photos, images: Array(6).fill(image) },
+    { ...photos, images: [image, jpegPrefix + "/9j/AA=="] }]) {
+    expect((await request({ photos: input }, true)).status).toBe(400);
+  }
+  expect((await request({ photos, turns: [{ role: "user", content: "Note from name@example.com" }] }, true)).status).toBe(400);
+  expect((await request({ photos: { consent: true, images: ["x".repeat(4_210_000)] } }, true)).status).toBe(413);
+  m.session.mockResolvedValueOnce({ status: "verified", learnerId: "active", isChild: true });
+  expect((await request({ photos }, true)).status).toBe(403);
+  vi.stubEnv("OUTCLASS_COMPANION_CHILD_CHAT_ENABLED", "true");
+  profile.school_status = "middle_school";
+  expect((await request({ photos }, true)).status).toBe(403);
+  expect(m.provider).not.toHaveBeenCalled();
+});
+
+it("does not quietly substitute unrelated text if photo analysis fails", async () => {
+  m.provider.mockRejectedValueOnce(new Error("private"));
+  const result = await request({ photos: { consent: true, images: [await photo()] } }, true);
+  expect(result.status).toBe(503);
+  expect((await result.json()).error).toContain("photos");
+});
+
+it("builds a real editable preview from the chat topic and rejects invented goals", async () => {
+  const turns = [{ role: "user", content: "I have an hour per week. Plan how to learn fractions." }];
+  m.provider.mockResolvedValueOnce({ reply: "Try this plan.", plan: { goal_slug: "math-fractions", weekly_minutes: 60 } });
+  const response = await request({ turns }, true);
+  expect(await response.json()).toMatchObject({ reply: "Try this plan.", plan: {
+    goal: { slug: "math-fractions", subject: "Math" }, weeklyMinutes: 60, saved: null, available: true,
+  } });
+  expect(m.provider.mock.calls[0][2].goal_catalog).toContainEqual(["math-fractions", "Fractions"]);
+  expect(JSON.stringify(m.provider.mock.calls[0][2])).not.toMatch(/80518a44|learnerId/);
+  m.provider.mockResolvedValueOnce({ reply: "I saved it", plan: { goal_slug: "made-up", weekly_minutes: 90 } });
+  const unknown = await (await request({ make_plan: true }, true)).json();
+  expect(unknown.plan).toBeUndefined();
+  expect(unknown.reply).not.toContain("saved");
 });

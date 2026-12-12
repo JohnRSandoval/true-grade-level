@@ -15,14 +15,17 @@ const instructions = "Write age-appropriate learning content. Use the supplied s
 export function createGenerationProvider(systemInstructions = instructions, signal?: AbortSignal) {
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) return null;
-  const client = new OpenAI({ apiKey, timeout: 30_000, maxRetries: 0 });
-  return async <Output>(schema: z.ZodType<Output>, name: string, input: object): Promise<unknown> => {
+  const client = new OpenAI({ apiKey, timeout: 30_000, maxRetries: 0, logLevel: "off" });
+  return async <Output>(schema: z.ZodType<Output>, name: string, input: object, photos?: readonly string[]): Promise<unknown> => {
     const interactive = name === "interactive_study_reply";
     const model = name === "study_reply" || interactive ? ottoModel() : outclassOpenAIModel();
     const response = await client.responses.create({
       model,
       instructions: systemInstructions,
-      input: JSON.stringify(input),
+      input: interactive && photos?.length ? [{ role: "user", content: [
+        { type: "input_text", text: JSON.stringify(input) },
+        ...photos.map(image_url => ({ type: "input_image" as const, image_url, detail: "high" as const })),
+      ] }] : JSON.stringify(input),
       max_output_tokens: interactive ? 2500 : name === "study_reply" ? 900 : 4200,
       ...(model.startsWith("gpt-6") && { reasoning: { effort: "low" as const } }),
       ...(model.startsWith("gpt-5-mini") && { reasoning: { effort: "minimal" as const } }),

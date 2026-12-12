@@ -37,7 +37,7 @@ function PaperArt() {
   </svg>;
 }
 
-export function LandingPhotoLesson() {
+export function LandingPhotoLesson({ signup = true }: { signup?: boolean }) {
   const library = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
   const preview = useRef<HTMLDialogElement>(null);
@@ -124,7 +124,7 @@ export function LandingPhotoLesson() {
       <p className="oc-site-label">Study from a photo</p>
       <h2 id="oc-photo-heading">Turn your notes into <em>a lesson.</em></h2>
       <p className={styles.copy}>Add up to five photos of homework, notes or a returned test. Otto groups pages by subject and builds a lesson for each one, with fresh questions to try.</p>
-      <p className={styles.eligibility}>For independent learners in high school and beyond.</p>
+      <p className={styles.eligibility}>For independent learners in high school and beyond. {!signup && "During early access, you’ll need an existing account to build your own lesson."}</p>
       <a href="#try-a-lesson" className={styles.sample}><Play size={15} fill="currentColor" aria-hidden /> Try a sample lesson</a>
     </header>
 
@@ -206,7 +206,7 @@ export function LandingPhotoLesson() {
       {page && <button type="button" className={`oc-button oc-button--primary ${styles.build}`}
         onClick={build} disabled={!!busy}>{busy === "save" ? "Saving on this device…" : "Build my lesson"} <ArrowRight size={18} /></button>}
       <p className={styles.privacy}><LockKeyhole size={15} aria-hidden />
-        {page ? "When you continue, this browser keeps your photos for up to one hour while you sign up. You confirm before sharing them for AI processing."
+        {page ? "When you continue, this browser keeps your photos for up to one hour while you access your account. You confirm before sharing them for AI processing."
           : "Photos stay on this device until you confirm sharing."}
       </p>
     </div>

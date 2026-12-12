@@ -5,6 +5,25 @@ import { createOutclassAdminClient } from "../admin";
 import { createGenerationProvider } from "./provider";
 import { GenerationError } from "./service";
 
+// Reject large chunked bodies before decoding the JSON, even without a
+// Content-Length header. Chat can contain several compressed photos.
+async function readJson(request: NextRequest, limit: number) {
+  const reader = request.body?.getReader();
+  if (!reader) return null;
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    if ((size += value.length) > limit) {
+      await reader.cancel();
+      return "oversize";
+    }
+    chunks.push(value);
+  }
+  return { value: JSON.parse(Buffer.concat(chunks).toString()) as unknown };
+}
+
 export function generationRoute<Input>(
   schema: ZodType<Input>,
   generate: (
@@ -12,9 +31,11 @@ export function generationRoute<Input>(
     learner: string,
     input: Input,
     provider: ReturnType<typeof createGenerationProvider>,
+    managed: boolean,
   ) => Promise<unknown>,
   instructions?: string,
   signal?: AbortSignal,
+  maxBytes = 256_000,
 ) {
   return async (request: NextRequest): Promise<Response> => {
     const send = (value: unknown, status: number, headers: Record<string, string> = {}) =>
@@ -41,7 +62,10 @@ export function generationRoute<Input>(
     if (contentType !== "application/json") {
       return send({ error: "Use application/json." }, 415);
     }
-    const input = schema.safeParse(await request.json().catch(() => null));
+    const body = Number(request.headers.get("content-length")) > maxBytes
+      ? "oversize" : await readJson(request, maxBytes).catch(() => null);
+    if (body === "oversize") return send({ error: "That message is too large. Try a shorter question or fewer photos." }, 413);
+    const input = schema.safeParse(body?.value);
     if (!input.success) return send({ error: "Invalid generation request." }, 400);
 
     const db = createOutclassAdminClient();
@@ -52,7 +76,7 @@ export function generationRoute<Input>(
       const permitted = await db.rpc("outclass_take_generation_request", { learner_id: learner });
       if (permitted.error) throw permitted.error;
       if (!permitted.data) return send({ error: "Too many requests. Try again shortly." }, 429, { "Retry-After": "60" });
-      return send(await generate(db, learner, input.data, createGenerationProvider(instructions, signal)), 200);
+      return send(await generate(db, learner, input.data, createGenerationProvider(instructions, signal), session.isChild), 200);
     } catch (error) {
       return error instanceof GenerationError
         ? send({ error: error.message }, error.status)

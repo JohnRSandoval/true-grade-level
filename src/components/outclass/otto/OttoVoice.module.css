@@ -1,0 +1,68 @@
+:global(.oc-chat-bottom) form button.mic {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border: 1px solid #c8d7fa;
+  background: #fff;
+  color: #2648bd;
+}
+:global(.oc-chat-bottom) form button.mic:is(:hover, [aria-expanded="true"]) {
+  background: #e3ebff;
+  border-color: #91aaf2;
+}
+:global(.oc-chat-bottom) form button.mic[data-recording="true"] {
+  background: #b52641;
+  border-color: #b52641;
+  color: white;
+}
+.panel, .error {
+  margin-bottom: 8px;
+  border-radius: 14px;
+  padding: 10px 12px;
+  border: 1px solid #cbdbfb;
+  background: #eff5ff;
+  color: #213765;
+  font-size: .86rem;
+  line-height: 1.42;
+  overflow-wrap: anywhere;
+}
+.row, .panel strong, .row > span, .panel button, .error, .error button, .speak {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.panel strong { margin-bottom: 4px; color: #2343ae; }
+.panel strong ~ .row { margin-top: 9px; }
+.row { flex-wrap: wrap; gap: 6px 8px; }
+.row > span { margin-right: auto; font-weight: 660; }
+.panel button, .error button, .speak {
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 11px;
+  color: #2446b6;
+  font-size: .82rem;
+  font-weight: 670;
+}
+.panel .live { color: #a61d3f; }
+.time { font-variant-numeric: tabular-nums; }
+.panel button:hover, .speak:enabled:hover, .speak[data-active="true"] { background: #dfe9ff; }
+.panel button.primary { color: white; background: #3054d9; padding-inline: 12px; }
+.panel button.primary:hover { background: #203eae; }
+.error { justify-content: space-between; background: #fff3f4; color: #961533; border-color: #f9cbd6; padding-block: 5px; }
+.error button { color: inherit; flex: 0 0 44px; justify-content: center; }
+.speak { width: fit-content; margin: 3px 0 -5px -6px; }
+.speak:disabled { opacity: .55; }
+.panel button:focus-visible, .mic:focus-visible, .error button:focus-visible, .speak:focus-visible {
+  outline: 3px solid #365bde;
+  outline-offset: 2px;
+}
+@media (max-width: 420px) {
+  .row > .live { width: 100%; }
+}
+@media (max-height: 480px) {
+  .panel { padding-block: 6px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .spinner { animation: spin .9s linear infinite; }
+  @keyframes spin { to { transform: rotate(1turn); } }
+}

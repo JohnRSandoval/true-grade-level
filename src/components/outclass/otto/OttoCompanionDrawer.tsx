@@ -1,20 +1,25 @@
 "use client";
 
-import { ArrowUp, ArrowUpRight, BookOpen, Camera, ChartSpline, Gamepad2, Maximize2, Minimize2, X } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { ArrowUp, ArrowUpRight, BookOpen, Route, ChartSpline, Gamepad2, Maximize2, Minimize2, X } from "lucide-react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import type { SubjectGrades } from "@/lib/outclass/dashboard";
 import { tutorStarters } from "@/lib/outclass/tutor";
 import { outclassPath } from "@/lib/outclass/routing";
 import { OttoMascot } from "./OttoMascot";
 
 import dynamic from "next/dynamic";
-import type { OttoActivityData } from "@/lib/outclass/otto-activity";
+import { chatMessage, type Turn, type PlanSelection } from "./chat-message";
+import { useOttoPhotos, PhotoPreview } from "./OttoPhotos";
+import { useOttoVoice } from "./OttoVoice";
+
+const OttoPlan = dynamic(() => import("./OttoPlan").then(m => m.OttoPlan));
 
 const OttoMarkdown = dynamic(() => import("./OttoMarkdown").then(m => m.OttoMarkdown));
 const OttoActivity = dynamic(() => import("./OttoActivity").then(m => m.OttoActivity));
 const tools = [
   { label: "Graph", Icon: ChartSpline, prompt: "Show an interactive graph with a slider" },
   { label: "Game", Icon: Gamepad2, prompt: "Make a short practice game" },
+  { label: "Plan", Icon: Route, prompt: "Make a personalized study plan" },
   { label: "Lesson", Icon: BookOpen, prompt: "Teach me with an interactive mini-lesson" },
 ];
 
@@ -30,7 +35,6 @@ type StudyContext = {
   totalCount?: number;
   grades?: SubjectGrades;
 };
-type Turn = { role: "user" | "assistant"; content: string; guide?: boolean; activity?: OttoActivityData };
 
 export function OttoCompanionDrawer(props: StudyContext) {
   const [open, setOpen] = useState(false);
@@ -56,6 +60,24 @@ function Chat({ brandedHost, suggestions, canReviewWork, stage, title, skillId, 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [retryable, setRetryable] = useState(false);
+  const [media, setMedia] = useState(canReviewWork === true);
+  const photos = useOttoPhotos();
+  const voice = useOttoVoice({ brandedHost, onTranscript: text => {
+    setDraft(previous => previous.trim() ? previous.trimEnd() + " " + text : text);
+    composer.current?.focus();
+  } });
+  const edits = useRef(new Map<Turn, PlanSelection>());
+  const endpoint = brandedHost ? "/api/outclass/companion" : "/outclass/api/companion";
+  useEffect(() => {
+    if (canReviewWork !== undefined) { setMedia(canReviewWork); return; }
+    const controller = new AbortController();
+    void fetch(endpoint + "/voice", { signal: controller.signal, cache: "no-store" })
+      .then(response => response.ok ? response.json() : null)
+      .then(result => { if (!controller.signal.aborted) setMedia(result?.allowed === true); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [canReviewWork, endpoint]);
+
   const starters = suggestions ?? tutorStarters(stage, correctCount, totalCount);
 
   useEffect(() => {
@@ -82,17 +104,12 @@ function Chat({ brandedHost, suggestions, canReviewWork, stage, title, skillId, 
     setRetryable(false);
     try {
       // This alias of /api/outclass/companion receives the session cookie on the shared host.
-      const response = await fetch(brandedHost ? "/api/outclass/companion" : "/outclass/api/companion", {
+      const response = await fetch(endpoint, {
         method: "POST", signal: controller.signal, headers: { "Content-Type": "application/json", "X-Outclass-Chat": "interactive" },
         body: JSON.stringify({ companion_name: "Otto", skill_node_id: skillId ?? null,
           strengths: [],
           context: { stage, material: (material ?? title).slice(0, 1600), correct_count: correctCount, total_count: totalCount },
-          turns: next.slice(-13).map(({ role, content, activity }) => {
-            if (!activity) return { role, content };
-            const details = activity.kind === "graph" ? activity : activity.kind === "game"
-              ? activity.rounds.map(r => r.prompt) : activity.steps.map(s => [s.heading, s.check?.prompt]);
-            return { role, content: (content + "\n[" + activity.kind + " · " + activity.title + "] " + JSON.stringify(details)).slice(0, 2000) };
-          }) }),
+          ...chatMessage(next, edits.current) }),
       });
       const body = await response.json();
       if (!response.ok || typeof body.reply !== "string" || !body.reply.trim()) {
@@ -100,7 +117,7 @@ function Chat({ brandedHost, suggestions, canReviewWork, stage, title, skillId, 
         setError(body.error || "Otto couldn’t finish that reply.");
         return;
       }
-      setTurns([...next, { role: "assistant", content: body.reply, activity: body.activity, guide: body.source === "guide" }]);
+      setTurns([...next, { role: "assistant", content: body.reply, activity: body.activity, plan: body.plan, guide: body.source === "guide" }]);
     } catch {
       if (!controller.signal.aborted) { setError("Couldn’t reach Otto. Check your connection and try again."); setRetryable(true); }
     } finally {
@@ -108,24 +125,44 @@ function Chat({ brandedHost, suggestions, canReviewWork, stage, title, skillId, 
     }
   }
 
-  const tooLong = tool !== null && draft.length > 1900;
+  const limit = tool ? 1900 : 2000;
+  const tooLong = draft.length > limit;
+  const attached = media && photos.images.length > 0;
+  const blocked = busy || voice.active || !photos.ready;
   function send(value: string) {
-    if (tool && value.length > 1900) return;
-    const topic = value.trim() || (turns.length ? "what we just discussed" :
+    if (blocked || value.length > limit || request.current) return;
+    const topic = value.trim() || (attached ? "the work in these photos" : turns.length ? "what we just discussed" :
       stage === "map" && !skillId ? (tool?.label === "Graph" ? "a math skill I’m ready to explore" : "a skill I’m ready to explore") : title);
-    const content = tool ? tool.prompt + " about " + topic : value.trim();
-    if (!content || content.length > 2000 || request.current) return;
-    // A failed send leaves a pending user turn. Replace it if the learner edits their question.
+    const content = tool ? tool.prompt + " about " + topic : value.trim() ||
+      (attached ? "Walk me through this work and help me find my next step." : "");
+    if (!content || content.length > 2000) return;
     const previous = turns.at(-1)?.role === "user" ? turns.slice(0, -1) : turns;
-    const next: Turn[] = [...previous, { role: "user", content }];
-    setTurns(next); setDraft(""); setTool(null); void respond(next);
+    // Drop full-size pages as soon as the next question is sent.
+    const next: Turn[] = previous.map(t => t.photos ? { ...t, photos: undefined } : t);
+    next.push({ role: "user", content, makePlan: tool?.label === "Plan",
+      ...(attached && { photos: photos.images, pageCount: photos.images.length }) });
+    setTurns(next); setDraft(""); setTool(null); photos.replace([]); void respond(next);
+  }
+
+  function editLast() {
+    const last = turns.at(-1);
+    if (!last || last.role !== "user" || request.current || draft || attached || photos.preparing) return;
+    setTurns(turns.slice(0, -1));
+    setDraft(last.content); setTool(null); photos.replace(last.photos ?? []);
+    setError(""); setRetryable(false); composer.current?.focus();
   }
 
   return <dialog className="oc-otto-chat" data-expanded={expanded} ref={dialog} aria-labelledby={heading}
+    onDragOver={event => { if (event.dataTransfer.types.includes("Files")) event.preventDefault(); }}
+    onDrop={event => {
+      if (!event.dataTransfer.files.length) return;
+      event.preventDefault();
+      if (media) void photos.add(event.dataTransfer.files);
+    }}
     onClose={event => { event.stopPropagation(); close(); }}>
     <div className="oc-chat-layout">
       <div className="oc-chat-header">
-        <OttoMascot mood={busy ? "thinking" : error ? "encouraging" : tool ? "curious" : turns.at(-1)?.activity ? "cheering" : "welcome"} size={62} />
+        <OttoMascot mood={voice.speaking ? "waving" : voice.active ? "curious" : busy && turns.at(-1)?.photos ? "focused" : busy ? "thinking" : error ? "encouraging" : tool ? "curious" : turns.at(-1)?.activity ? "cheering" : "welcome"} size={62} />
         <div><small>AI study companion</small><h2 id={heading}>Ask Otto</h2></div>
         <button type="button" className="oc-chat-expand" aria-label={expanded ? "Narrow chat" : "Expand chat"} onClick={() => setExpanded(!expanded)}>
           {expanded ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
@@ -134,43 +171,63 @@ function Chat({ brandedHost, suggestions, canReviewWork, stage, title, skillId, 
       </div>
       <div className="oc-chat-scroll">
         <div className="oc-chat-topic">{title}</div>
-        {!turns.length && <><p className="oc-chat-prompt">What would you like help with?</p>
+        {!turns.length && <><p className="oc-chat-prompt">{attached ? "What should we look at together?" : tool ? tool.label + " with Otto" : "What would you like help with?"}</p>
+          {attached || tool || draft || voice.active ? <p className="oc-chat-hint">{attached
+            ? "Point out the step you’re stuck on, or send the photos and I’ll help you find where to start."
+            : tool?.label === "Plan" ? "Tell me your goal and how much time you have each week. You can change the plan before saving it."
+            : tool ? "Name a topic or let me choose one from your skill map."
+            : "Tell me what you’ve tried so far. We can work through the next step together."}</p> : <>
           <div className="oc-chat-starters">{starters.map(text =>
-            <button key={text} onClick={() => send(text)}>{text}<ArrowUpRight size={16} /></button>)}</div></>}
+            <button key={text} disabled={blocked} onClick={() => send(text)}>{text}<ArrowUpRight size={16} /></button>)}</div></>}</>}
         <div role="log" aria-label="Conversation" aria-live="polite">{turns.map((turn, i) =>
           <div className="oc-chat-turn" data-role={turn.role} key={i} ref={i === turns.length - 1 ? newest : null}>
             <strong>{turn.role === "user" ? "You" : turn.guide ? "Study guide · AI unavailable" : "Otto"}</strong>
             {turn.role === "assistant" ? <OttoMarkdown text={turn.content} /> : <p>{turn.content}</p>}
+            {turn.photos ? <div className="oc-chat-pages">{turn.photos.map((image, page) =>
+              <PhotoPreview key={page} image={image} page={page} />)}</div> :
+              turn.pageCount ? <small>{turn.pageCount} {turn.pageCount === 1 ? "photo" : "photos"} · Previous message</small> : null}
+            {turn.role === "assistant" && media && !turn.guide && voice.speakButton(i, turn.content)}
+            {turn.plan && <OttoPlan plan={turn.plan} brandedHost={brandedHost} onChange={(goal, minutes) =>
+              edits.current.set(turn, { title: goal.title, slug: goal.slug, minutes })} />}
             {turn.activity && <OttoActivity activity={turn.activity} onTellOtto={text => {
               setTool(null); setDraft(text.slice(0, 2000)); composer.current?.focus();
             }} />}
           </div>)}</div>
-        {busy && <p role="status">Otto is thinking…</p>}
+        {busy && <p role="status">{turns.at(-1)?.pageCount ? "Otto is reading your work…" :
+          turns.at(-1)?.makePlan ? "Otto is building your plan…" : "Otto is thinking…"}</p>}
         {error && <div className="oc-chat-error" role="alert">{error} {retryable &&
-          <button className="oc-inline-link" onClick={() => void respond(turns)}>Try again</button>}</div>}
+          <button className="oc-inline-link" disabled={blocked} onClick={() => void respond(turns)}>Try again</button>}{" "}
+          {!draft && !attached && !photos.preparing && !voice.active &&
+            <button className="oc-inline-link" onClick={editLast}>Edit question</button>}</div>}
         <div ref={end} />
       </div>
-      <div className="oc-chat-bottom">
+      <div className="oc-chat-bottom" data-recording={voice.active}>
         <div className="oc-chat-tools" role="group" aria-label="Choose an activity">
           {tools.map(option => <button type="button" key={option.label} aria-pressed={tool === option}
             onClick={() => { setTool(tool === option ? null : option); composer.current?.focus(); }}>
             <option.Icon size={16} aria-hidden />{option.label}
           </button>)}
-          {canReviewWork && <a href={outclassPath("/work-review?mode=lesson" + (skillId ? "&skill=" + skillId : ""), brandedHost)}
-            target="_blank" rel="noreferrer" aria-label="Build a lesson from a photo in a new tab"><Camera size={16} aria-hidden />Photo</a>}
+          {media && photos.trigger}
         </div>
-        {tooLong && <p role="alert">Shorten the topic to 1,900 characters or turn off the activity to send your full message.</p>}
-        {tool && !tooLong && <p className="oc-chat-mode">{tool.prompt}. Add a topic or send to let Otto choose.</p>}
+        {tooLong && <p role="alert">Shorten your message by {draft.length - limit} characters before sending.</p>}
+        {tool && !tooLong && !voice.active && <p className="oc-chat-mode">{tool.prompt}. {attached ? "Otto will use your photos." : "Add a topic or send to let Otto choose."}</p>}
+        {media && !voice.active && photos.tray}
+        {media && voice.recordingPanel}
         <form onSubmit={event => { event.preventDefault(); send(draft); }}>
           <textarea rows={1} ref={composer} autoComplete="off" aria-label="Study question"
-            placeholder={tool ? "Choose a topic (optional)" : "Ask a question or choose an activity…"}
-            maxLength={tool ? 1900 : 2000} value={draft} onChange={e => setDraft(e.target.value)}
+            placeholder={attached ? "Ask about the photos…" : tool ? "Choose a topic (optional)" : "Ask Otto anything…"}
+            onPaste={e => {
+              if (!media || !e.clipboardData.files.length) return;
+              e.preventDefault(); void photos.add(e.clipboardData.files);
+            }}
+            maxLength={limit} value={draft} onChange={e => setDraft(e.target.value)}
             onKeyDown={e => {
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(draft); }
             }} />
-          <button disabled={busy || (!draft.trim() && !tool) || tooLong} aria-label="Send question"><ArrowUp size={19} /></button>
+          {media && voice.recordButton}
+          <button type="submit" disabled={blocked || (!draft.trim() && !tool && !attached) || tooLong} aria-label="Send question"><ArrowUp size={19} /></button>
         </form>
-        <p>Sending shares your chat, current activity and strengths with our AI provider. <a href={outclassPath("/privacy", brandedHost)} target="_blank" rel="noreferrer">Privacy</a></p>
+        <p>Sending shares recent chat, activity and strengths with our AI provider. <a href={outclassPath("/privacy", brandedHost)} target="_blank" rel="noreferrer">Privacy</a></p>
       </div>
     </div>
   </dialog>;

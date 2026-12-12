@@ -1,5 +1,7 @@
 import Image from "next/image";
 import { ArrowRight, ArrowUpRight, Camera, Check, Plus } from "lucide-react";
+import { outclassEnrollment } from "@/lib/outclass/enrollment";
+import { appleWebConfigured } from "@/lib/outclass/apple-web";
 import { starterSubjects } from "@/lib/outclass/subjects";
 import { EmailLinkRedirect } from "@/components/outclass/EmailLinkRedirect";
 import { LandingBridge } from "@/components/outclass/marketing/LandingBridge";
@@ -38,6 +40,8 @@ const tools = [
 ];
 
 export default function OutclassHome() {
+  const enrollment = outclassEnrollment();
+  const signup = enrollment.publicEmail || enrollment.google || (enrollment.apple && appleWebConfigured);
   const start = marketingPath("/onboarding?ref=home");
 
   return (
@@ -79,7 +83,7 @@ export default function OutclassHome() {
         </li>)}
       </ul>
 
-      <LandingPhotoLesson />
+      <LandingPhotoLesson signup={signup} />
 
       <section id="how-it-works" className="oc-landing-block oc-width oc-landing-split" aria-labelledby="oc-map-title">
         <div>

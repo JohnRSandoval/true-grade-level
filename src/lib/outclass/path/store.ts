@@ -13,7 +13,7 @@ type PathDatabase = {
   };
 };
 
-function paths(database: SupabaseClient<Database>) {
+export function paths(database: SupabaseClient<Database>) {
   return (database as unknown as SupabaseClient<PathDatabase>).from("outclass_learning_paths");
 }
 

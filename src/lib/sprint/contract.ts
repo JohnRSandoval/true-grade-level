@@ -12,11 +12,20 @@ const grade = z.number().min(MIN_OUTCLASS_GRADE).max(MAX_OUTCLASS_GRADE);
 const startingGrade = grade.int();
 const revision = z.number().int().nonnegative();
 const subject = z.enum(subjectIds);
+const mode = z.enum(["quick", "detailed", "focused"]);
+export type SprintMode = z.infer<typeof mode>;
+export const sprintLimits = {
+  quick: { core: 2, max: 3 },
+  detailed: { core: 6, max: 8 },
+  focused: { core: 6, max: 10 },
+} as const;
+export const maxSprintQuestions = Math.max(sprintLimits.focused.max, subjectIds.length * sprintLimits.detailed.max);
 const tier = z.enum(["elementary", "middle_school", "high_school", "college"]);
 const choice = z.number().int().min(0).max(3).nullable();
 const timestamp = z.iso.datetime({ offset: true });
 const options = z.array(z.string().min(1)).length(4);
 const itemContent = {
+  strandId: z.string().min(1).optional(),
   prompt: z.string().min(1),
   options,
   correctIndex: z.number().int().min(0).max(3),
@@ -52,6 +61,8 @@ const subjectSummary = z.object({
   title: z.string().min(1),
   score: z.number().min(0).max(100).nullable(),
   grade: grade.nullable(),
+  range: z.tuple([grade, grade]).optional(),
+  confidence: z.enum(["preliminary", "developing", "supported"]).optional(),
 });
 const mapFields = {
   schema_version: z.literal(2),
@@ -63,7 +74,7 @@ const mapFields = {
 export const sprintPublicMapSchema = z.object({ ...mapFields, token: z.string().regex(SPRINT_SHARE_TOKEN) });
 const sprintResultSchema = z.object({
   ...mapFields,
-  responses: z.array(answerSchema).max(18),
+  responses: z.array(answerSchema).max(maxSprintQuestions),
   missedCount: revision,
   correctCount: revision,
   durationSeconds: revision,
@@ -75,12 +86,15 @@ const sprintResultSchema = z.object({
 }));
 
 const sprintStateSchema = z.object({
+  // Absent on saved checks that predate the depth selector.
+  mode: mode.optional(),
+  priorItemIds: z.array(id).max(maxSprintQuestions).optional(),
   grade: startingGrade,
   challengeToken: challengeToken.nullable(),
   subjects: z.array(z.object({ id: subject, title: z.string().min(1) })).min(1).max(6),
   question: sprintQuestionSchema.nullable(),
-  responses: z.array(answerSchema).max(18),
-  extraQuestions: z.number().int().min(0).max(6).nullable(),
+  responses: z.array(answerSchema).max(maxSprintQuestions),
+  extraQuestions: z.number().int().min(0).max(maxSprintQuestions).nullable(),
 });
 
 export const sprintAttemptSchema = z.object({
@@ -98,7 +112,10 @@ export const sprintAttemptSchema = z.object({
 });
 
 export const sprintCommandSchema = z.discriminatedUnion("action", [
-  z.strictObject({ action: z.literal("start"), grade: startingGrade, challengeToken: challengeToken.nullable() }),
+  z.strictObject({
+    action: z.literal("start"), grade: startingGrade, challengeToken: challengeToken.nullable(),
+    mode: mode.optional(), subject: subject.optional(),
+  }).refine(input => (input.mode === "focused") === Boolean(input.subject)),
   z.strictObject({ action: z.literal("read"), attemptId: sprintIdSchema }),
   z.strictObject({ action: z.literal("answer"), attemptId: sprintIdSchema, revision, questionId: id, choice }),
   z.strictObject({ action: z.literal("back"), attemptId: sprintIdSchema, revision }),
@@ -114,6 +131,8 @@ export type SprintAttempt = z.infer<typeof sprintAttemptSchema>;
 export type SprintState = z.infer<typeof sprintStateSchema>;
 export type SprintCommand = z.infer<typeof sprintCommandSchema>;
 export type SprintProgress = {
+  mode: SprintMode;
+  coreTotal: number;
   id: string;
   revision: number;
   question: Pick<SprintQuestion, "id" | "prompt" | "options" | "mentalMathOnly"> & { subjectTitle: string } | null;

@@ -2,7 +2,9 @@
 
 Outclass is the homepage at `/`. The free True Grade Level tool lives at `/true-grade-level` and starts the public check at `/diagnostic`. Old `/outclass` links redirect to `/`, and `/?challenge=…` links open the free tool. The app and authentication endpoints keep their `/outclass` prefix on the shared host.
 
-True Grade Level runs a 12-question adaptive check across Math, Systems & CS, Verbal & Rhetoric, and Scientific Reasoning. The map shows an early signal from the sampled questions and leaves untested skills visible. A deeper check can carry the sprint’s 12 responses into the remaining 36 questions.
+The public check at `/diagnostic` uses six subjects when the Outclass bank is configured. Quick offers 12 questions plus six optional follow-ups. Detailed offers 36 plus up to 12. One subject offers six plus up to four and can be preselected with `/diagnostic?subject=math`. Each new check starts its own map. The older four-domain pilot remains available for existing links and as a fallback without the Outclass bank.
+
+Placement uses the authored curriculum grades and a response model that allows for guessing, slips and repeated skills. The next question targets a reduction in uncertainty, with preference for related prerequisites and coverage of different topics. A subject needs at least two scored responses and one correct answer for a range. The ranges and evidence labels are model estimates for choosing practice, pending validation against independent learner outcomes. Skips and elapsed time do not change the score.
 
 The first pilot lesson uses fixed-size records and array offsets to teach linear relationships. A starting check, worked example, and independent practice take about four minutes. A fresh problem opens 24 hours after practice. The learner can return from the True Grade Level page in the same browser. Beta email signup is optional.
 

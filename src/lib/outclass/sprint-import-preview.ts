@@ -1,4 +1,4 @@
-import type { SprintResult } from "@/lib/sprint/contract";
+import { maxSprintQuestions, type SprintResult } from "@/lib/sprint/contract";
 import { z } from "zod";
 import { dashboardBridges, graphForLearner } from "./dashboard";
 import { diagnosticProficiency } from "./diagnostic-mastery";
@@ -16,7 +16,7 @@ export const sprintBaselineResponses = z.array(z.object({
   correctIndex: z.number().int().min(0).max(3),
   explanation: z.string().min(1),
   skillTitle: z.string().min(1),
-})).max(18);
+})).max(maxSprintQuestions);
 export type SprintBaselineAnswer = z.infer<typeof sprintBaselineResponses>[number];
 type ImportEvidence = Pick<SprintBaselineAnswer, "skill_node_id" | "subject" | "correct">;
 

@@ -4,18 +4,17 @@ import { placementOrder } from "@/lib/outclass/adaptive-order";
 import { curriculumPosition, diagnosticBank, materializeProbe, varyPresentation } from "@/lib/outclass/diagnostic-bank";
 import { promptKey } from "@/lib/outclass/option-order";
 import { randomBytes, randomUUID } from "node:crypto";
-import {
-  gradeWindow, initialDiagnosticTheta, mapSubjects, nextDiagnosticSubject, selectAdaptiveItem, subjectEstimates, withinWindow,
-} from "@/lib/outclass/adaptive";
+import { initialDiagnosticTheta, mapSubjects, subjectEstimates } from "@/lib/outclass/adaptive";
 import { createOutclassAdminClient } from "@/lib/outclass/admin";
 import { MAX_OUTCLASS_GRADE } from "@/lib/outclass/grades";
 import { getOutclassSubjects } from "@/lib/outclass/subject-store";
 import { assessmentSubjects } from "@/lib/outclass/subjects";
 import { getPublicSkillMap } from "@/lib/pilot-diagnostic";
-import { SPRINT_SHARE_TOKEN, type SprintAnswer, type SprintAttempt, type SprintCommand,
+import { SPRINT_SHARE_TOKEN, sprintLimits, type SprintAnswer, type SprintAttempt, type SprintCommand,
   type SprintProgress, type SprintPublicMap, type SprintQuestion, type SprintResult, type SprintState,
 } from "./contract";
-import { createSprint, readOpenSprint, readOwnedSprint, readPublicSprint, updateSprint } from "./store";
+import { createSprint, readOpenSprint, readOwnedSprint, readPublicSprint, recentSprintItems, updateSprint } from "./store";
+import { estimateSprintSubject, selectSprintItem, sprintWindow } from "./placement";
 
 export class SprintError extends Error {
   constructor(readonly status: number, message: string) {
@@ -27,20 +26,24 @@ function elapsedMs(attempt: SprintAttempt, now: Date) {
   return Math.max(0, (attempt.completed_at ? Date.parse(attempt.completed_at) : now.getTime()) - Date.parse(attempt.created_at));
 }
 
+function coreTotal(state: SprintState) {
+  return state.subjects.length * sprintLimits[state.mode ?? "quick"].core;
+}
+
 function canFinish(state: SprintState) {
-  return state.responses.length >= state.subjects.length * 2 && state.responses.some(item => item.correct !== null);
+  return state.responses.length >= coreTotal(state) && state.responses.some(item => item.correct !== null);
 }
 
 function totalQuestions(state: SprintState) {
-  // Two core questions and one optional follow-up per subject. An old
-  // in-progress attempt may have fewer extras assigned based on its pace.
-  return state.subjects.length * 3;
+  return state.subjects.length * sprintLimits[state.mode ?? "quick"].max;
 }
 
 export function sprintProgress(attempt: SprintAttempt, now: Date): SprintProgress {
   const { question } = attempt.state;
   return {
     id: attempt.id,
+    mode: attempt.state.mode ?? "quick",
+    coreTotal: coreTotal(attempt.state),
     revision: attempt.version,
     question: question ? {
       id: question.id, prompt: question.prompt, options: question.options, mentalMathOnly: question.mentalMathOnly,
@@ -55,15 +58,16 @@ export function sprintProgress(attempt: SprintAttempt, now: Date): SprintProgres
 }
 
 function subjectGrades(state: SprintState) {
-  return subjectEstimates(initialDiagnosticTheta(state.grade, {}), state.responses);
+  if (!state.mode) return subjectEstimates(initialDiagnosticTheta(state.grade, {}), state.responses);
+  return mapSubjects(subject => estimateSprintSubject(state.grade, state.responses.filter(item => item.subject === subject)));
 }
 
 export function scoreSprint(state: SprintState, durationMs: number): SprintResult {
   const estimates = subjectGrades(state);
   const subjects = Object.fromEntries(state.subjects.map(({ id, title }) => {
-    const grade = estimates[id].grade_equivalent;
+    const { grade_equivalent: grade, grade_range, confidence } = estimates[id];
     const score = grade === null ? null : Math.round(100 * grade / MAX_OUTCLASS_GRADE);
-    return [id, { title, grade, score }];
+    return [id, { title, grade, score, ...(state.mode && { range: grade_range, confidence }) }];
   }));
   const signal = state.subjects.filter(({ id }) => estimates[id].grade_equivalent !== null)
     .sort((first, second) =>
@@ -77,15 +81,26 @@ export function scoreSprint(state: SprintState, durationMs: number): SprintResul
   };
 }
 
+export function sprintSubjectOrder(state: SprintState) {
+  const limits = sprintLimits[state.mode ?? "quick"];
+  const optional = state.responses.length >= coreTotal(state);
+  const estimates = optional ? subjectGrades(state) : undefined;
+  // Keep coverage balanced. Within each optional round, first fill gaps in
+  // the evidence, then prioritize wider estimates in case the learner stops.
+  return state.subjects.map(({ id }) => {
+    const count = state.responses.filter(item => item.subject === id).length;
+    const estimate = estimates?.[id];
+    const priority = !estimate ? 0 : estimate.grade_equivalent === null ? Number.MAX_VALUE : estimate.standard_error;
+    return { id, count, priority };
+  }).filter(subject => subject.count < (optional ? limits.max : limits.core))
+    .sort((a, b) => a.count - b.count || b.priority - a.priority)
+    .map(subject => subject.id);
+}
+
 async function nextQuestion(attemptId: string, state: SprintState): Promise<SprintQuestion | null> {
   const db = createOutclassAdminClient();
   if (!db) throw new SprintError(503, "The skill check is temporarily unavailable.");
-  const active = new Set(state.subjects.map(subject => subject.id));
-  const perSubject = state.responses.length < state.subjects.length * 2 ? 2 : 3;
-  const budget = mapSubjects(subject => active.has(subject) ? perSubject : 0);
-  const estimates = subjectGrades(state);
-  for (let subject = nextDiagnosticSubject(budget, state.responses); subject; subject = nextDiagnosticSubject(budget, state.responses)) {
-    budget[subject] = 0;
+  for (const subject of sprintSubjectOrder(state)) {
     const past = state.responses.filter(response => response.subject === subject);
     const seen = new Set(past.map(item => promptKey(item.prompt)));
     const { data: nodes, error: nodeError } = await db.from("outclass_skill_nodes")
@@ -97,9 +112,8 @@ async function nextQuestion(attemptId: string, state: SprintState): Promise<Spri
       const skill = bySkill.get(response.skill_node_id);
       return skill ? { ...response, ...curriculumPosition(skill) } : response;
     });
-    const theta = estimates[subject].theta;
-    const window = gradeWindow(theta, state.grade, history);
-    const nearby = nodes.filter(node => withinWindow(node.grade_equivalent, node.tier, window));
+    const { min, max } = sprintWindow(state.grade, history);
+    const nearby = nodes.filter(node => node.grade_equivalent >= min && node.grade_equivalent <= max);
     if (!nearby.length) continue;
     const { data: rows, error } = await db.from("outclass_item_bank")
       .select("id,skill_node_id,difficulty,payload_json,generation_key,is_selectable")
@@ -108,8 +122,8 @@ async function nextQuestion(attemptId: string, state: SprintState): Promise<Spri
     if (error) throw error;
     const pool = diagnosticBank(nearby, rows, "sprint").filter(item => !seen.has(promptKey(item.payload.prompt)));
     const recent = new Set(past.slice(-2).map(item => promptKey(item.options[item.correctIndex])));
-    varyPresentation(pool, attemptId, new Set(), recent);
-    const select = (items: typeof pool) => selectAdaptiveItem(items, theta, state.grade, history, 10);
+    varyPresentation(pool, attemptId, new Set(state.priorItemIds), recent);
+    const select = (items: typeof pool) => selectSprintItem(items, state.grade, history);
     const candidate = select(pool);
     if (!candidate) continue;
     const item = await materializeProbe(db, candidate) ?? select(pool.filter(q => !q.draft));
@@ -118,17 +132,22 @@ async function nextQuestion(attemptId: string, state: SprintState): Promise<Spri
     const { prompt, explanation, correctIndex, options } = payload;
     const order = placementOrder(attemptId, state.responses.length, id, correctIndex, options.length);
     return {
-      id, skillNodeId, subject, grade, tier, difficulty, prompt, explanation, skillTitle: bySkill.get(skillNodeId)!.title,
+      id, skillNodeId, subject, grade, tier, strandId: item.strandId, difficulty, prompt, explanation, skillTitle: bySkill.get(skillNodeId)!.title,
       options: order.map(i => options[i]), correctIndex: order.indexOf(correctIndex), mentalMathOnly: payload.mentalMathOnly === true,
     };
   }
   return null;
 }
 
-async function newSprintState(id: string, grade: number, challengeToken: string | null): Promise<SprintState> {
-  const subjects = assessmentSubjects(await getOutclassSubjects());
+type Start = Extract<SprintCommand, { action: "start" }>;
+
+async function newSprintState(id: string, owner: string, { grade, challengeToken, mode = "quick", subject }: Start): Promise<SprintState> {
+  const [catalog, priorItemIds] = await Promise.all([getOutclassSubjects(), recentSprintItems(owner)]);
+  const subjects = assessmentSubjects(catalog).filter(item => mode !== "focused" || item.id === subject);
   if (!subjects.length) throw new SprintError(503, "No subjects are available for this check.");
-  const state: SprintState = { grade, challengeToken, subjects, question: null, responses: [], extraQuestions: subjects.length };
+  const limits = sprintLimits[mode];
+  const state: SprintState = { grade, challengeToken, subjects, mode, priorItemIds, question: null, responses: [],
+    extraQuestions: subjects.length * (limits.max - limits.core) };
   const question = await nextQuestion(id, state);
   if (!question) throw new SprintError(503, "No questions are available at this level.");
   return { ...state, question };
@@ -141,7 +160,7 @@ async function currentAttempt(attempt: SprintAttempt) {
 }
 
 export async function startSprint(
-  owner: string, { grade, challengeToken }: Extract<SprintCommand, { action: "start" }>, now: Date,
+  owner: string, { challengeToken, ...input }: Start, now: Date,
 ) {
   const open = await readOpenSprint(owner);
   if (open) return sprintProgress(open, now);
@@ -151,7 +170,7 @@ export async function startSprint(
     if (!challenge) challengeToken = null;
   }
   const id = randomUUID();
-  const state = await newSprintState(id, grade, challengeToken);
+  const state = await newSprintState(id, owner, { ...input, challengeToken });
   const timestamp = now.toISOString();
   const attempt = await createSprint({
     id, owner_hash: owner, schema_version: 2, created_at: timestamp, updated_at: timestamp,
@@ -201,7 +220,7 @@ export async function continueSprint(attempt: SprintAttempt, input: Extract<Spri
   };
   const responses = [...state.responses, response];
   const elapsed = elapsedMs(attempt, now);
-  const next = { ...state, responses, extraQuestions: state.subjects.length, question: null };
+  const next = { ...state, responses, question: null };
   if (responses.length >= totalQuestions(next)) return save(next, scoreSprint(next, elapsed));
   const question = await nextQuestion(attempt.id, next);
   return question ? save({ ...next, question }) : save(next, scoreSprint(next, elapsed));

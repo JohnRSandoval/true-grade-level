@@ -4,10 +4,12 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, ChevronDown, Timer } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { formatGradeEquivalent, MAX_OUTCLASS_GRADE } from "@/lib/outclass/grades";
+import type { OutclassSubjectId } from "@/lib/outclass/types";
 import { CheckQuestion } from "./CheckQuestion";
 import { postPilot } from "@/lib/pilot-client";
 import type { SprintCommand, SprintProgress } from "@/lib/sprint/contract";
 import { WorkpadDrawer } from "./outclass/tools/WorkpadDrawer";
+import css from "./SprintRunner.module.css";
 
 const savedCheckKey = "tgl:sprint-v2";
 const grades = Array.from({ length: MAX_OUTCLASS_GRADE + 1 }, (_, grade) => grade);
@@ -27,8 +29,24 @@ function rememberCheck(id: string | null) {
   }
 }
 
-export function SprintRunner({ challengeToken, attemptId }: { challengeToken: string | null; attemptId?: string }) {
+const depths = [
+  { mode: "quick", title: "Quick" },
+  { mode: "detailed", title: "Detailed" },
+  { mode: "focused", title: "One subject" },
+] as const;
+
+type Props = {
+  challengeToken: string | null;
+  attemptId?: string;
+  subjects: readonly { id: OutclassSubjectId; title: string }[];
+  initialSubject?: OutclassSubjectId;
+};
+
+export function SprintRunner({ challengeToken, attemptId, subjects, initialSubject }: Props) {
   const router = useRouter();
+  const initial = subjects.find(subject => subject.id === initialSubject);
+  const [mode, setMode] = useState<SprintProgress["mode"]>(initial ? "focused" : "quick");
+  const [subject, setSubject] = useState<OutclassSubjectId | "">(initial?.id ?? "");
   const [grade, setGrade] = useState("");
   const [progress, setProgress] = useState<SprintProgress | null>(null);
   const [clock, setClock] = useState(0);
@@ -105,10 +123,15 @@ export function SprintRunner({ challengeToken, attemptId }: { challengeToken: st
   }, [progress]);
 
   const question = progress?.question;
+  const pastCore = progress && progress.sampled >= progress.coreTotal;
+  const remaining = progress ? progress.total - progress.sampled : 0;
+  const ready = !!grade && (mode !== "focused" || !!subject) && !busy && !restoring;
 
   function start(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (grade) void send({ action: "start", grade: grade === "unknown" ? 9 : Number(grade), challengeToken });
+    if (!ready) return;
+    void send({ action: "start", grade: grade === "unknown" ? 9 : Number(grade), challengeToken, mode,
+      ...(mode === "focused" && subject && { subject }) });
   }
 
   function answer(choice: number | null) {
@@ -124,9 +147,35 @@ export function SprintRunner({ challengeToken, attemptId }: { challengeToken: st
           <div className="sprint-start-copy">
             <span className="tgl-eyebrow"><Timer size={18} aria-hidden="true" />Adaptive skill check · No time limit</span>
             <h1>Where should we start?</h1>
-            <p>Choose your starting grade. Try two questions per subject at your own pace, then finish or try an extra question in each subject.</p>
             {challengeToken && <p>Finish the check to compare your map with your friend’s.</p>}
-            <form className="sprint-start-form" onSubmit={start}>
+            <form className={`sprint-start-form ${css.setup}`} onSubmit={start}>
+              <fieldset className={css.depth} disabled={busy || restoring} aria-describedby="sprint-depth-help">
+                <legend className="sr-only">Check depth</legend>
+                <div className={css.choices}>
+                  {depths.map(choice => <label key={choice.mode}>
+                    <input type="radio" name="sprint-depth" value={choice.mode} checked={mode === choice.mode}
+                      disabled={choice.mode === "focused" && !subjects.length}
+                      onChange={() => setMode(choice.mode)} />
+                    <span>{choice.title}</span>
+                  </label>)}
+                </div>
+              </fieldset>
+              <p id="sprint-depth-help" className={css.help} aria-live="polite">
+                {mode === "focused" ? "Explore one subject in 6 questions. Up to 4 optional follow-ups can help narrow the estimate."
+                  : mode === "detailed" ? `Explore more skills with ${subjects.length * 6} questions. That’s 6 per subject, plus up to 2 optional follow-ups each.`
+                  : `Get a first estimate with ${subjects.length * 2} questions. That’s 2 per subject, plus 1 optional follow-up each.`}
+              </p>
+              {mode === "focused" && <>
+                <label htmlFor="sprint-subject">Subject</label>
+                <div className="sprint-select">
+                  <select id="sprint-subject" required value={subject} disabled={busy || restoring}
+                    onChange={event => setSubject(subjects.find(item => item.id === event.target.value)?.id ?? "")}>
+                    <option value="">Choose a subject</option>
+                    {subjects.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
+                  </select>
+                  <ChevronDown size={18} aria-hidden="true" />
+                </div>
+              </>}
               <label htmlFor="sprint-grade">Starting grade</label>
               <div className="sprint-select">
                 <select id="sprint-grade" required value={grade} onChange={event => setGrade(event.target.value)}>
@@ -142,7 +191,7 @@ export function SprintRunner({ challengeToken, attemptId }: { challengeToken: st
                 </select>
                 <ChevronDown size={18} aria-hidden="true" />
               </div>
-              <button className="oc-button oc-button--primary" disabled={!grade || busy || restoring} type="submit">
+              <button className="oc-button oc-button--primary" disabled={!ready} type="submit">
                 {restoring ? "Checking saved progress…" : busy ? "Starting…" : "Start check"}
                 {!restoring && !busy && <ArrowRight aria-hidden="true" size={18} />}
               </button>
@@ -153,18 +202,20 @@ export function SprintRunner({ challengeToken, attemptId }: { challengeToken: st
       )}
       {progress && question && (
         <CheckQuestion id={question.id} subject={question.subjectTitle} prompt={question.prompt}
-          options={question.options} sampled={progress.sampled} total={progress.total} fixedLength
+          options={question.options} sampled={progress.sampled} total={pastCore ? progress.total : progress.coreTotal} fixedLength={!pastCore}
           seconds={clock} busy={busy} onAnswer={answer} onSkip={() => answer(null)}
           onBack={() => void send({ action: "back", attemptId: progress.id, revision: progress.revision })}
           tools={question.mentalMathOnly
             ? <span className="sprint-mental">Mental math</span>
             : <WorkpadDrawer questionKey={question.id} available />}>
-          {progress.canFinish && <div className="sprint-optional">
-            <p>You can see your map now or answer the remaining questions for a closer estimate.</p>
-            <button type="button" className="oc-button oc-button--secondary" disabled={busy}
+          {pastCore && <div className={`sprint-optional ${css.extra}`}>
+            <p role="status">{progress.canFinish
+              ? <>See your map now, or try {remaining === 1 ? "one more question" : `up to ${remaining} more questions`} to refine your estimate.</>
+              : "Answer a question to finish your check. You can also go back."}</p>
+            {progress.canFinish && <button type="button" className="oc-button oc-button--secondary" disabled={busy}
               onClick={() => void send({ action: "finish", attemptId: progress.id, revision: progress.revision })}>
               Finish and see my map <ArrowRight size={17} aria-hidden />
-            </button>
+            </button>}
           </div>}
         </CheckQuestion>
       )}

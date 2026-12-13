@@ -1,9 +1,10 @@
 import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { z } from "zod";
 import { createOutclassAdminClient } from "@/lib/outclass/admin";
 import type { Database, Json } from "@/lib/outclass/types";
-import { SPRINT_SHARE_TOKEN, sprintAttemptSchema, sprintIdSchema, sprintPublicMapSchema, type SprintAttempt } from "./contract";
+import { maxSprintQuestions, SPRINT_SHARE_TOKEN, sprintAttemptSchema, sprintIdSchema, sprintPublicMapSchema, type SprintAttempt } from "./contract";
 
 type SprintRow = Omit<SprintAttempt, "state" | "result_json" | "public_snapshot"> & {
   state: Json;
@@ -60,6 +61,16 @@ export async function readLatestCompletedSprint(owner: string | null) {
     .not("completed_at", "is", null).order("completed_at", { ascending: false }).limit(1).maybeSingle();
   if (error && !missingTable(error.code)) throw error;
   return data;
+}
+
+// Deprioritize items from this browser's last completed check. A fresh check
+// never carries forward the old grade, accuracy or answers as new evidence.
+export async function recentSprintItems(owner: string) {
+  const { data } = await needsSprintTable().select("result_json").eq("owner_hash", owner)
+    .not("completed_at", "is", null).order("completed_at", { ascending: false }).limit(1).maybeSingle();
+  const parsed = z.object({ responses: z.array(z.object({ item_id: z.uuid() })).max(maxSprintQuestions) })
+    .safeParse(data?.result_json);
+  return parsed.success ? parsed.data.responses.map(item => item.item_id) : [];
 }
 
 export async function readPublicSprint(token: string) {

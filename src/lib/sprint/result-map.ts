@@ -1,5 +1,5 @@
 import { DOMAIN_ORDER, type DomainId } from "../domains";
-import { formatGradeEquivalent } from "../outclass/grades";
+import { FIRST_COLLEGE_GRADE, formatGradeEquivalent } from "../outclass/grades";
 import { starterSubjects } from "../outclass/subjects";
 import type { PublicSkillMap } from "../pilot-types";
 import type { SprintPublicMap, SprintResult } from "./contract";
@@ -11,7 +11,33 @@ const legacyAxes = {
   scientific_reasoning: { id: "science", title: "Science" },
 } satisfies Record<DomainId, { id: string; title: string }>;
 
-export type ResultAxis = { id: string; title: string; score: number | null; gradeLabel: string | null };
+type Summary = SprintPublicMap["subjects"][string];
+export type ResultAxis = {
+  id: string;
+  title: string;
+  score: number | null;
+  gradeLabel: string | null;
+  confidence?: Summary["confidence"];
+};
+
+function estimatedLevel({ grade, range }: Summary) {
+  if (grade === null) return null;
+  if (!range) return formatGradeEquivalent(grade);
+  const [low, high] = range.map(Math.floor);
+  if (low === high) return "About " + formatGradeEquivalent(low);
+  if (low >= FIRST_COLLEGE_GRADE) return `College years ${low - FIRST_COLLEGE_GRADE + 1}–${high - FIRST_COLLEGE_GRADE + 1}`;
+  if (high < FIRST_COLLEGE_GRADE) return low === 0 ? "K–Grade " + high : `Grades ${low}–${high}`;
+  return (low === 0 ? "K" : formatGradeEquivalent(low)) + " to " + formatGradeEquivalent(high);
+}
+
+// A point estimate alone cannot rank two subjects with overlapping ranges.
+function distinctSignal({ signal, subjects }: SprintPublicMap | SprintResult) {
+  const best = signal && subjects[signal];
+  if (!best || best.confidence !== "supported" || best.grade === null || !best.range) return null;
+  const floor = Math.floor(best.range[0]);
+  const others = Object.values(subjects).filter(subject => subject !== best && subject.grade !== null);
+  return others.length && others.every(subject => subject.range && Math.floor(subject.range[1]) < floor) ? signal : null;
+}
 
 export type ResultMap = {
   token: string;
@@ -40,12 +66,13 @@ export function sprintResultMap(map: SprintPublicMap | SprintResult): ResultMap 
     token: "token" in map ? map.token : "",
     version: 2,
     sampled: map.sampled,
-    signal: map.signal,
+    signal: distinctSignal(map),
     axes: [...subjects].flatMap(id => {
       if (!Object.hasOwn(map.subjects, id)) return [];
       const subject = map.subjects[id];
-      return [{ id, title: subject.title, score: subject.score,
-        gradeLabel: subject.grade === null ? null : formatGradeEquivalent(subject.grade) }];
+      return [{ id, title: subject.title, score: subject.grade === null ? null : subject.score,
+        gradeLabel: estimatedLevel(subject),
+        ...(subject.grade !== null && subject.confidence ? { confidence: subject.confidence } : {}) }];
     }),
   };
 }

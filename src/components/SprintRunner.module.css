@@ -1,0 +1,68 @@
+.setup.setup {
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: 18px;
+}
+.depth { border: 0; min-inline-size: 0; margin: 0; padding: 0; }
+.choices {
+  display: grid;
+  grid-template-columns: .82fr 1fr 1.3fr;
+  gap: 3px;
+  padding: 4px;
+  background: #eaf0fd;
+  border: 1px solid #d1ddf5;
+  border-radius: 16px;
+}
+.depth .choices label {
+  position: relative;
+  display: grid;
+  margin: 0;
+  min-width: 0;
+  font-size: clamp(.79rem, 3.4vw, .91rem);
+}
+.choices input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.choices span {
+  display: grid;
+  place-items: center;
+  text-align: center;
+  min-height: 44px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  color: #405373;
+  padding-inline: 2px;
+}
+.choices input:enabled:hover + span { background: #f6f9ff; }
+.depth input:checked + span {
+  color: #2146cf;
+  background: white;
+  border-color: #b0c6fb;
+  box-shadow: 0 2px 6px #2146cf1c;
+  font-weight: 760;
+}
+.choices input:focus-visible + span { outline: 3px solid #2447cd; outline-offset: 1px; }
+.choices input:disabled { cursor: default; }
+.choices input:disabled + span { opacity: .7; }
+.setup .help {
+  font-size: .93rem;
+  line-height: 1.47;
+  margin: 10px 0 16px;
+}
+/* After the core, a second progress bar would make optional work look required. */
+.extra.extra ~ progress { display: none; }
+.extra + div { margin-bottom: 16px; }
+@media (max-width: 700px) {
+  .setup.setup { margin-top: 12px; }
+  .setup .help { margin: 8px 0 12px; font-size: .87rem; }
+  .setup :global(.sprint-select) { margin-bottom: 12px; }
+  .extra.extra { gap: 8px; padding: 10px 12px; margin-bottom: 12px; }
+  .extra.extra p { font-size: .87rem; }
+}
+@media (forced-colors: active) {
+  .depth input:checked + span { border: 2px solid Highlight; }
+}

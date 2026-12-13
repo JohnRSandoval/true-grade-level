@@ -4,6 +4,8 @@ import { CheckShell } from "@/components/CheckShell";
 import { SprintRunner } from "@/components/SprintRunner";
 import { RememberPilotHandoff } from "@/components/outclass/marketing/PilotHandoff";
 import { getOutclassAdminCredentials } from "@/lib/outclass/admin";
+import { getOutclassSubjects } from "@/lib/outclass/subject-store";
+import { assessmentSubjects } from "@/lib/outclass/subjects";
 import { safeAcquisitionLabel } from "@/lib/outclass/attribution";
 import { awaitingReveal, getPublicSkillMap, resultDestination } from "@/lib/pilot-diagnostic";
 import { getPilotOwner } from "@/lib/pilot-owner";
@@ -18,7 +20,7 @@ export const metadata = {
 };
 
 interface Props {
-  searchParams: Promise<{ mode?: string; challenge?: string; resume?: string; attempt?: string; from?: string; ref?: string }>;
+  searchParams: Promise<{ mode?: string; subject?: string; challenge?: string; resume?: string; attempt?: string; from?: string; ref?: string }>;
 }
 
 export default async function DiagnosticPage({ searchParams }: Props) {
@@ -43,10 +45,13 @@ export default async function DiagnosticPage({ searchParams }: Props) {
   const challenge = challengeToken ? (SPRINT_SHARE_TOKEN.test(challengeToken)
     ? await readPublicSprint(challengeToken) : await getPublicSkillMap(challengeToken)) : null;
   const useSubjectCheck = Boolean(sprint || (!reopened && mode === "sprint_12" && getOutclassAdminCredentials()));
+  const subjects = useSubjectCheck ? assessmentSubjects(await getOutclassSubjects()) : [];
+  const initialSubject = subjects.find(subject => subject.id === params.subject)?.id;
   return (
     <CheckShell page="diagnostic" fromOutclass={params.from === "outclass"}>
       {params.from === "outclass" && <RememberPilotHandoff referrer={safeAcquisitionLabel(params.ref) ?? "true-grade-check"} />}
-      {useSubjectCheck ? <SprintRunner challengeToken={challenge?.token ?? null} attemptId={sprint?.id} /> : <DiagnosticRunner
+      {useSubjectCheck ? <SprintRunner subjects={subjects} initialSubject={initialSubject}
+        challengeToken={challenge?.token ?? null} attemptId={sprint?.id} /> : <DiagnosticRunner
         key={`${mode}:${resume || ""}:${challenge?.token || ""}:${reopened?.id || ""}`}
         mode={mode}
         resume={resume}

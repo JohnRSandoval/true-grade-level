@@ -1,9 +1,18 @@
 import { masteryAxisLabel, masteryChartCenter, masteryPoint, masteryPolygon } from "@/lib/outclass/mastery-chart";
 import { radarValue, resultMapOverlay, type ResultAxis, type ResultMap } from "@/lib/sprint/result-map";
+import styles from "./SprintEvidence.module.css";
+
+const evidence = {
+  preliminary: "Limited evidence",
+  developing: "Growing evidence",
+  supported: "Strong evidence",
+};
 
 function label(axis: ResultAxis, legacy: boolean) {
-  if (axis.gradeLabel) return axis.gradeLabel;
-  return legacy && axis.score !== null ? Math.round(axis.score) + " on original scale" : "No estimate yet";
+  if (axis.gradeLabel) return <>{axis.gradeLabel}
+    {axis.confidence && <span className={styles.evidence}>{evidence[axis.confidence]}</span>}</>;
+  if (legacy) return axis.score !== null ? Math.round(axis.score) + " on original scale" : "No estimate yet";
+  return <span className={styles.evidence}>Insufficient evidence</span>;
 }
 
 export function MasteryRadar({ primary, secondary, primaryName }: {
@@ -18,7 +27,7 @@ export function MasteryRadar({ primary, secondary, primaryName }: {
   function series(ratios: number[], className: string) {
     if (!ratios.some(Boolean)) return null;
     return <g className={className}>
-      <polygon vectorEffect="non-scaling-stroke" points={masteryPolygon(ratios)} />
+      {ratios.every(Boolean) && <polygon vectorEffect="non-scaling-stroke" points={masteryPolygon(ratios)} />}
       {ratios.map((ratio, index) => {
         if (!ratio) return null;
         const point = masteryPoint(index, ratio, count);
@@ -36,7 +45,7 @@ export function MasteryRadar({ primary, secondary, primaryName }: {
         <span className="text-emerald-800">{secondaryName}</span>
         {mixed && <span>Only subjects in both checks are shown.</span>}
       </figcaption>}
-      {count >= 3 && <div className="sprint-radar-shape" aria-hidden="true">
+      {count >= 3 && (primaryRatios.some(Boolean) || secondaryRatios.some(Boolean)) && <div className="sprint-radar-shape" aria-hidden="true">
         <svg viewBox="0 0 400 278">
           {[0.33, 0.66, 1].map(ring => <polygon key={ring} className="sprint-radar-grid"
             points={masteryPolygon(axes.map(() => ring))} />)}
@@ -54,15 +63,15 @@ export function MasteryRadar({ primary, secondary, primaryName }: {
           </span>
         ))}
       </div>}
-      <dl className="sprint-radar-grades">
+      <dl className={`sprint-radar-grades ${styles.levels}`} data-compare={Boolean(secondary)}>
         {axes.map((axis, index) => (
           <div key={axis.id}>
             <dt>{numberedAxes && count >= 3 ? `${index + 1}. ` : ""}{axis.title}</dt>
             <dd className="text-blue-700">
-              {secondary && <span className="sr-only">{primaryName}, </span>}{label(axis.primary, primary.version === 1)}
+              {secondary && <span className={styles.owner}>{primaryName}</span>}{label(axis.primary, primary.version === 1)}
             </dd>
             {axis.secondary && secondary && <dd className="text-emerald-800">
-              <span className="sr-only">{secondaryName}, </span>{label(axis.secondary, secondary.version === 1)}
+              <span className={styles.owner}>{secondaryName}</span>{label(axis.secondary, secondary.version === 1)}
             </dd>}
           </div>
         ))}

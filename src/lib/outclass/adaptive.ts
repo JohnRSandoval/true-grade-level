@@ -107,7 +107,12 @@ function gradeFromTheta(theta: number): number {
 // across grades, so converting their raw value to a grade biases placement.
 // Integrate over a broad prior with a four-choice guessing floor and a slip
 // allowance. The weights are design defaults, pending empirical calibration.
-function placement(prior: number, answered: readonly Evidence[]) {
+const guessing = 0.25;
+export function gradeSuccessChance(itemGrade: number, level: number) {
+  return guessing + 0.69 / (1 + Math.exp((itemGrade - level - 0.4) / 0.85));
+}
+
+export function gradePosterior(prior: number, answered: readonly Evidence[]) {
   const start = gradeFromTheta(prior);
   const counts = new Map<string, number>();
   for (const { skill_node_id: id } of answered) counts.set(id, (counts.get(id) ?? 0) + 1);
@@ -117,18 +122,19 @@ function placement(prior: number, answered: readonly Evidence[]) {
     // Several similar probes narrow the range less than independent skills.
     weight: 1 / Math.sqrt(counts.get(response.skill_node_id)!),
   }));
-  const guessing = 0.25;
   function likelihood(probe: typeof probes[number], level: number) {
-    const chance = guessing + 0.69 / (1 + Math.exp((probe.grade - level - 0.4) / 0.85));
+    const chance = gradeSuccessChance(probe.grade, level);
     return probe.correct ? chance : 1 - chance;
   }
   // Extend beyond K and college so truncation does not pull endpoint estimates
   // toward the middle. Clamp only the reported values.
+  let priorMass = 0;
   const grid = Array.from({ length: 145 }, (_, i) => {
     const level = (i - 36) / 4;
     // A Student t prior (four degrees of freedom, one theta unit of
     // scale) lets sustained evidence outweigh even a distant starting grade.
     let mass = (1 + ((level - start) / 3.6) ** 2 / 4) ** -2.5;
+    priorMass += mass;
     for (const probe of probes) mass *= likelihood(probe, level) ** probe.weight;
     return { level, mass };
   });
@@ -144,6 +150,14 @@ function placement(prior: number, answered: readonly Evidence[]) {
     return MAX_OUTCLASS_GRADE;
   }
 
+  // Compare the whole distribution with guessing, rather than giving a
+  // short check credit for the best-fitting grade after seeing the answers.
+  const byChance = probes.reduce((mass, probe) => mass * (probe.correct ? guessing : 1 - guessing) ** probe.weight, 1);
+  return { grid, total, quantile, probes, variance, likelihood, predictiveRatio: total / priorMass / byChance };
+}
+
+function placement(prior: number, answered: readonly Evidence[]) {
+  const { quantile, probes, variance, likelihood, predictiveRatio } = gradePosterior(prior, answered);
   // Avoid extrapolating entire untested years from one lucky pick or slip.
   const floor = Math.max(0, Math.min(...probes.map(p => p.grade)) - 1);
   const ceiling = Math.min(MAX_OUTCLASS_GRADE, Math.max(floor, ...probes.filter(p => p.correct).map(p => p.grade + 0.5)));
@@ -158,35 +172,38 @@ function placement(prior: number, answered: readonly Evidence[]) {
   }, 1);
   return {
     estimate: { grade_equivalent: grade, grade_range, theta: gradeToPriorTheta(grade), standard_error: Math.sqrt(variance) / 3.6 },
-    evidenceRatio,
+    evidenceRatio, predictiveRatio,
   };
 }
 
 export function subjectEstimates(priors: SubjectRecord<number>, history: readonly Evidence[]): SubjectRecord<SubjectEstimate> {
-  return mapSubjects<SubjectEstimate>(subject => {
-    const observed = history.filter(response => response.subject === subject);
-    const answered = observed.filter(response => response.correct !== null);
-    const sampled = new Set(answered.map(response => response.skill_node_id)).size;
-    const strands = new Set(answered.flatMap(response => response.strandId ? [response.strandId] : [])).size;
-    const correct = answered.filter(response => response.correct).length;
-    const { estimate, evidenceRatio } = answered.length
-      ? placement(priors[subject], answered) : { estimate: null, evidenceRatio: 0 };
-    const range = estimate?.grade_range;
-    // These are conservative reporting thresholds, not calibrated odds of
-    // mastery. A single lucky answer cannot reach 4x the guessing baseline.
-    const developing = answered.length >= 3 && sampled >= 2 && evidenceRatio >= 4;
-    const supported = range && range[1] - range[0] <= 4.5 && answered.length >= 6 && sampled >= 4
-      && strands >= 2 && correct < answered.length && evidenceRatio >= 10;
-    return {
-      ...(estimate ?? { theta: priors[subject], standard_error: Math.SQRT2, grade_equivalent: null }),
-      observed_count: observed.length,
-      answered_count: answered.length,
-      correct_count: correct,
-      sampled_skills: sampled,
-      sampled_strands: strands,
-      confidence: supported ? "supported" : developing ? "developing" : "preliminary",
-    };
-  });
+  return mapSubjects(subject => estimateSubject(priors[subject], history.filter(response => response.subject === subject)));
+}
+
+export function estimateSubject(prior: number, observed: readonly Evidence[], policy: "diagnostic" | "sprint" = "diagnostic"): SubjectEstimate {
+  const answered = observed.filter(response => response.correct !== null);
+  const sampled = new Set(answered.map(response => response.skill_node_id)).size;
+  const strands = new Set(answered.flatMap(response => response.strandId ? [response.strandId] : [])).size;
+  const correct = answered.filter(response => response.correct).length;
+  const { estimate, evidenceRatio, predictiveRatio } = answered.length
+    ? placement(prior, answered) : { estimate: null, evidenceRatio: 0, predictiveRatio: 0 };
+  const range = estimate?.grade_range;
+  // These are conservative reporting thresholds, not calibrated odds of
+  // mastery. A single lucky answer cannot reach 4x the guessing baseline.
+  const developing = answered.length >= 3 && sampled >= 2 && evidenceRatio >= 4
+    && (policy !== "sprint" || predictiveRatio >= 3);
+  const supported = range && range[1] - range[0] <= 4.5 && answered.length >= 6 && sampled >= 4
+    && strands >= 2 && correct < answered.length && evidenceRatio >= 10
+    && (policy !== "sprint" || predictiveRatio >= 20);
+  return {
+    ...(estimate ?? { theta: prior, standard_error: Math.SQRT2, grade_equivalent: null }),
+    observed_count: observed.length,
+    answered_count: answered.length,
+    correct_count: correct,
+    sampled_skills: sampled,
+    sampled_strands: strands,
+    confidence: supported ? "supported" : developing ? "developing" : "preliminary",
+  };
 }
 
 export function nextDiagnosticSubject(

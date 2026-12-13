@@ -93,7 +93,7 @@ export function PhotoSignup({ id, brandedHost, signedIn, configured, enrollment,
       </> : <p role="status">New accounts are temporarily unavailable. You can still try the sample lesson on the homepage.</p>}
       <p className="oc-account-switch"><button type="button" className="oc-inline-link" onClick={async () => {
         await discardPhotoDraft(id);
-        window.location.assign(outclassPath("/", brandedHost));
+        window.location.assign("/");
       }}>Discard photos and leave</button></p>
     </OutclassCard>
   </main>;

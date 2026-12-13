@@ -13,7 +13,7 @@ export function saveMapHref(slug: string) {
 }
 
 export function OutclassBridgeCard(props: Props) {
-  const href = props.mode === "public" ? "/outclass" : saveMapHref(props.slug);
+  const href = props.mode === "public" ? "/" : saveMapHref(props.slug);
   const preview = props.mode === "sprint" ? props.preview : null;
   const title = props.mode === "public" ? "Learn with Outclass"
     : preview ? "Your next lesson"

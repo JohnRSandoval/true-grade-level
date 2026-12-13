@@ -334,7 +334,7 @@ export function OnboardingFlow({
                   <>
                     <h2>Parent or guardian approval</h2>
                     <p>Verified parent or guardian enrollment is currently unavailable. You can still explore the sample skill map.</p>
-                    <Link className="oc-inline-link" href={outclassPath("/", brandedHost) + "#mastery"}>Explore the sample map</Link>
+                    <Link className="oc-inline-link" href="/#mastery">Explore the sample map</Link>
                   </>
                 ) : email && (!guardian || guardianState === "approved") ? (
                   <form action={saveUrl} method="post" className="oc-auth-fields">

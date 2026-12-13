@@ -54,7 +54,7 @@ function completedLabel(completedAt: string | null) {
 function SignInPanel({ error }: { error: boolean }) {
   return (
     <main className="mx-auto max-w-md px-5 py-20">
-      <Link href="/" className={linkClass}>True Grade Level</Link>
+      <Link href="/true-grade-level" className={linkClass}>True Grade Level</Link>
       <h1 className="mt-5 font-serif-display text-4xl text-white">Pilot results</h1>
       {isPilotAdminConfigured() ? (
         <form action={signIn} className="mt-6 flex flex-col items-start gap-3">

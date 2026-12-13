@@ -12,14 +12,16 @@ function publicUrl(value: string | undefined, fallback: string) {
 }
 
 export function marketingPath(path: string) {
-  return outclassPath(path, false);
+  // Only the homepage moved. Auth cookies, acquisition records and app routes
+  // still use the /outclass mount on the shared site.
+  return path === "/" ? "/" : outclassPath(path, false);
 }
 
 export function outclassCanonicalUrl(path: string, fallbackOrigin?: string) {
   const configured = configuredOutclassUrl(path);
-  if (configured) return configured.href;
+  if (configured) return path === "/" ? new URL("/", configured).href : configured.href;
   const origin = publicUrl(fallbackOrigin, trueGradeProductionOrigin);
-  return new URL(outclassPath(path, isOutclassHost(origin.host)), origin).href;
+  return new URL(isOutclassHost(origin.host) ? path : marketingPath(path), origin).href;
 }
 
 export function outclassImageUrl(path: string) {
@@ -39,9 +41,28 @@ export function outclassMetadata({ title, description, path, type = "website" }:
   };
 }
 
-export function trueGradeCheckHref(ref: string) {
+export const trueGradeLevelPath = "/true-grade-level";
+
+export function trueGradeLevelUrl() {
   const site = publicUrl(process.env.NEXT_PUBLIC_SITE_URL, trueGradeProductionOrigin);
-  const check = new URL("/diagnostic", site);
-  check.search = new URLSearchParams({ from: "outclass", ref }).toString();
-  return check.href;
+  // On a dedicated Outclass domain, /diagnostic is the signed-in assessment.
+  return new URL(trueGradeLevelPath, isOutclassHost(site.host) ? trueGradeProductionOrigin : site);
+}
+
+export function trueGradeToolHref(ref: string) {
+  return trueGradeLevelPath + "?" + new URLSearchParams({ from: "outclass", ref });
+}
+
+export function freeCheckPath(challenge?: string, ref?: string) {
+  const params = new URLSearchParams();
+  if (challenge) params.set("challenge", challenge);
+  if (ref) {
+    params.set("from", "outclass");
+    params.set("ref", ref);
+  }
+  return params.size ? "/diagnostic?" + params : "/diagnostic";
+}
+
+export function trueGradeCheckHref(ref: string) {
+  return new URL(freeCheckPath(undefined, ref), trueGradeLevelUrl()).href;
 }

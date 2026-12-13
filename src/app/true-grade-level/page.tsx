@@ -5,6 +5,8 @@ import { CheckShell } from "@/components/CheckShell";
 import { EmailLinkRedirect } from "@/components/outclass/EmailLinkRedirect";
 import { StartForm } from "@/components/StartForm";
 import { getOutclassAdminCredentials } from "@/lib/outclass/admin";
+import { safeAcquisitionLabel } from "@/lib/outclass/attribution";
+import { freeCheckPath, trueGradeLevelUrl } from "@/lib/outclass/marketing";
 import { getOutclassSubjects } from "@/lib/outclass/subject-store";
 import { assessmentSubjects } from "@/lib/outclass/subjects";
 import { DOMAIN_ORDER } from "@/lib/domains";
@@ -15,6 +17,12 @@ import { getPublicCheckResult } from "@/lib/sprint/result-store";
 import { readLatestCompletedSprint } from "@/lib/sprint/store";
 
 export const dynamic = "force-dynamic";
+
+export const metadata = {
+  title: { absolute: "Free Grade Level Test by Subject | True Grade Level by Outclass" },
+  description: "Take a free adaptive skill check and see your estimated grade level in each subject. Get a skill map and ideas for what to practice next. No signup required.",
+  alternates: { canonical: trueGradeLevelUrl() },
+};
 
 const exampleSubjects = [
   { id: "math", title: "Math" }, { id: "engineering", title: "Systems & CS" },
@@ -33,12 +41,12 @@ function exampleProfiles(): [PreviewProfile, PreviewProfile] {
   return [profile("Maya", maya), profile("Dev", dev)];
 }
 
-export default async function HomePage({
+export default async function TrueGradeLevelPage({
   searchParams,
 }: {
-  searchParams: Promise<{ challenge?: string }>;
+  searchParams: Promise<{ challenge?: string; from?: string; ref?: string }>;
 }) {
-  const { challenge } = await searchParams;
+  const { challenge, from, ref } = await searchParams;
   const owner = await getPilotOwner();
   const [challenger, latest, sprint, subjects] = await Promise.all([
     typeof challenge === "string" ? getPublicCheckResult(challenge) : null,
@@ -50,9 +58,10 @@ export default async function HomePage({
   const latestId = latestSprint ? sprint.id : latest?.id;
   const openedLesson = !latestSprint && Boolean(latest?.state.lessonOpenedAt);
 
-  const checkHref = challenger ? "/diagnostic?" + new URLSearchParams({ challenge: challenger.map.token }) : "/diagnostic";
+  const referral = from === "outclass" ? safeAcquisitionLabel(ref) ?? "true-grade-check" : undefined;
+  const checkHref = freeCheckPath(challenger?.map.token, referral);
   return (
-    <CheckShell page="home" challengeToken={challenger?.map.token}>
+    <CheckShell page="home" challengeToken={challenger?.map.token} referral={referral}>
       <EmailLinkRedirect />
       <section className="tgl-hero" aria-labelledby="check-title">
         <div className="tgl-width">
@@ -62,7 +71,7 @@ export default async function HomePage({
             <p className="tgl-lede">{challenger
               ? "Answer a few questions to see how your strengths line up. You’ll see both sets of results on one chart."
               : "Answer a few questions that adapt as you go. See your estimated grade levels and what to practice next."}</p>
-            <StartForm challengeToken={challenger?.map.token} />
+            <StartForm href={checkHref} challenge={Boolean(challenger)} />
             {latestId && <Link className="tgl-return" href={`/r/${latestId}${openedLesson ? "/lesson" : ""}`}>
               {openedLesson ? "Return to your lesson" : "Open your last skill map"} <ArrowRight size={16} aria-hidden="true" />
             </Link>}

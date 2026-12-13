@@ -1,6 +1,6 @@
 import { SiteBrand } from "./SiteBrand";
 import Link from "next/link";
-import { marketingPath, trueGradeCheckHref } from "@/lib/outclass/marketing";
+import { marketingPath, trueGradeToolHref } from "@/lib/outclass/marketing";
 import "./outclass-footer.css";
 
 export function OutclassFooter() {
@@ -19,7 +19,7 @@ export function OutclassFooter() {
       { title: "Self-taught builders", href: marketingPath("/for-self-taught") },
     ] },
     { title: "Free tools", links: [
-      { title: "True Grade Level skill check", href: trueGradeCheckHref("footer-check") },
+      { title: "True Grade Level skill check", href: trueGradeToolHref("footer-check") },
       { title: "Math for Coding & AI", href: marketingPath("/tools/math-for-coding") },
       { title: "Homeschool ESA funding guide", href: marketingPath("/tools/esa-guide") },
     ] },

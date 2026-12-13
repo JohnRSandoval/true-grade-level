@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createOutclassAuthClient } from "@/lib/outclass/auth-client";
+import { trueGradeLevelPath, trueGradeLevelUrl } from "@/lib/outclass/marketing";
 import {
   isOutclassHost,
   isOutclassAdminPath,
@@ -20,17 +21,25 @@ export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
   const prefixed = isOutclassPath(pathname);
   const api = isOutclassApiPath(pathname);
-  if (!brandedHost && !prefixed && !api) return NextResponse.next();
-
+  const navigation = request.method === "GET" || request.method === "HEAD";
+  const challenge = navigation && pathname === "/" && request.nextUrl.searchParams.has("challenge");
+  if (brandedHost && navigation && (pathname === trueGradeLevelPath || challenge)) {
+    const destination = trueGradeLevelUrl();
+    destination.search = request.nextUrl.search;
+    return NextResponse.redirect(destination);
+  }
   const path = stripOutclassPrefix(pathname);
-  if (brandedHost && (pathname === "/sitemap.xml" || pathname === "/robots.txt")) return NextResponse.next();
-  if (brandedHost && prefixed && (request.method === "GET" || request.method === "HEAD")
-    && (isOutclassMarketingPath(path) || isOutclassLegalPath(path) || ["/onboarding", "/login"].includes(path))) {
+  const brandedAlias = brandedHost && prefixed &&
+    (isOutclassMarketingPath(path) || isOutclassLegalPath(path) || ["/onboarding", "/login"].includes(path));
+  if (navigation && (challenge || pathname === "/outclass" || brandedAlias)) {
     const canonical = request.nextUrl.clone();
-    canonical.pathname = path;
+    canonical.pathname = challenge ? trueGradeLevelPath : path;
     if (host && /^[a-z0-9.-]+(?::\d{1,5})?$/i.test(host)) canonical.host = host;
     return NextResponse.redirect(canonical, 308);
   }
+  if (pathname === "/" || pathname === "/sitemap.xml" || pathname === "/robots.txt") return NextResponse.next();
+  if (!brandedHost && !prefixed && !api) return NextResponse.next();
+
   const url = request.nextUrl.clone();
   url.pathname = outclassPath(path, false);
   const continueRequest = () => {

@@ -29,7 +29,7 @@ export function DeleteAccount({ brandedHost }: { brandedHost: boolean }) {
       const body = await response.json();
       if (response.status === 409 && body.apple_authorization_required) { setApple(true); return; }
       if (!response.ok || body.deleted !== true) throw new Error(body.error || "Deletion couldn’t be confirmed. Try again.");
-      window.location.replace(outclassPath("/", brandedHost));
+      window.location.replace("/");
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Verification didn’t finish. Try again when you’re ready.");
     } finally { setBusy(false); }

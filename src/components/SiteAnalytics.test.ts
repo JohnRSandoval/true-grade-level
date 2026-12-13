@@ -5,6 +5,7 @@ describe("analytics page views", () => {
   const origin = "https://true-grade-level.vercel.app";
 
   it.each([
+    ["/true-grade-level?challenge=private-token", "/true-grade-level"],
     ["/diagnostic?attempt=private-id#step", "/diagnostic"],
     ["/r/12345678-1234-4000-8000-123456789012/reveal", "/r/[slug]/reveal"],
     ["/r/share_private-token?vs=demo-dev", "/r/[slug]"],
@@ -19,7 +20,7 @@ describe("analytics page views", () => {
     expect(redactAnalyticsEvent({ type: "pageview", url: origin + "/admin/results?result=private-id" })).toBeNull();
   });
 
-  it.each([origin + "/outclass", origin + "/outclass/login", "https://outclass.example.com/"])(
+  it.each([origin + "/?ref=home", origin + "/outclass", origin + "/outclass/login", "https://outclass.example.com/"])(
     "excludes Outclass from the pilot analytics at %s",
     (url) => expect(redactAnalyticsEvent({ type: "pageview", url })).toBeNull(),
   );

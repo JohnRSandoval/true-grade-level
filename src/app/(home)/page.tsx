@@ -9,11 +9,15 @@ import { LandingConstellation } from "@/components/outclass/marketing/LandingCon
 import { LandingPhotoLesson } from "@/components/outclass/marketing/LandingPhotoLesson";
 import { FaqJsonLd, JsonLd } from "@/components/outclass/seo/JsonLd";
 import { TactileLink } from "@/components/outclass/ui/TactileButton";
-import { marketingPath, outclassCanonicalUrl, outclassMetadata, trueGradeCheckHref } from "@/lib/outclass/marketing";
+import { marketingPath, outclassCanonicalUrl, outclassMetadata, trueGradeCheckHref, trueGradeToolHref } from "@/lib/outclass/marketing";
 import "./landing.css";
 
+const title = "Learn from what you already know";
 const description = "Map your skills from kindergarten to College Year 6. Use your strongest skills to close gaps through interactive lessons and spaced review.";
-export const metadata = outclassMetadata({ title: "Learn from what you already know", description, path: "/" });
+export const metadata = {
+  ...outclassMetadata({ title, description, path: "/" }),
+  title: { absolute: title + " | Outclass" },
+};
 
 const faq = [
   { question: "Who is Outclass for?", answer: "Outclass covers skills from kindergarten through College Year 6. You can start from a school grade or choose out of school. Your starting point can differ by subject." },
@@ -31,8 +35,8 @@ const steps = [
 ];
 
 const tools = [
-  { subject: "math", title: "Adaptive skill check", href: trueGradeCheckHref("home-check"),
-    copy: "Try 12 questions at your own pace, with optional follow-ups to refine your estimates." },
+  { subject: "math", title: "True Grade Level", href: trueGradeToolHref("home-check"),
+    copy: "Estimate your grade level in each subject and see what to practice next. No signup required." },
   { subject: "engineering", title: "Math for coding & AI", href: marketingPath("/tools/math-for-coding"),
     copy: "Choose a coding goal and check which math skills you’ll need." },
   { subject: "reading", title: "Homeschool ESA guide", href: marketingPath("/tools/esa-guide"),

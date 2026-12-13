@@ -1,8 +1,10 @@
-# True Grade Level
+# Outclass and True Grade Level
+
+Outclass is the homepage at `/`. The free True Grade Level tool lives at `/true-grade-level` and starts the public check at `/diagnostic`. Old `/outclass` links redirect to `/`, and `/?challenge=…` links open the free tool. The app and authentication endpoints keep their `/outclass` prefix on the shared host.
 
 True Grade Level runs a 12-question adaptive check across Math, Systems & CS, Verbal & Rhetoric, and Scientific Reasoning. The map shows an early signal from the sampled questions and leaves untested skills visible. A deeper check can carry the sprint’s 12 responses into the remaining 36 questions.
 
-The first pilot lesson uses fixed-size records and array offsets to teach linear relationships. A starting check, worked example, and independent practice take about four minutes. A fresh problem opens 24 hours after practice. The learner can return from the homepage in the same browser. Beta email signup is optional.
+The first pilot lesson uses fixed-size records and array offsets to teach linear relationships. A starting check, worked example, and independent practice take about four minutes. A fresh problem opens 24 hours after practice. The learner can return from the True Grade Level page in the same browser. Beta email signup is optional.
 
 After a fresh diagnostic, learners can sign up for marketing emails with their name and email, or open their map directly. The signup also records interest in early access to a pathway to mastering every subject. Contact records are private and independent of answers and grade estimates.
 
@@ -45,7 +47,7 @@ Set `PILOT_ADMIN_AUTH` on the server to the SHA-256 hex digest of a randomly gen
 
 The [native iOS app](ios/README.md) includes SwiftUI onboarding, family profiles, adaptive assessments, skill checks and assessment history using this deployment’s accounts.
 
-Open `http://localhost:3000/outclass` to try the public mastery preview. To test hostname routing locally, run `npm run dev -- --hostname localhost` and open `http://outclass.localhost:3000` with `outclass.localhost` resolved to loopback. For a custom domain, connect it to the Next.js deployment, set `NEXT_PUBLIC_OUTCLASS_URL` to its canonical HTTPS base, then deploy. Use the domain root for a dedicated Outclass host or the `/outclass` base for a shared host. This setting controls canonical links, social images, sitemap URLs, and new public map links. Authentication callbacks use the base on which sign-in began so the PKCE cookies reach the callback.
+Open `http://localhost:3000/` to try the public mastery preview. To test hostname routing locally, run `npm run dev -- --hostname localhost` and open `http://outclass.localhost:3000` with `outclass.localhost` resolved to loopback. For a custom domain, connect it to the Next.js deployment, set `NEXT_PUBLIC_OUTCLASS_URL` to its canonical HTTPS base, then deploy. Use the domain root for a dedicated Outclass host or the `/outclass` base for a shared host. This setting controls canonical links, social images, sitemap URLs, and new public map links. Authentication callbacks use the base on which sign-in began so the PKCE cookies reach the callback.
 
 Set `OUTCLASS_CONTACT_EMAIL` to a monitored public support mailbox and redeploy to publish it on Privacy and Terms. Before enabling public guardian enrollment, confirm the responsible operator details, data retention and deletion practices, and the guardian notice and consent process against the [FTC children’s privacy rule](https://www.ecfr.gov/current/title-16/chapter-I/subchapter-C/part-312).
 

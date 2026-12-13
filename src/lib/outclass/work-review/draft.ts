@@ -1,4 +1,4 @@
-import { isOutclassPath, outclassPath } from "../routing";
+import { isOutclassHost, outclassPath } from "../routing";
 import { photoReference, photoSignup } from "./handoff";
 
 // A new batch replaces any abandoned one. Only encrypted bytes are written
@@ -39,7 +39,7 @@ async function access(mode: IDBTransactionMode, callback: (store: IDBObjectStore
 }
 
 function cookie(id: string, key = "") {
-  const path = outclassPath("/work-review", !isOutclassPath(location.pathname));
+  const path = outclassPath("/work-review", isOutclassHost(location.host));
   document.cookie = lockName + id + "=" + key + "; Path=" + path + "; Max-Age=" +
     (key ? lifetime / 1000 : 0) + "; SameSite=Lax" + (location.protocol === "https:" ? "; Secure" : "");
 }
@@ -69,7 +69,7 @@ export async function savePhotoDraft(photos: string[]): Promise<string> {
     });
     if (old) cookie(old);
     cookie(id, btoa(String.fromCharCode(...key)));
-    return outclassPath(photoSignup(id), !isOutclassPath(location.pathname));
+    return outclassPath(photoSignup(id), isOutclassHost(location.host));
   } catch {
     throw new Error("This browser couldn’t keep your pages through signup. Allow cookies and site storage, or sign in and choose your photos there.");
   }

@@ -1,10 +1,13 @@
 import type { MetadataRoute } from "next";
-import { outclassCanonicalUrl } from "@/lib/outclass/marketing";
+import { outclassCanonicalUrl, trueGradeLevelUrl } from "@/lib/outclass/marketing";
 import { marketingPages } from "@/lib/outclass/marketing-registry";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  return marketingPages.map(({ path, lastModified }) => ({
+  const pages = marketingPages.map(({ path, lastModified }) => ({
     url: outclassCanonicalUrl(path),
     ...(lastModified && { lastModified }),
   }));
+  const tool = trueGradeLevelUrl();
+  if (tool.origin === new URL(outclassCanonicalUrl("/")).origin) pages.push({ url: tool.href });
+  return pages;
 }

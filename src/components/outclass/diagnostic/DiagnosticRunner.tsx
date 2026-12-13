@@ -1,5 +1,7 @@
 "use client";
 
+import { track } from "@/lib/outclass/analytics";
+
 import { StudyFigure } from "../learn/StudyFigure";
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -81,6 +83,20 @@ export function DiagnosticRunner({ subject, duration, initial, endpoint, diagnos
       }
       const result = await response.json() as { view?: DiagnosticView; error?: string };
       if (!response.ok || !result.view) throw new Error(result.error || "The diagnostic could not be saved. Try again.");
+      if (intent.action !== "tick" && (!current || current.revision < result.view.revision)) {
+        const count = Object.values(result.view.counts).reduce((sum, n) => sum + n, 0);
+        const context = { check_mode: Object.values(result.view.budget).filter(Boolean).length === 1 ? "single" : "full",
+          step_number: count } as const;
+        if (intent.action === "answer") {
+          track(intent.choice === null ? "check_skip" : "check_answer", { ...context, subject: current?.question?.subject });
+        } else if (intent.action === "start") track("check_start", { ...context, subject: subject ?? "all" });
+        else if (intent.action === "resume") track("check_resume", context);
+        else if (intent.action === "pause") track("check_pause", context);
+        else if (intent.action === "back") track("check_back", context);
+        if (result.view.completed && current && !current.completed) {
+          track("check_complete", { ...context, question_count: count, duration_seconds: Math.round(result.view.elapsedMs / 1000) });
+        }
+      }
       latest.current = result.view;
       receivedAt.current = Date.now();
       setSinceSync(0);
@@ -91,6 +107,7 @@ export function DiagnosticRunner({ subject, duration, initial, endpoint, diagnos
         window.history.replaceState(null, "", path);
       }
     } catch (failure) {
+      if (showPending) track("check_error");
       if (showPending) setError(failure instanceof Error ? failure.message : "The diagnostic could not be saved.");
     } finally {
       inFlight.current = false;

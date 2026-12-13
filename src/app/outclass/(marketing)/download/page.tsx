@@ -6,8 +6,11 @@ import { appleWebConfigured } from "@/lib/outclass/apple-web";
 import { marketingPath, outclassMetadata, trueGradeCheckHref } from "@/lib/outclass/marketing";
 import "./download.css";
 
-export const metadata = outclassMetadata({ title: "Outclass for iPhone", path: "/download",
-  description: "Take your mastery map, skill practice, and Otto with you on iPhone." });
+export const metadata = {
+  ...outclassMetadata({ title: "Outclass for iPhone", path: "/download",
+    description: "Take your mastery map, skill practice, and Otto with you on iPhone." }),
+  robots: { index: false, follow: false },
+};
 
 function appStoreLink() {
   try {

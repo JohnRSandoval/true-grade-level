@@ -1,5 +1,7 @@
 "use client";
 
+import { track } from "@/lib/outclass/analytics";
+
 import { ArrowRight, BadgeCheck, Check, FlaskConical, Lightbulb, MessageCircleMore, RotateCcw, Target } from "lucide-react";
 import React, { useRef, useState, type ReactNode } from "react";
 import { labs, type Lab, type LabKey } from "@/lib/outclass/labs/catalog";
@@ -74,6 +76,7 @@ export function LabWorkbench(props: { lab: Lab } & (Page | Help)) {
   }
 
   function checkModel() {
+    track("lab_check", { method: inline ? "inline" : "standalone", step_number: index + 1 });
     setChecked(true);
     if (inline) requestAnimationFrame(() => result.current?.scrollIntoView({ block: "nearest" }));
   }

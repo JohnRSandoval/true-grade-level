@@ -1,5 +1,7 @@
 "use client";
 
+import { track } from "@/lib/outclass/analytics";
+
 import React, { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { ArrowRight, BookOpen, CheckCircle2, ChevronDown, CircleDashed, CircleHelp, Lightbulb, ScanLine, ShieldCheck } from "lucide-react";
 import { jpegPrefix, maxLessonPhotos, type WorkReviewResult } from "@/lib/outclass/work-review/contract";
@@ -187,6 +189,7 @@ function Workspace({ brandedHost, skillId, title, initialMode = "review", initia
       });
       const data: ReviewResponse = await response.json();
       if (response.ok && building && (data.lessons?.length || data.lesson)) {
+        track("photo_lesson_created", { page_count: images.length });
         const lessons = data.lessons?.length ? data.lessons : [{
           subject: "", pages: [1], lesson: data.lesson!, matchedSkill: data.matchedSkill ?? undefined,
         }];
@@ -196,6 +199,7 @@ function Workspace({ brandedHost, skillId, title, initialMode = "review", initia
       } else if (response.ok && !building && data.review) {
         setCourses(null);
         setCorrecting(false);
+        track("work_review_complete");
         setReview(data.review);
       } else {
         const skipped = data.unreadablePages ?? [];

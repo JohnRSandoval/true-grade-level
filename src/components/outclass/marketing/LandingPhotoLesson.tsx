@@ -1,5 +1,7 @@
 "use client";
 
+import { track } from "@/lib/outclass/analytics";
+
 import { useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import { ArrowLeft, ArrowRight, Camera, Check, Images, LockKeyhole, Maximize2, Play, Plus, Trash2, X } from "lucide-react";
 import { acceptedImages, preparePhoto } from "../work-review/photo";
@@ -69,9 +71,11 @@ export function LandingPhotoLesson({ signup = true }: { signup?: boolean }) {
     }
     if (files.length > limit - pages.length) messages.add("A lesson can use up to five photos. Extra files were skipped.");
     if (added.length) {
+      track("photo_added", { page_count: pages.length + added.length });
       setCurrent(pages.length);
       setPages([...pages, ...added]);
     }
+    if (messages.size) track("photo_error", { method: "prepare" });
     setError([...messages].join(" "));
     setBusy(null);
   }
@@ -99,6 +103,7 @@ export function LandingPhotoLesson({ signup = true }: { signup?: boolean }) {
   }
 
   function remove() {
+    track("photo_removed", { page_count: pages.length - 1 });
     setPages(pages.filter(p => p.id !== page.id));
     setCurrent(Math.max(0, Math.min(current, pages.length - 2)));
     setError("");
@@ -111,8 +116,10 @@ export function LandingPhotoLesson({ signup = true }: { signup?: boolean }) {
     try {
       const { savePhotoDraft } = await import("@/lib/outclass/work-review/draft");
       const destination = await savePhotoDraft(pages.map(p => p.src));
+      track("photo_handoff", { page_count: pages.length });
       window.location.assign(destination);
     } catch {
+      track("photo_error", { method: "save" });
       setError("This browser couldn’t save your photos for sign-up. Allow cookies and site storage or try a regular browser window. Your photos are still here.");
       setBusy(null);
     }

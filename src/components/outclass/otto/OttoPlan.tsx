@@ -1,5 +1,7 @@
 "use client";
 
+import { track } from "@/lib/outclass/analytics";
+
 import React, { useState } from "react";
 import { ArrowRight, Check, ChevronDown, Route, Target } from "lucide-react";
 import type { ChatPlan } from "@/lib/outclass/path/chat-plan";
@@ -53,6 +55,7 @@ export function OttoPlan({ plan, brandedHost, onChange }: {
       const data: { saved?: SavedPath; error?: string } = await response.json();
       if (response.ok && data.saved?.target_node_id === goal.id && data.saved.weekly_minutes === minutes) {
         setSaved(data.saved);
+        track("otto_plan_saved");
         setConfirm(false);
         setSuccess(true);
         // Refresh recommendations behind the drawer without restarting a lesson.

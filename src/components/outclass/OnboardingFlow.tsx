@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowLeft, ArrowRight, ShieldCheck } from "lucide-react";
+import { track } from "@/lib/outclass/analytics";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -147,12 +148,16 @@ export function OnboardingFlow({
   }
 
   function stepTo(step: number) {
+    if (!guardian) track("onboarding_step", { step_number: step, method: step > draft.step ? "forward" : "back" });
     setDirection(step > draft.step ? 1 : -1);
     update({ step });
   }
 
   const school = schoolOptions.find(option => option.value === draft.schoolStatus);
   const guardian = needsGuardian(draft.schoolStatus, draft.age);
+  useEffect(() => {
+    if (guardian || role === "guardian" || guardianState !== "none") window.dispatchEvent(new Event("outclass:private-session"));
+  }, [guardian, role, guardianState]);
   const authUrl = outclassPath("/auth", brandedHost);
   const onboarding = outclassPath("/onboarding", brandedHost);
   const guardianUrl = outclassPath("/onboarding/guardian", brandedHost);

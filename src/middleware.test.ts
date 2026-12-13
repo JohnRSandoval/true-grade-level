@@ -14,6 +14,17 @@ function visit(path: string, host = shared) {
 afterEach(() => vi.unstubAllEnvs());
 
 describe("Outclass public homepage", () => {
+  it("keeps production acquisition and the assessment on the analytics host", () => {
+    vi.stubEnv("NEXT_PUBLIC_VERCEL_ENV", "production");
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://" + shared);
+    vi.stubEnv("NEXT_PUBLIC_OUTCLASS_URL", "https://" + shared + "/outclass");
+    expect(trueGradeCheckHref("home-check")).toBe("https://www.meetoutclass.com/diagnostic?from=outclass&ref=home-check");
+    expect(outclassCanonicalUrl("/")).toBe("https://www.meetoutclass.com/");
+    const urls = sitemap().map(page => page.url);
+    expect(urls).toContain("https://www.meetoutclass.com/true-grade-level");
+    expect(urls.some(url => url.includes("/download"))).toBe(false);
+  });
+
   it.each([shared, branded])("serves the landing page at the root and redirects the old URL on %s", async host => {
     const response = await visit("/?utm_source=poster", host);
     expect(response.headers.get("x-middleware-next")).toBe("1");

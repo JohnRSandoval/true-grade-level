@@ -17,10 +17,19 @@ export function marketingPath(path: string) {
   return path === "/" ? "/" : outclassPath(path, false);
 }
 
+// Keep public acquisition links and the free check on one first-party origin.
+// Only upgrade the old pilot URL on the production deployment.
+function marketingOrigin(url: URL) {
+  if (process.env.NEXT_PUBLIC_VERCEL_ENV === "production" && url.origin === trueGradeProductionOrigin) {
+    url.hostname = "www.meetoutclass.com";
+  }
+  return url;
+}
+
 export function outclassCanonicalUrl(path: string, fallbackOrigin?: string) {
   const configured = configuredOutclassUrl(path);
-  if (configured) return path === "/" ? new URL("/", configured).href : configured.href;
-  const origin = publicUrl(fallbackOrigin, trueGradeProductionOrigin);
+  if (configured) return marketingOrigin(path === "/" ? new URL("/", configured) : configured).href;
+  const origin = marketingOrigin(publicUrl(fallbackOrigin, trueGradeProductionOrigin));
   return new URL(isOutclassHost(origin.host) ? path : marketingPath(path), origin).href;
 }
 
@@ -46,7 +55,7 @@ export const trueGradeLevelPath = "/true-grade-level";
 export function trueGradeLevelUrl() {
   const site = publicUrl(process.env.NEXT_PUBLIC_SITE_URL, trueGradeProductionOrigin);
   // On a dedicated Outclass domain, /diagnostic is the signed-in assessment.
-  return new URL(trueGradeLevelPath, isOutclassHost(site.host) ? trueGradeProductionOrigin : site);
+  return marketingOrigin(new URL(trueGradeLevelPath, isOutclassHost(site.host) ? trueGradeProductionOrigin : site));
 }
 
 export function trueGradeToolHref(ref: string) {

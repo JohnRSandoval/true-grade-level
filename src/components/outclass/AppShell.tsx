@@ -1,5 +1,7 @@
 "use client";
 
+import { track } from "@/lib/outclass/analytics";
+
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -44,6 +46,7 @@ export function AppShell({ dashboard, momentum, panels, notice, event, childMode
   const reduce = useReducedMotion();
 
   function openTab(tab: DashboardTab) {
+    if (!childMode && active !== tab) track("dashboard_tab", { method: tab });
     if (active === tab) {
       window.scrollTo(0, 0);
       return;

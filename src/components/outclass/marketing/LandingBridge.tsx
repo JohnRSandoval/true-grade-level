@@ -1,5 +1,7 @@
 "use client";
 
+import { track } from "@/lib/outclass/analytics";
+
 import { OttoSpeechBubble } from "../otto/OttoSpeechBubble";
 import { ArrowRight } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -21,6 +23,7 @@ export function LandingBridge({ href }: { href: string }) {
 
   function filter(next: boolean) {
     if (next === blueOnly) return;
+    track("demo_interaction", { method: "filter" });
     setBlueOnly(next);
     setAnswer(null);
   }
@@ -48,7 +51,7 @@ export function LandingBridge({ href }: { href: string }) {
       <p className="sr-only" aria-live="polite">{blueOnly ? "3 blue runs" : "6 total runs"}</p>
       <div className="oc-bridge-answers" data-passed={passed} role="group" aria-label="Success rate for blue runs">
         {choices.map(choice => <TactileButton key={choice} variant="secondary" disabled={!blueOnly || passed}
-          aria-pressed={answer === choice} onClick={() => setAnswer(choice)}>{choice}</TactileButton>)}
+          aria-pressed={answer === choice} onClick={() => { track("demo_interaction", { method: "try" }); setAnswer(choice); }}>{choice}</TactileButton>)}
       </div>
       <div className="oc-demo-outcome">
         <div role="status">{answer && <OttoSpeechBubble mood={passed ? "celebrating" : "encouraging"}>{passed

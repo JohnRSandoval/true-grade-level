@@ -1,5 +1,7 @@
 "use client";
 
+import { track } from "@/lib/outclass/analytics";
+
 import { ArrowUp, ArrowUpRight, BookOpen, Route, ChartSpline, FlaskConical, Gamepad2, Maximize2, Minimize2, X } from "lucide-react";
 import React, { useEffect, useId, useRef, useState } from "react";
 import type { SubjectGrades } from "@/lib/outclass/dashboard";
@@ -44,7 +46,7 @@ type StudyContext = {
 export function OttoCompanionDrawer(props: StudyContext) {
   const [open, setOpen] = useState(false);
   return <>
-    <button type="button" className="oc-ask-otto" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+    <button type="button" className="oc-ask-otto" aria-haspopup="dialog" onClick={() => { track("otto_open"); setOpen(true); }}>
       <OttoMascot mood="welcome" size={32} /> Ask Otto
     </button>
     {open && <Chat {...props} close={() => setOpen(false)} />}
@@ -71,6 +73,7 @@ function Chat({ brandedHost, suggestions, resultTopic, canReviewWork, stage, tit
   const [media, setMedia] = useState(canReviewWork === true);
   const photos = useOttoPhotos();
   const voice = useOttoVoice({ brandedHost, onTranscript: text => {
+    track("otto_dictation", { method: "voice" });
     setDraft(previous => previous.trim() ? previous.trimEnd() + " " + text : text);
     composer.current?.focus();
   } });
@@ -118,6 +121,7 @@ function Chat({ brandedHost, suggestions, resultTopic, canReviewWork, stage, tit
   async function respond(next: Turn[]) {
     if (request.current) return;
     const controller = new AbortController();
+    track("otto_message", { method: next.at(-1)?.photos?.length ? "photos" : "text" });
     request.current = controller;
     setBusy(true);
     setError("");
@@ -133,14 +137,16 @@ function Chat({ brandedHost, suggestions, resultTopic, canReviewWork, stage, tit
       });
       const body = await response.json();
       if (!response.ok || typeof body.reply !== "string" || !body.reply.trim()) {
+        track("otto_error");
         setRetryable(response.status >= 500 || response.status === 429);
         setError(body.error || "Otto couldn’t finish that reply.");
         return;
       }
+      track("otto_reply");
       setTurns([...next, { role: "assistant", content: body.reply, activity: body.activity, retryRounds: body.retryRounds,
         prediction: body.prediction, plan: body.plan, topics: body.topics, labChoices: body.labChoices, lab: body.lab, guide: body.source === "guide" }]);
     } catch {
-      if (!controller.signal.aborted) { setError("Couldn’t reach Otto. Check your connection and try again."); setRetryable(true); }
+      if (!controller.signal.aborted) { track("otto_error"); setError("Couldn’t reach Otto. Check your connection and try again."); setRetryable(true); }
     } finally {
       if (!controller.signal.aborted) { request.current = null; setBusy(false); }
     }

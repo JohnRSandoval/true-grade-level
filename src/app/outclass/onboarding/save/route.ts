@@ -1,5 +1,6 @@
 import { photoReference, photoSignup, photoDestination } from "@/lib/outclass/work-review/handoff";
 import type { NextRequest } from "next/server";
+import { activationCookie, metricsCookie } from "@/lib/outclass/analytics";
 import { createOutclassAdminClient } from "@/lib/outclass/admin";
 import { readAcquisition } from "@/lib/outclass/attribution";
 import {
@@ -86,5 +87,9 @@ export async function POST(request: NextRequest) {
     if (attributionError) console.error("Could not record Outclass first touch", attributionError.code);
   }
 
-  return outclassAuthRedirect(outclassPath(photos ? photoDestination(photos) : `/diagnostic?duration=${data.duration}`, brandedHost));
+  const response = outclassAuthRedirect(outclassPath(photos ? photoDestination(photos) : `/diagnostic?duration=${data.duration}`, brandedHost));
+  if (!guardian && !profile.data?.school_status && request.cookies?.get(metricsCookie)?.value === "yes") {
+    response.headers.append("Set-Cookie", activationCookie + "=1; Max-Age=120; Path=/; Secure; SameSite=Lax");
+  }
+  return response;
 }

@@ -24,4 +24,8 @@ describe("analytics page views", () => {
     "excludes Outclass from the pilot analytics at %s",
     (url) => expect(redactAnalyticsEvent({ type: "pageview", url })).toBeNull(),
   );
+
+  it.each(["meetoutclass.com", "www.meetoutclass.com"])("keeps %s out of pilot analytics", host => {
+    expect(redactAnalyticsEvent({ type: "pageview", url: "https://" + host + "/r/abc?vs=123" })).toBeNull();
+  });
 });

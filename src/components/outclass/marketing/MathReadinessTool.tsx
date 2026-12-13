@@ -1,5 +1,7 @@
 "use client";
 
+import { track as measure } from "@/lib/outclass/analytics";
+
 import { ArrowRight } from "lucide-react";
 import { useState } from "react";
 import { TactileLink } from "@/components/outclass/ui/TactileButton";
@@ -53,7 +55,7 @@ export function MathReadinessTool({ nextHref }: { nextHref: string }) {
         <div>
           {trackKeys.map(key => (
             <label key={key}>
-              <input type="radio" name="math-track" checked={track === key} onChange={() => setTrack(key)} />
+              <input type="radio" name="math-track" checked={track === key} onChange={() => { setTrack(key); measure("tool_interaction", { method: key }); }} />
               <span>{tracks[key].name}</span>
             </label>
           ))}
@@ -69,6 +71,7 @@ export function MathReadinessTool({ nextHref }: { nextHref: string }) {
                 checked={known[skill] ?? false}
                 onChange={event => {
                   const checked = event.currentTarget.checked;
+                  measure("tool_interaction", { method: "try" });
                   setKnown(previous => ({ ...previous, [skill]: checked }));
                 }}
                 aria-labelledby={`math-skill-name-${skill}`}

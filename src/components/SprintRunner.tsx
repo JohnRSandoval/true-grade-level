@@ -1,5 +1,7 @@
 "use client";
 
+import { track } from "@/lib/outclass/analytics";
+
 import { useRouter } from "next/navigation";
 import { ArrowRight, ChevronDown, Timer } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
@@ -55,6 +57,7 @@ export function SprintRunner({ challengeToken, attemptId, subjects, initialSubje
   const [busy, setBusy] = useState(false);
   const [restoring, setRestoring] = useState(true);
   const pending = useRef(false);
+  const currentSubject = useRef<OutclassSubjectId | undefined>(undefined);
   const receivedAt = useRef(Date.now());
 
   const send = useCallback(async (command: SprintCommand) => {
@@ -74,6 +77,22 @@ export function SprintRunner({ challengeToken, attemptId, subjects, initialSubje
       if ((!response.ok && response.status !== 409) || !data.id) {
         throw new Error(data.error ?? "The check could not save your progress. Try again.");
       }
+      if (response.ok) {
+        const step = { check_mode: data.mode, step_number: data.sampled };
+        if (command.action === "start" && data.revision === 0) {
+          track("check_start", { check_mode: data.mode, subject: command.subject ?? "all" });
+        } else if ((command.action === "read" || command.action === "start") && !data.completed) {
+          track("check_resume", step);
+        } else if (command.action === "back") track("check_back", step);
+        if (command.action === "answer") {
+          track(command.choice === null ? "check_skip" : "check_answer", { ...step, subject: currentSubject.current });
+          if (data.sampled === data.coreTotal) track("check_core_complete", step);
+        }
+        if (data.completed && (command.action === "answer" || command.action === "finish")) {
+          track("check_complete", { check_mode: data.mode, question_count: data.sampled,
+            duration_seconds: data.elapsedSeconds, method: command.action === "finish" ? "early" : "complete" });
+        }
+      }
       if (data.completed) {
         rememberCheck(null);
         setProgress(data);
@@ -81,18 +100,20 @@ export function SprintRunner({ challengeToken, attemptId, subjects, initialSubje
         router.replace(`/r/${data.id}${comparison}`);
         return;
       }
+      currentSubject.current = subjects.find(item => item.title === data.question?.subjectTitle)?.id;
       rememberCheck(data.id);
       receivedAt.current = Date.now();
       setClock(current => Math.max(current, data.elapsedSeconds));
       setProgress(data);
       if (response.status === 409) setNotice("The check changed in another tab. Continue from this question.");
     } catch (failure) {
+      track("check_error");
       setError(failure instanceof Error ? failure.message : "The check could not save your progress. Try again.");
     } finally {
       pending.current = false;
       setBusy(false);
     }
-  }, [attemptId, challengeToken, router]);
+  }, [attemptId, challengeToken, router, subjects]);
 
   useEffect(() => {
     let id = attemptId;
@@ -155,7 +176,7 @@ export function SprintRunner({ challengeToken, attemptId, subjects, initialSubje
                   {depths.map(choice => <label key={choice.mode}>
                     <input type="radio" name="sprint-depth" value={choice.mode} checked={mode === choice.mode}
                       disabled={choice.mode === "focused" && !subjects.length}
-                      onChange={() => setMode(choice.mode)} />
+                      onChange={() => { setMode(choice.mode); track("check_mode_select", { check_mode: choice.mode }); }} />
                     <span>{choice.title}</span>
                   </label>)}
                 </div>

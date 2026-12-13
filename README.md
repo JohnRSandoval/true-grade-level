@@ -25,6 +25,21 @@ The app runs at http://localhost:3000. Plan to test the private result, lesson, 
 
 Without Supabase credentials, the app stores pilot attempts in `.data/pilot.json` for single-process local development. The service stores a hash of the browser’s ownership token with each attempt. Private result, lesson, resume, and image requests require that browser’s cookie. A learner can create and revoke a separate anonymous share link. Shared maps include the radar, sample size, and strongest signal when there is enough separation between estimates.
 
+## Outclass web analytics
+
+The [GA4 property](https://analytics.google.com/analytics/web/#/a420193600p569284525/reports/intelligenthome) receives web events on meetoutclass.com and www.meetoutclass.com only. Visitors opt in on a public page and can change their choice at `/outclass/privacy#analytics`. The consent cookie lasts 90 days. The tag runs in a separate document after a server check for managed profiles. Global Privacy Control blocks collection. Set `NEXT_PUBLIC_OUTCLASS_GA_ID=off` and rebuild to disable the stream.
+
+Leave enhanced measurement off. Page views and interactions are sent explicitly. The event names, approved fields, allowed campaigns and route categories live in `src/lib/outclass/analytics.ts`. Never pass a full URL, question, answer, grade, message, photo or identifier. To add a campaign, list the lowercase slug in `NEXT_PUBLIC_OUTCLASS_CAMPAIGNS` before deploying.
+
+For example, use [this tagged free check](https://www.meetoutclass.com/diagnostic?utm_source=reddit&utm_medium=social&utm_campaign=true_grade_level) for Reddit. In GA4 Explore, filter by session source, medium and campaign. For a free-check funnel use these steps in order with intervening events allowed.
+
+1. Use `page_view` for the tool or check, then `check_start`. The content group `grade_check` distinguishes the public check from the signed-in `app`.
+2. Break down `check_answer` and `check_skip` by Check mode, Step number and Learning subject. `check_core_complete` marks the optional round. Backtracking can repeat a step.
+3. Count `check_complete`, then `cta_click` with Action destination `save_map`, then `sign_up` and `lesson_complete`. Signup means a first profile save followed by a verified app visit. Use users for conversion rates and event counts for repeats.
+4. For photo study, follow `photo_added`, `photo_handoff` and `photo_lesson_created`. The handoff records local draft preparation. Only the last event confirms a lesson was returned.
+
+The four custom key events are `check_complete`, `sign_up`, `lesson_complete` and `photo_lesson_created`. Each counts once per event with no default monetary value. Check duration totals elapsed seconds. Divide by check completions for a mean. Opt-outs and blocked scripts mean GA4 totals will differ from first-party operational records.
+
 ## Deploy to a Supabase pilot project
 
 Apply the SQL migrations in numeric order to the dedicated project. For an existing project already at migration 002, apply `003_private_pilot.sql` when switching to this version of the application. The migration restricts the legacy policies to the server role and revokes direct client grants. The earlier records remain in their original tables. Pilot results are created in `pilot_attempts` and older result links do not carry an owner cookie.

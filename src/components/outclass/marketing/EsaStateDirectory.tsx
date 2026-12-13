@@ -1,5 +1,7 @@
 "use client";
 
+import { track } from "@/lib/outclass/analytics";
+
 import { ArrowUpRight, Search } from "lucide-react";
 import { useState } from "react";
 import { esaPrograms } from "@/lib/outclass/esa-programs";
@@ -32,13 +34,17 @@ export function EsaStateDirectory() {
               type="search"
               value={query}
               placeholder="State or abbreviation"
-              onChange={event => setQuery(event.currentTarget.value)}
+              onChange={event => {
+                if (!query && event.currentTarget.value) track("tool_interaction", { method: "try" });
+                setQuery(event.currentTarget.value);
+              }}
             />
           </span>
         </label>
         <label>
           Show programs
           <select value={filter} onChange={event => {
+            track("tool_interaction", { method: "filter" });
             const value = event.currentTarget.value;
             if (value === "all" || value === "featured" || value === "specific") setFilter(value);
           }}>

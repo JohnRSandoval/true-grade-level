@@ -1,5 +1,7 @@
 "use client";
 
+import { track } from "@/lib/outclass/analytics";
+
 import { ArrowRight, Lightbulb, Zap } from "lucide-react";
 import { subjectLabels } from "@/lib/outclass/subjects";
 import type { OutclassSubjectId } from "@/lib/outclass/types";
@@ -67,7 +69,7 @@ function ChoiceCheck({ choice, busy, onAnswer }: { choice: LessonChoice; busy: b
         <div className="oc-lesson-hints" aria-live="polite">
           {choice.hints.slice(0, shown).map((hint, index) => <p key={index}>{hint}</p>)}
           {shown < choice.hints.length && (
-            <button className="oc-lesson-hint" type="button" onClick={() => setShown(shown + 1)}>
+            <button className="oc-lesson-hint" type="button" onClick={() => { track("lesson_hint"); setShown(shown + 1); }}>
               <Lightbulb size={17} aria-hidden="true" /> {shown === 0 ? "Show hint" : "Show next hint"}
             </button>
           )}
@@ -130,7 +132,9 @@ export function LessonRunner({ slug, method, skillId, subject, brandedHost, titl
         setView(data.view);
         const result = data.feedback ?? data.view.feedback;
         setFeedback(result);
+        if (response.ok && action.action === "start") track("lesson_start", { subject });
         if (response.ok && action.action === "submit" && data.view.version !== view?.version) {
+          track(data.view.step.kind === "complete" ? "lesson_complete" : "lesson_step", { subject, step_number: stage });
           setAward(data.view.step.kind === "complete" ? { id: data.view.version, title: data.view.step.mastered ? "Skill mastered!" : "Lesson complete!",
             message: "You finished both transfer challenges.", kind: "milestone" }
             : result?.correct && feedback?.correct === false ? { id: data.view.version, title: "Back on track!",
@@ -138,9 +142,11 @@ export function LessonRunner({ slug, method, skillId, subject, brandedHost, titl
         }
         if (response.status === 409) setSync("The lesson changed. Review the current step to continue.");
       } else {
+        track("lesson_error");
         setError(data.error ?? "We couldn’t save that step. Try again.");
       }
     } catch {
+      track("lesson_error");
       setError("We couldn’t save that step. Check your connection and try again.");
     } finally {
       pending.current = false;

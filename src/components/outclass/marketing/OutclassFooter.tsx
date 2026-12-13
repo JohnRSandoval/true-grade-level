@@ -6,7 +6,6 @@ import "./outclass-footer.css";
 export function OutclassFooter() {
   const groups = [
     { title: "Product", links: [
-      { title: "iPhone app", href: marketingPath("/download") },
       { title: "Home", href: marketingPath("/") },
       { title: "How it works", href: marketingPath("/") + "#how-it-works" },
       { title: "Self-paced assessments", href: marketingPath("/diagnostic") },

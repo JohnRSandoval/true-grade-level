@@ -1,5 +1,7 @@
 "use client";
 
+import { track } from "@/lib/outclass/analytics";
+
 import { Download, Users } from "lucide-react";
 import { useState } from "react";
 
@@ -34,9 +36,11 @@ export function SprintShareControls({ attemptId, token: initialToken, versus }: 
       const url = new URL("/diagnostic?" + new URLSearchParams({ challenge: ownToken }), window.location.origin);
       try {
         await navigator.clipboard.writeText(url.href);
+        track("share", { method: "copy_link" });
         setStatus("Challenge link copied.");
       } catch {
         setManual(url.href);
+        track("share", { method: "manual_link" });
         setStatus("Copy this link to send the challenge.");
       }
     } catch (error) {
@@ -52,7 +56,7 @@ export function SprintShareControls({ attemptId, token: initialToken, versus }: 
         <button type="button" className="oc-button oc-button--secondary" onClick={() => void challenge()} disabled={busy}>
           <Users size={17} aria-hidden="true" /> {busy ? "Creating link…" : "Challenge a friend"}
         </button>
-        <a className="oc-button oc-button--secondary" href={image} download="outclass-skill-map.png">
+        <a className="oc-button oc-button--secondary" href={image} download="outclass-skill-map.png" onClick={() => track("map_download")}>
           <Download size={17} aria-hidden="true" /> Download map
         </a>
       </div>

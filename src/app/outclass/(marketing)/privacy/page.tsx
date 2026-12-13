@@ -1,4 +1,5 @@
 import { OutclassContact } from "@/components/outclass/marketing/OutclassContact";
+import { AnalyticsPreferences } from "@/components/OutclassAnalytics";
 import { outclassMetadata } from "@/lib/outclass/marketing";
 import "../marketing-legal.css";
 
@@ -31,6 +32,9 @@ export default function PrivacyPage() {
       <section>
         <h2>Cookies and email preferences</h2>
         <p>Outclass uses cookies to keep you signed in. It can keep referral or campaign details in your browsing session and save them at signup. We use email for account messages such as confirmation, password recovery, and guardian approval. For questions about email preferences, use the contact below.</p>
+        <h2 id="analytics">Optional analytics</h2>
+        <p>Adults can allow Google Analytics cookies to help us understand visits, referrals and how people use features such as checks, lessons and chat. Google receives a browser identifier, device information, page categories and actions. We exclude answers, grades, private links, photos, chat content, account identifiers and managed learner activity. We disable advertising features. You can change your choice on this browser here.</p>
+        <AnalyticsPreferences />
       </section>
       <section>
         <h2>Learners under 13</h2>
